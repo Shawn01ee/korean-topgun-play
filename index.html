@@ -2178,8 +2178,9 @@ void main() {
     win = side && !band && !mull && v > 4.0;
     litFrac = night * 0.45 + 0.03;
     if (roof && flags > 0.5 && length(vLP.xz) < min(sz.x, sz.z) * 0.32) base = length(vLP.xz) < min(sz.x, sz.z) * 0.22 && abs(vLP.x) < 2.0 ? #f0f0f0 : #4a4a5a;
-  } else if (style == 30) {                           // concrete office
-    base = pick6(seed, #b8a898, #a8a0a8, #c4b4a0, #9a96a4, #bca890, #aca6b0);
+  } else if (style == 30) {                           // offices: concrete, beige stone and red brick
+    base = pick6(seed, #b8a898, #a8503e, #c4b4a0, #94463a, #d8c8a8, #aca6b0);
+    if (side && dist < 700.0 && (seed == 1.0 || seed == 3.0) && fract(v / 0.62) < 0.16) base *= 0.9;   // brick courses
     win = win && fract(u / 6.8) < 0.8;
   } else if (style == 3 || style == 23) {            // villas and country houses
     base = style == 3 ? pick6(seed, #a8584a, #c8a888, #b8b0a8, #9a6a5a, #d0c0a8, #8a8698) : #e8dccc;
@@ -2242,7 +2243,14 @@ void main() {
   else if(style == 31) {base = pick6(floor(vLP.x / 3.0 + vLP.z / 3.0), #4d4648, #685d59, #3c373d, #827267, #554b48, #655e62);win=false;}
   else { base = #a8a4ac; }
 
+  // masonry details: a light parapet along the roof line, dark frames around the windows, a roof edge
+  bool masonry = style == 1 || style == 3 || style == 4 || style == 30;
+  if (masonry && side && !far) {
+    if (v > sz.y - 0.9) base = mix(base, #f4f0ea, 0.55);
+    else if (!win && v > 2.6 && v < sz.y - 1.4 && wq.x > 0.1 && wq.x < 0.9 && wq.y > 0.22 && wq.y < 0.9 && (style != 1 || faceW > 24.0)) base *= 0.74;
+  }
   if (roof && style != 16 && style != 2 && style != 20 && style != 23 && style != 3 && style != 5 && style != 6 && style != 21 && style != 25) base = mix(base, #7c7884, 0.55);
+  if (roof && masonry && min(sz.x * 0.5 - abs(vLP.x), sz.z * 0.5 - abs(vLP.z)) < 0.9) base = #d8d4d0;
   vec3 c = tone(base, x);
   if (win && !far && flags >= 0.0) {
     if (night > 0.05 && wh < litFrac) emis = winLit;
