@@ -3919,7 +3919,7 @@ class GameSystem {
 }
 const ramp = (hexes, alpha) => ({ c: hexes.split(' ').map(hexRGB), a: alpha });
 // Fire and smoke palettes follow pixelfx's explosions (MIT, github.com/patch-gg/pixelfx).
-const RAMP = { FIRE: 0, SMOKE: 1, DARK: 2, SPRAY: 3, EMBER: 4, FLAME: 5, WAKE: 6, FLASH: 7, DEBRIS: 8, MIST: 9, SPARK: 10, DUST: 11, SOIL: 12, CLOD: 13 };
+const RAMP = { FIRE: 0, SMOKE: 1, DARK: 2, SPRAY: 3, EMBER: 4, FLAME: 5, WAKE: 6, FLASH: 7, DEBRIS: 8, MIST: 9, SPARK: 10, DUST: 11, SOIL: 12, CLOD: 13, TRACER: 14, ETRACER: 15 };
 // Smoke, dust and mist drift with a light westerly breeze; debris and clods bounce once, then settle.
 const WIND = [3.2, 0, 1.3];
 const DRIFTS = new Set([RAMP.SMOKE, RAMP.DARK, RAMP.MIST, RAMP.DUST, RAMP.SOIL]);
@@ -3939,6 +3939,8 @@ const RAMPS = [
   ramp('#a8907e #8f7a70 #75645e #5e5052', f => Math.min(1, f * 6) * (1 - f) * 0.9),
   ramp('#8a7058 #6e5a4a #574840 #463b38', f => Math.min(1, f * 7) * (1 - f * f) * 0.95),
   ramp('#3a2c26 #4a382e #2e2420', () => 1),
+  ramp('#ffffff #fff6c8 #ffd35a', () => 1),   // tracer: white-hot core cooling to amber
+  ramp('#ffffff #ffc4a0 #ff6a3a', () => 1),   // a bandit's tracer
 ];
 
 class ParticleSystem extends GameSystem {
@@ -5143,14 +5145,15 @@ class MissionSession {
 // 11d. GUNS — rotary cannons for every aircraft, pursuit geometry and the lead-computing gunsight.
 //   GunSystem         rounds from any shooter (player, bandits), fired at the weapon's real rate
 //   Pursuit           lead / pure / lag aim points and which curve a nose is on
-//   GunsightComputer  the player's LCOS pipper and the EEGS-style gun funnel
+//   GunsightComputer  the player's LCOS pipper
 // =====================================================================
 const GUN = {
   simRate: 25,      // simulated rounds per second; each one stands for rate / simRate real rounds
   muzzle: 1000,     // m/s, added to the shooter's own velocity
   life: 1.7,        // s of flight before a round is dropped
   range: 2400,      // m: gunsight solutions beyond this are not shown
-  span: 10,         // m: the reference wingspan the funnel is sized for
+  span: 10,         // m: a fighter's wingspan, for the pipper's on-target test
+  tail: 38,         // m: drawn length of a tracer (rounds fly about 40 m apart, so the streak reads as a line)
   spinUp: 0.3,      // s for the barrels to reach full rate
   calibre: { 20: { air: 2.5, ground: 3.7 }, 25: { air: 5, ground: 7.3 } },   // damage per real round
 };
@@ -5193,7 +5196,12 @@ class GunSystem extends GameSystem {
     m.acc += dt * rate * (0.35 + 0.65 * m.spin);
     let fired = 0;
     while (m.acc >= per && fired < ammo) { m.acc -= per; const n = Math.min(per, ammo - fired); this._fire(jet, owner, n, spread); fired += n; }
-    if (fired) m.flash = 0.045;
+    if (fired) {
+      m.flash = 0.045;
+      // muzzle flash: a hot disc ahead of the port, seen from outside (from the seat it would fill the canopy)
+      const g = this.g, p = jet.toWorld(jet.def.weapons.cannonPos);
+      if (!(jet === g.jet && g.rig.amount('cockpit') > 0.5)) g.particles.spawn(...madd(p, jet.F, 1.2), ...jet.vel, 0.04, rnd(1.6, 2.4), rnd(2.6, 3.4), RAMP.FLASH, SHAPE.DISC);
+    }
     return fired;
   }
   _fire(jet, owner, n, spread) {
@@ -5219,14 +5227,26 @@ class GunSystem extends GameSystem {
       }
       b.p = np; b.v[1] -= 9.81 * dt;
       // never draw behind the shot's muzzle: a fixed-length tail would cross the camera
-      b.tail = madd(b.p, norm(sub(b.p, from)), -Math.min(16, vlen(sub(b.p, b.origin))));
+      b.tail = madd(b.p, norm(sub(b.p, from)), -Math.min(GUN.tail, vlen(sub(b.p, b.origin))));
+      this._glow(g, b);
       return b.life > 0;
     });
-    this.sight.record(g.jet, g.time);
+  }
+  // A tracer is a bright streak about 1.1% of the screen height thick at any range (8 px at 720p):
+  // glowing beads along its tail for this frame. From the seat they stream out of the gun port and
+  // converge on the aim point; beads closer than 3 m to the eye are skipped.
+  _glow(g, b) {
+    if (b.age <= 0) return;
+    const cam = g.rig.cam?.p || g.jet.p, ramp = b.owner === 'enemy' ? RAMP.ETRACER : RAMP.TRACER;
+    for (let k = 0; k < 6; k++) {
+      const q = vlerp(b.p, b.tail, k / 6), d = vlen(sub(q, cam));
+      if (d < 3) continue;
+      const s = Math.min(d * 0.011, 20) * (1 - k * 0.1);
+      g.particles.spawn(q[0], q[1], q[2], 0, 0, 0, 0.03, s, s, ramp, SHAPE.DISC, 0, 0, 1 - k * 0.1);
+    }
   }
   shift(dx, dz) {
     for (const b of this.rounds) for (const p of [b.p, b.prev, b.tail, b.origin]) { p[0] += dx; p[2] += dz; }
-    this.sight.shift(dx, dz);
   }
   collect(f, g) {
     for (const b of this.rounds) if (b.age > 0) f.lines.seg(b.tail, b.p, b.owner === 'enemy' ? [1, .45, .3] : [1, .86, .38], 1);
@@ -5241,16 +5261,8 @@ class GunSystem extends GameSystem {
 
 // The player's gunsight. The LCOS pipper shows where rounds fired now will be when they reach the
 // target's range, drawn relative to the target's motion: put the pipper on the bandit and the rounds meet it.
-// The funnel traces rounds fired over the last second along the jet's real past attitude (so it bends
-// away from the turn); a bandit whose wingtips touch both rails is at the right range for its size.
 class GunsightComputer {
-  constructor() { this.reset(); }
-  reset() { this.hist = []; }
-  record(jet, time) {
-    this.hist.push({ p: jet.rp.slice(), v: jet.vel.slice(), F: jet.F.slice(), t: time });
-    while (this.hist.length && time - this.hist[0].t > 1.4) this.hist.shift();
-  }
-  shift(dx, dz) { for (const h of this.hist) { h.p[0] += dx; h.p[2] += dz; } }
+  reset() {}
   pipper(jet, target) {
     const t = target.jet || target, sol = Pursuit.solve(jet.rp, jet.vel, t.p, t.vel);
     if (!sol || sol.range > GUN.range || dot(norm(sub(t.p, jet.rp)), jet.F) < 0.5) return null;
@@ -5259,36 +5271,12 @@ class GunsightComputer {
     const miss = vlen(sub(p, t.p));
     return { p, range: sol.range, tof: T, miss, onTarget: miss < GUN.span * 0.6, mode: Pursuit.classify({ p: jet.rp, vel: jet.vel, F: jet.F }, t) };
   }
-  // funnel centre points (world, now) for rounds fired 0.1..1.3 s ago, with each one's range
-  funnel(jet, time) {
-    const out = [];
-    for (let k = this.hist.length - 1; k >= 0; k -= 2) {
-      const h = this.hist[k], tau = time - h.t;
-      if (tau < 0.08) continue;
-      const q = add(add(h.p, mul(add(h.v, mul(h.F, GUN.muzzle)), tau)), [0, -0.5 * 9.81 * tau * tau, 0]);
-      out.push({ p: q, range: vlen(sub(q, jet.rp)) });
-    }
-    return out;
-  }
 }
 
-// Draws the gunsight for any camera: pipper with range bar, pursuit cue, shoot cue and funnel.
+// Draws the gunsight for any camera: pipper with range bar, pursuit cue and shoot cue.
 class GunsightDisplay {
-  draw(pc, c, H, showFunnel) {
+  draw(pc, c, H) {
     const g = c.game, j = g.jet, cam = c.cam, sight = g.guns.sight, target = g.combat.target;
-    if (showFunnel) {
-      const pts = sight.funnel(j, g.time).map(f => ({ s: cam.project(f.p), range: f.range })).filter(f => f.s && f.range > 150);
-      for (const side of [-1, 1]) {
-        let prev = null;
-        for (const f of pts) {
-          const half = Math.atan(GUN.span / 2 / f.range) / cam.pix;   // pixels for half a wingspan
-          const q = [f.s[0] + side * Math.max(2, half), f.s[1]];
-          if (prev) pc.line(prev[0], prev[1], q[0], q[1], H);
-          pc.pset(Math.round(q[0]) + side, Math.round(q[1]), H);
-          prev = q;
-        }
-      }
-    }
     if (!target || target.health <= 0) return;
     const pip = sight.pipper(j, target);
     if (!pip) return;
@@ -5794,7 +5782,7 @@ class CombatHud {
     if(j.hard>0.4&&c.cockpit<0.5)text('HIGH-G TURN',W/2-24,c.cam.project(madd(j.p,j.F,1500))?.[1]+14||H/2+20,PAL.amber);
     const center=c.cam.project(madd(j.p,j.F,1500));
     if(center&&c.cockpit<0.5){pc.circle(center[0],center[1],5,co);pc.hline(center[0]-9,center[0]+9,center[1],co);}
-    if(c.cockpit<0.5&&!j.grounded)this.sight.draw(pc,c,co,Hud.funnelOn(g));
+    if(c.cockpit<0.5&&!j.grounded)this.sight.draw(pc,c,co);
     if(center&&c.cockpit<0.5)Hud.ils(pc,Math.round(center[0]),Math.round(center[1]),co,FlightOperations.ils(j,g.world));
     for(const a of b.entities){
       if(a.health<=0)continue;const p=c.cam.project(a.jet.p);if(!p||p[2]>6500||p[0]<5||p[0]>W-5||p[1]<60||p[1]>H-(c.cockpit>0.5?g.PH:25))continue;
@@ -6042,7 +6030,7 @@ class GlassCockpitPanel extends CockpitPanel {
 // Layouts are drawn for a 640-pixel-wide view and squeezed on narrower ones: S() scales a distance from the centre.
 class F16Panel extends GlassCockpitPanel {
   build(cx, PH, S) {
-    const shows = c => (c.game?.controls.cannon || Hud.funnelOn(c.game)) ? 1 : 0, m = S(92);
+    const shows = c => (c.game?.controls.cannon || Hud.gunMode(c.game)) ? 1 : 0, m = S(92);
     return [
       new ThrottleQuadrant(cx - S(300), 22, 80),
       new EyebrowLights(cx - 68, 12),
@@ -6059,7 +6047,7 @@ class F16Panel extends GlassCockpitPanel {
 
 class F22Panel extends GlassCockpitPanel {
   build(cx, PH, S) {
-    const amber = { col: MFD.amber, dim: C32('#6a4a20'), osb: false }, shows = c => (c.game?.controls.cannon || Hud.funnelOn(c.game)) ? 1 : 0;
+    const amber = { col: MFD.amber, dim: C32('#6a4a20'), osb: false }, shows = c => (c.game?.controls.cannon || Hud.gunMode(c.game)) ? 1 : 0;
     const y = 54, h = PH - y - 8, side = S(90), pw = S(150);
     return [
       new ThrottleQuadrant(cx - S(304), 22, 80),
@@ -6097,8 +6085,8 @@ const COCKPIT_PANELS = { f16: () => new F16Panel(), f22: () => new F22Panel(), f
 // =====================================================================
 class Hud {
   constructor() { this.sight = new GunsightDisplay(); }
-  // gun funnel while the trigger is held or a bandit is inside gun range
-  static funnelOn(g) { const t = g?.combat?.target; return !!g && (g.controls.cannon || (t?.health > 0 && vlen(sub((t.jet || t).p, g.jet.p)) < GUN.range)); }
+  // gun mode: the trigger is held or a bandit is inside gun range
+  static gunMode(g) { const t = g?.combat?.target; return !!g && (g.controls.cannon || (t?.health > 0 && vlen(sub((t.jet || t).p, g.jet.p)) < GUN.range)); }
   // ILS needles around the boresight: the localizer bar sits where the runway centre line is (left or right),
   // the glide-slope bar where the 3 degree path is (above or below); centred bars mean on the beam.
   static ils(pc, x, y, H, d) {
@@ -6152,7 +6140,7 @@ class Hud {
       const [x, y] = v;
       pc.circle(x, y, 3, H); pc.hline(x - 8, x - 4, y, H); pc.hline(x + 4, x + 8, y, H); pc.vline(x, y - 6, y - 4, H);
     }
-    if (c.game) this.sight.draw(pc, c, H, Hud.funnelOn(c.game));
+    if (c.game) this.sight.draw(pc, c, H);
     if (b) Hud.ils(pc, b[0], b[1], H, FlightOperations.ils(c.jet, c.world));
     if (hmd) pc.setClip(pc.ox, pc.oy, W + pc.ox, c.panelTop + pc.oy);
     if (!hmd) pc.setClip(cx - hw + pc.ox, top + pc.oy, cx + hw + 1 + pc.ox, bottom + pc.oy);
