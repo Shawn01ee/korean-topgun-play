@@ -86,6 +86,7 @@
   table.specs td { padding:3px 0; border-bottom:1px solid rgba(255,217,166,.15); }
   table.specs td:last-child { text-align:right; color:#ffe2c0; font-variant-numeric:tabular-nums; }
   .sel-grid { display:grid; grid-template-columns:minmax(220px,280px) 1fr minmax(260px,330px); gap:16px; flex:1; min-height:0; }
+  .sel-grid > .mlist { overflow-y:auto; min-height:0; align-content:start; }   /* six aircraft: scroll on short screens */
   .sel-stage { min-height:0; }
   .hint { font-size:11px; color:rgba(255,236,222,.6); }
   .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 14px; font-size:12px; }
@@ -1058,11 +1059,12 @@ const CFG = {
   sun:    { az: 250, el: 9 },
   render: { uiHeight: 540, targetHeight: 900, dither: 0, minWidth: 420, fovTop: 54, fovChase: 60, fovPit: 68 },
   flight: {
-    cruise: 125, boost: 230, minSpeed: 85, maxSpeed: 265,
+    cruise: 160, boost: 230, minSpeed: 85, maxSpeed: 265,   // cruise: near corner speed (~330 kt), where fighters turn best
     bankMax: 1.2, bankRate: 3.0, pitchMax: 0.62, pitchRate: 2.4, pullRate: 4.2, turnGain: 2.4,
     ceiling: 3000, clearLand: 18, clearWater: 4.5, floorLand: 6, floorWater: 2.6,
     rollTime: 1.35, rollRadius: 2.3, autoAlt: 450, gMax: 7, gPull: 9, gMin: 3,
-    hardTurn: 0.6, hardBleed: 24,   // high-G turn: extra turn-rate factor and airspeed bleed (m/s per s)
+    hardTurn: 0.6,    // high-G turn: how far the AoA limiter opens (CLmax × (1 + 0.4·hardTurn))
+    gComfort: 5,      // assist: the load factor of an ordinary full-stick turn (the high-G turn pulls to the limit)
   },
   missile: { reload: 4.5, maxSpeed: 480, accel: 260, turnRate: 2.6, drop: 0.28, life: 12, range: 7000, levelAim: [600, 1100] },
   blast:  { scale: 2.4 },   // toy-scale explosions, so strikes read from cruise altitude
@@ -1252,7 +1254,8 @@ const Q = {
     return o.map(v => v / l);
   },
 };
-
+const LBF = 4.44822;      // newtons per pound-force
+const FT2 = 0.09290304;   // square metres per square foot
 // =====================================================================
 // 2. EVENT BUS — systems talk through events, not through each other
 // =====================================================================
@@ -2483,7 +2486,7 @@ void main() {
 SH.compFS = `#version 300 es
 precision highp float;
 uniform sampler2D uCol, uMask;
-uniform float uFlash;
+uniform float uFlash, uGrey;
 uniform ivec2 uSize;
 out vec4 o;
 ${GLSL_COMMON}
@@ -2497,6 +2500,13 @@ void main() {
   }
   if(uDither > 0.5) {if(uFlash > bayer(gl_FragCoord.xy))c=mix(c,#fff4e0,0.7);}
   else c=mix(c,#fff4e0,clamp(uFlash,0.0,1.0)*0.18);
+  // sustained high g: colour fades first (grey-out), then the field of view closes in from the edges
+  if (uGrey > 0.01) {
+    vec2 q = (vec2(p) / vec2(uSize)) * 2.0 - 1.0;
+    float r = length(q * vec2(1.0, 0.8)), v = smoothstep(1.3 - uGrey * 1.05, 1.5 - uGrey * 0.55, r);
+    c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), uGrey * 0.7);
+    c = mix(c, #0b0910, v * min(1.0, uGrey * 1.3));
+  }
   o = vec4(c, 1.0);
 }`;
 
@@ -3124,7 +3134,7 @@ class CompositePass {
     gl.disable(gl.DEPTH_TEST);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, r.target.color);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, r.target.mask);
-    this.prog.use().i1('uCol', 0).i1('uMask', 1).f1('uFlash', f.flash).f1('uDither',CFG.render.dither).i2('uSize', r.W, r.H);
+    this.prog.use().i1('uCol', 0).i1('uMask', 1).f1('uFlash', f.flash).f1('uGrey', f.grey || 0).f1('uDither',CFG.render.dither).i2('uSize', r.W, r.H);
     gl.bindVertexArray(r.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -3321,8 +3331,11 @@ const Airframe = {
   },
 };
 
-// Published figures only, from U.S. Air Force fact sheets (af.mil) and Lockheed Martin / Air Force releases.
+// Published figures only: U.S. Air Force fact sheets (af.mil), the Republic of Korea Air Force and Government,
+// DAPA, KAI and the weapon makers.
 // `sources` lists where each block of numbers came from; the meshes are built to the published length and span.
+// a mirrored pair of weapon stations
+const STN = (id, x, y, z) => [[id, [-x, y, z]], [id, [x, y, z]]];
 const AIRCRAFT = {
   f22: {
     reference: 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104506/f-22-raptor/',
@@ -3336,11 +3349,18 @@ const AIRCRAFT = {
       ['Range', 'More than 1,850 mi ferry (2 external tanks)'], ['Gun', 'M61A2 20 mm, 480 rounds, inside the right wing'],
       ['Missiles', '2 × AIM-9 side bays, 6 × AIM-120 main bays'], ['Crew', '1']],
     ratings: { speed: 0.96, agility: 0.92, acceleration: 0.95, stability: 0.84 },
-    flight: { cruise: 145, boost: 272, minSpeed: 80, maxSpeed: 290, accel: 0.62, bankMax: 1.28, bankRate: 3.6, turnGain: 2.7,
+    flight: { cruise: 175, boost: 272, minSpeed: 80, maxSpeed: 290, accel: 0.62, bankMax: 1.28, bankRate: 3.6, turnGain: 2.7,
       pitchMax: 0.68, pitchRate: 2.7, pullRate: 4.5, rollTime: 1.12, gMax: 9, gPull: 9.5, gMin: 3, takeoff: 72, stall: 62,
-      hardTurn: 0.8, hardBleed: 20 },   // thrust vectoring: the tightest high-G turn
+      hardTurn: 0.8 },   // thrust vectoring: the AoA limiter opens furthest in a high-G turn
+    // point-mass model inputs (085_aero.js): fact-sheet weight plus fuel and missiles; thrust 35,000 lb class each
+    aero: { mass: 27000, S: 840 * FT2, Tmil: 2 * 24500 * LBF, Tab: 2 * 35000 * LBF, CD0: 0.016, K: 0.159, CLmax: 1.7, CLa: 4.0, Mcrit: 0.92, rollRate: 3.5 },
     cockpit: 'f22', hud: { color: '#a8ffb6', ladder: 'raptor' }, sound: { engines: 2, detune: 1.007, whine: 1450, fan: 560, howl: 0, roar: 1.15, starter: 'APU' },   // two F119s beat slightly
-    weapons: { internal: true, missiles: 4, cannon: 480, gun: 'M61A2 20MM', calibre: 20, gunRate: 100, gunDoor: true, flares: 30, cannonPos: [1.75, 0.86, 2.6] },
+    weapons: { internal: true, missiles: 4, cannon: 480, gun: 'M61A2 20MM', calibre: 20, gunRate: 100, muzzle: 1030, gunDoor: true, flares: 30, cannonPos: [1.6, 0.42, 2.0] },
+    // fact sheet: air-to-air 6 x AIM-120 + 2 x AIM-9; air-to-ground 2 x GBU-32 JDAM + 2 x AIM-120 + 2 x AIM-9 (all internal)
+    loadouts: {
+      air: [...STN('AIM-9X', 2.25, -0.62, -0.6), ...STN('AIM-120C', 0.3, -0.95, -0.8), ...STN('AIM-120C', 0.62, -0.95, -1.0), ...STN('AIM-120C', 0.94, -0.95, -1.2)],
+      strike: [...STN('AIM-9X', 2.25, -0.62, -0.6), ...STN('GBU-32', 0.4, -1.0, -0.8), ...STN('AIM-120C', 0.9, -0.95, -1.1)],
+    },
     liveries: [
       { id: 'grey', name: 'Air Dominance Grey', paint: ['#a2a6b0', '#7e848f', '#4a5264'], pattern: 3 },
       { id: 'splinter', name: 'Aggressor Splinter', paint: ['#8a9ab0', '#5a6a84', '#d0503a'], pattern: 1, unlock: 'm3' },
@@ -3380,10 +3400,17 @@ const AIRCRAFT = {
       ['Max g', '9.0'], ['Gun', 'GAU-22/A 25 mm four-barrel, 181 rounds, in the left wing behind a door'], ['Crew', '1']],
     ratings: { speed: 0.78, agility: 0.8, acceleration: 0.8, stability: 0.96 },
     // Mach 1.6 against the others' Mach 2: a lower top speed; 9 g like the F-16 and F-22
-    flight: { cruise: 135, boost: 226, minSpeed: 78, maxSpeed: 238, accel: 0.55, bankMax: 1.18, bankRate: 3.0, turnGain: 2.4,
+    flight: { cruise: 165, boost: 226, minSpeed: 78, maxSpeed: 238, accel: 0.55, bankMax: 1.18, bankRate: 3.0, turnGain: 2.4,
       pitchMax: 0.62, pitchRate: 2.3, pullRate: 4.2, rollTime: 1.35, gMax: 9, gPull: 9.5, gMin: 3, takeoff: 70, stall: 60, hardTurn: 0.5 },
+    // F135: 43,000 lb with afterburner (fact sheet); about 28,000 lb at military power. Wing area 460 sq ft.
+    aero: { mass: 20000, S: 460 * FT2, Tmil: 28000 * LBF, Tab: 43000 * LBF, CD0: 0.021, K: 0.14, CLmax: 1.75, CLa: 4.2, Mcrit: 0.88, rollRate: 3.5 },
     cockpit: 'f35', hud: { color: '#9ef0ff', ladder: 'hmd' }, sound: { engines: 1, whine: 1250, fan: 480, howl: 2250, roar: 1.3, starter: 'IPP' },   // F135: loud, with its intake howl
-    weapons: { internal: true, missiles: 4, cannon: 181, gun: 'GAU-22/A 25MM', calibre: 25, gunRate: 50, gunDoor: true, flares: 30, cannonPos: [-1.35, 0.95, 2.4] },
+    weapons: { internal: true, missiles: 4, cannon: 181, gun: 'GAU-22/A 25MM', calibre: 25, gunRate: 50, muzzle: 1050, gunDoor: true, flares: 30, cannonPos: [-1.3, 0.8, 1.6] },
+    // internal bays: four AIM-120 for air-to-air; two GBU-31 JDAM with two AIM-120 for a strike
+    loadouts: {
+      air: [...STN('AIM-120C', 0.5, -1.08, -0.6), ...STN('AIM-120C', 0.85, -1.05, -0.9)],
+      strike: [...STN('AIM-120C', 0.45, -1.08, -0.6), ...STN('GBU-31', 0.85, -1.05, -0.9)],
+    },
     liveries: [
       { id: 'lo', name: 'Low Observable Grey', paint: ['#6a6e78', '#585c66', '#9aa0aa'], pattern: 4 },
       { id: 'edge', name: 'Edge Grey', paint: ['#7a7e88', '#5c606a', '#c8ccd4'], pattern: 2, unlock: 'm2' },
@@ -3418,11 +3445,18 @@ const AIRCRAFT = {
     specs: [['Length', '49 ft 5 in (14.8 m)'], ['Wingspan', '32 ft 8 in (9.8 m)'], ['Height', '16 ft (4.8 m)'], ['Max takeoff weight', '37,500 lb (16,875 kg)'],
       ['Speed', '1,500 mph (Mach 2 at altitude)'], ['Ceiling', 'Above 50,000 ft (15 km)'], ['Gun', 'M61A1 20 mm multibarrel, 500 rounds'], ['Crew', '1 (C), 2 (D)']],
     ratings: { speed: 0.88, agility: 0.98, acceleration: 0.9, stability: 0.72 },
-    flight: { cruise: 140, boost: 258, minSpeed: 76, maxSpeed: 275, accel: 0.64, bankMax: 1.36, bankRate: 4.3, turnGain: 2.95,
+    flight: { cruise: 170, boost: 258, minSpeed: 76, maxSpeed: 275, accel: 0.64, bankMax: 1.36, bankRate: 4.3, turnGain: 2.95,
       pitchMax: 0.7, pitchRate: 3.0, pullRate: 4.8, rollTime: 0.92, gMax: 9, gPull: 9.5, gMin: 3, takeoff: 70, stall: 58, hardTurn: 0.65 },
+    // NASA TP-1538 reference geometry (S = 300 sq ft, span 30 ft); 27,000 lb thrust (fact sheet, C/D)
+    aero: { mass: 12000, S: 300 * FT2, Tmil: 17000 * LBF, Tab: 27000 * LBF, CD0: 0.0175, K: 0.118, CLmax: 1.85, CLa: 4.6, Mcrit: 0.88, rollRate: 4.2 },
     cockpit: 'f16', hud: { color: '#a8ffb6', ladder: 'classic' }, sound: { engines: 1, whine: 1750, fan: 600, howl: 0, roar: 1.0, starter: 'JFS' },     // jet fuel starter whine before light-off
-    // gun on the left side of the fuselage behind the canopy (location not stated in the fact sheet)
-    weapons: { internal: false, missiles: 4, cannon: 500, gun: 'M61A1 20MM', calibre: 20, gunRate: 100, gunDoor: false, flares: 30, cannonPos: [-0.8, 0.45, 3.5] },
+    // gun port on the left upper fuselage just behind the canopy (location not stated in the fact sheet)
+    weapons: { internal: false, missiles: 4, cannon: 500, gun: 'M61A1 20MM', calibre: 20, gunRate: 100, muzzle: 1030, gunDoor: false, flares: 30, cannonPos: [-0.6, 0.42, 2.9] },
+    // wingtips AIM-120, outboard AIM-9X, mid-wing AIM-120 or AGM-65 (KF-16 loads seen with the ROKAF)
+    loadouts: {
+      air: [...STN('AIM-120C', 4.85, -0.18, -2.6), ...STN('AIM-9X', 4.05, -0.42, -2.9), ...STN('AIM-120C', 3.3, -0.72, -2.0)],
+      strike: [...STN('AIM-120C', 4.85, -0.18, -2.6), ...STN('AIM-9X', 4.05, -0.42, -2.9), ...STN('AGM-65', 3.3, -0.8, -2.0)],
+    },
     liveries: [
       { id: 'twotone', name: 'Two-tone Grey', paint: ['#9aa2ae', '#6e7684', '#3a4258'], pattern: 2 },
       { id: 'aggr', name: 'Desert Aggressor', paint: ['#c8b490', '#8a6a4a', '#5a4a3a'], pattern: 1, unlock: 'm1' },
@@ -3449,14 +3483,160 @@ const AIRCRAFT = {
         Airframe.wing(m, X, [[1.4, -0.05, 0.8], [4.65, -0.05, -3.1], [4.65, -0.05, -4.1], [1.4, -0.05, -4.4]], 0.14, 0.1);
         m.box(X([4.66, 0, 0])[0] - 0.07, X([4.66, 0, 0])[0] + 0.07, -0.1, 0.0, -4.1, -1.2, MAT.GREY);   // wingtip launcher
         m.box(X([3.3, 0, 0])[0] - 0.08, X([3.3, 0, 0])[0] + 0.08, -0.5, -0.1, -3.2, -0.9, MAT.GREY);    // pylon
+        m.box(X([4.05, 0, 0])[0] - 0.05, X([4.05, 0, 0])[0] + 0.05, -0.32, -0.06, -3.9, -2.2, MAT.GREY);  // outboard missile launcher
         Airframe.wing(m, X, [[0.8, -0.15, -4.6], [2.9, -0.36, -6.0], [2.9, -0.36, -6.7], [0.8, -0.15, -7.0]], 0.08, 0.04);
         Airframe.fin(m, X, [0.42, -0.45], 150 * DEG, [[0, -3.6], [0.75, -4.4], [0.75, -5.0], [0, -5.0]], 0.06);
       });
     },
     gear: [[0, -1.3, 2.4, 1.05, 0.28], [-1.05, -0.72, -1.2, 1.55, 0.38], [1.05, -0.72, -1.2, 1.55, 0.38]],
   },
+
+  f15k: {
+    reference: 'https://rokaf.airforce.mil.kr/airforce/1620/subview.do',
+    sources: [['Republic of Korea Air Force: aircraft (F-15K)', 'https://rokaf.airforce.mil.kr/airforce/1620/subview.do'],
+      ['U.S. Air Force F-15E Strike Eagle fact sheet (gun: 20 mm, 500 rounds; the F-15K is its derivative)', 'https://www.af.mil/about-us/fact-sheets/display/article/104499/f-15e-strike-eagle/'],
+      ['U.S. Air Force F-15 Eagle fact sheet (M61A1 20 mm)', 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104501/f-15-eagle/'],
+      ['The Aviationist: ROKAF Taurus KEPD 350 live fire (missile under the left wing)', 'https://theaviationist.com/2024/10/12/rokaf-shows-rare-taurus-kepd-alcm-live-fire/']],
+    id: 'f15k', name: 'F-15K Slam Eagle', designation: 'F-15K', role: 'Two-seat long-range strike fighter (ROKAF)',
+    engines: 'Two General Electric F110-GE-129 turbofans with afterburners, 29,000 lb thrust each (ROKAF)',
+    specs: [['Length', '19.4 m'], ['Wingspan', '13.1 m'], ['Height', '5.6 m'], ['Max takeoff weight', '36,742 kg'], ['Speed', 'Mach 2.5'],
+      ['Payload', '10.5 t'], ['Gun', 'M61A1 20 mm, 500 rounds (F-15E), in the right wing root'], ['Weapons', 'AIM-120, AIM-9X, JDAM, Taurus KEPD 350, SLAM-ER'], ['Crew', '2']],
+    ratings: { speed: 0.95, agility: 0.8, acceleration: 0.92, stability: 0.88 },
+    flight: { cruise: 170, boost: 265, minSpeed: 82, maxSpeed: 290, bankRate: 3.2, pitchMax: 0.66, pitchRate: 2.6, pullRate: 4.4, rollTime: 1.2, gMax: 9, takeoff: 75, stall: 62, hardTurn: 0.55 },
+    // 608 sq ft wing; F110-GE-129: 29,000 lb with afterburner (ROKAF), about 17,000 lb at military power; CFTs add drag
+    aero: { mass: 23000, S: 608 * FT2, Tmil: 2 * 17000 * LBF, Tab: 2 * 29000 * LBF, CD0: 0.024, K: 0.124, CLmax: 1.6, CLa: 4.3, Mcrit: 0.88, rollRate: 3.3 },
+    cockpit: 'f15k', hud: { color: '#a8ffb6', ladder: 'classic' }, sound: { engines: 2, detune: 1.006, whine: 1600, fan: 560, howl: 0, roar: 1.2, starter: 'JFS' },
+    weapons: { internal: false, missiles: 8, cannon: 500, gun: 'M61A1 20MM', calibre: 20, gunRate: 100, muzzle: 1030, gunDoor: false, flares: 30, cannonPos: [2.05, 0.28, 1.5] },
+    // wing pylons with a missile rail either side; AIM-120s on the conformal fuel tanks; KEPD 350 under the left wing
+    loadouts: {
+      air: [...STN('AIM-9X', 3.55, -0.55, -2.0), ...STN('AIM-120C', 2.85, -0.55, -2.0), ...STN('AIM-120C', 1.7, -1.05, 1.2), ...STN('AIM-120C', 1.7, -1.05, -2.6)],
+      strike: [['KEPD 350', [-3.2, -0.95, -1.4]], ['AIM-9X', [3.55, -0.55, -2.0]], ['AIM-120C', [2.85, -0.55, -2.0]], ...STN('AIM-120C', 1.7, -1.05, 1.6), ...STN('GBU-31', 1.75, -1.15, -1.4)],
+    },
+    liveries: [
+      { id: 'rokaf', name: 'ROKAF Dark Grey', paint: ['#5f656d', '#4b5159', '#9aa0a8'], pattern: 2 },
+      { id: 'lowvis', name: 'Low-Vis Two-Tone', paint: ['#7a808a', '#5a606a', '#c0c4ca'], pattern: 1, unlock: 'm3' },
+    ],
+    points: { eye: [0, 1.18, 5.3], nose: [0, 0, 9.7], wingtips: [[-6.52, -0.05, -4.0], [6.52, -0.05, -4.0]],
+      nozzles: [{ p: [-0.7, 0, -9.45], r: 0.55 }, { p: [0.7, 0, -9.45], r: 0.55 }],
+      rails: [[-3.55, -0.55, -2.0], [3.55, -0.55, -2.0], [-2.85, -0.55, -2.0], [2.85, -0.55, -2.0]],
+      bay: null, gearHinge: -0.8, navLights: [[-6.5, 0, -3.8], [6.5, 0, -3.8], [0, 3.5, -8.6]] },
+    build(mb) {
+      Airframe.fuselage(mb, [[9.0, 0.3, 0.28, 0.25, 0.0, 1], [7.8, 0.62, 0.55, 0.48, 0.05, 1], [6.4, 0.78, 0.7, 0.6, 0.1, 1], [4.6, 0.86, 0.72, 0.66, 0.1, 1],
+        [3.0, 1.7, 0.7, 0.76, 0.0, 0.3], [0.5, 2.1, 0.72, 0.8, 0, 0.3], [-3.0, 2.0, 0.7, 0.76, 0, 0.3], [-6.5, 1.7, 0.62, 0.66, 0, 0.3], [-8.2, 1.45, 0.55, 0.55, 0, 0.5]],
+        [9.7, 0.0], s => (s === 0 ? MAT.RADOME : MAT.PAINT));
+      Airframe.canopy(mb, [[6.6, 0.05, 0.03], [6.0, 0.5, 0.45], [4.8, 0.6, 0.62], [3.2, 0.58, 0.62], [2.0, 0.45, 0.45], [1.2, 0.05, 0.03]], 0.7, 3.95);   // two seats
+      mb.mirrored((m, X) => {
+        Airframe.intake(m, X, 1.15, 2.05, -0.78, 0.46, 4.5, 3.8, 0.5, 0.5);                                  // big raked intakes beside the cockpit
+        m.box(X([1.95, 0, 0])[0] - 0.22, X([1.95, 0, 0])[0] + 0.22, -0.92, -0.1, -3.2, 2.6, MAT.PAINT);       // conformal fuel tank
+        Airframe.wing(m, X, [[1.9, 0.0, 1.6], [6.52, -0.05, -3.2], [6.52, -0.05, -4.6], [1.9, 0.0, -5.8]], 0.18, 0.12);
+        m.box(X([3.2, 0, 0])[0] - 0.08, X([3.2, 0, 0])[0] + 0.08, -0.5, -0.06, -3.1, -0.9, MAT.GREY);         // wing pylon
+        Airframe.wing(m, X, [[1.6, -0.05, -6.6], [4.3, -0.05, -8.4], [4.3, -0.05, -9.3], [1.6, -0.05, -9.5]], 0.09, 0.05);   // stabilator
+        Airframe.fin(m, X, [1.5, 0.55], 2 * DEG, [[0, -5.0], [3.0, -7.6], [3.0, -8.9], [0, -8.6]], 0.11, 0.1);
+        Airframe.nozzleRound(m, X, 0.7, 0, -8.2, -9.4, 0.66, 0.56, 10);
+      });
+    },
+    gear: [[0, -0.75, 6.2, 1.85, 0.32], [-1.45, -0.8, -1.6, 1.8, 0.45], [1.45, -0.8, -1.6, 1.8, 0.45]],
+  },
+
+  kf21: {
+    reference: 'https://gonggam.korea.kr/newsView.do?newsId=GAJcuqMOgDGJM000',
+    sources: [['K-Gonggam (Government of the Republic of Korea weekly): KF-21 specifications', 'https://gonggam.korea.kr/newsView.do?newsId=GAJcuqMOgDGJM000'],
+      ['DAPA press release: KF-21 judged fit for combat', 'https://www.dapa.go.kr/dapa/doc/selectDoc.do?docSeq=58560&menuSeq=3069&bbsSeq=326&currentPageNo=1&recordCountPerPage=10'],
+      ['Korea.kr: KF-21 first flight', 'https://www.korea.kr/news/policyNewsView.do?newsId=148903766'],
+      ['General Dynamics OTS: KF-21 internal gun system, M61A2 20 mm', 'https://www.gd-ots.com/wp-content/uploads/2021/09/KF-21-Brochure-V06-2022.pdf'],
+      ['MBDA: Meteor integrated on the KF-21', 'https://www.mbda-systems.com/meteoric-success-korea'],
+      ['The War Zone: gun port on top of the fuselage, left side, behind the cockpit', 'https://www.twz.com/40113/meet-south-koreas-new-kf-21-hawk-indigenous-fighter']],
+    id: 'kf21', name: 'KF-21 Boramae', designation: 'KF-21', role: '4.5-generation multirole fighter (KAI, ROKAF)',
+    engines: 'Two afterburning turbofans, 44,000 lb total maximum thrust',
+    specs: [['Length', '16.9 m'], ['Wingspan', '11.2 m'], ['Height', '4.7 m'], ['Max takeoff weight', '25,600 kg'], ['Speed', 'Mach 1.81'],
+      ['Range', '2,900 km'], ['Payload', '7,700 kg'], ['Gun', 'M61A2 20 mm (General Dynamics OTS)'], ['Missiles', 'Meteor (semi-recessed), IRIS-T'], ['Crew', '1 (KF-21A), 2 (KF-21B)']],
+    ratings: { speed: 0.9, agility: 0.88, acceleration: 0.9, stability: 0.9 },
+    flight: { cruise: 172, boost: 268, minSpeed: 80, maxSpeed: 285, bankRate: 3.6, pitchMax: 0.68, pitchRate: 2.7, pullRate: 4.5, rollTime: 1.05, gMax: 9, takeoff: 72, stall: 60, hardTurn: 0.6 },
+    // 44,000 lb total thrust (government figures); wing area is not published: 46.5 m² is an estimate from the planform
+    aero: { mass: 17500, S: 46.5, Tmil: 2 * 13000 * LBF, Tab: 44000 * LBF, CD0: 0.019, K: 0.14, CLmax: 1.7, CLa: 4.3, Mcrit: 0.9, rollRate: 3.8 },
+    cockpit: 'kf21', hud: { color: '#a8ffb6', ladder: 'classic' }, sound: { engines: 2, detune: 1.008, whine: 1700, fan: 600, howl: 0, roar: 1.1, starter: 'APU' },
+    // round count is not officially published (480 reported in the press)
+    weapons: { internal: false, missiles: 6, cannon: 480, gun: 'M61A2 20MM', calibre: 20, gunRate: 100, muzzle: 1030, gunDoor: false, flares: 30, cannonPos: [-0.85, 0.66, 1.4] },
+    // four Meteors semi-recessed under the fuselage, IRIS-T on the wing rails (Block I); JDAMs on inboard pylons for a strike
+    loadouts: {
+      air: [...STN('Meteor', 0.62, -0.78, 1.1), ...STN('Meteor', 0.62, -0.78, -2.5), ...STN('IRIS-T', 4.3, -0.45, -2.2)],
+      strike: [...STN('Meteor', 0.62, -0.78, -2.5), ...STN('IRIS-T', 4.3, -0.45, -2.2), ...STN('GBU-31', 2.7, -0.8, -1.4)],
+    },
+    liveries: [
+      { id: 'rokaf', name: 'ROKAF Two-Tone Grey', paint: ['#8b929b', '#6b727c', '#c9ced4'], pattern: 2 },
+      { id: 'dark', name: 'Dark Grey', paint: ['#62686f', '#4c5259', '#a0a6ae'], pattern: 1, unlock: 'm2' },
+    ],
+    points: { eye: [0, 1.14, 4.3], nose: [0, 0, 8.45], wingtips: [[-5.6, -0.18, -2.6], [5.6, -0.18, -2.6]],
+      nozzles: [{ p: [-0.62, 0, -8.15], r: 0.5 }, { p: [0.62, 0, -8.15], r: 0.5 }],
+      rails: [[-4.3, -0.45, -2.2], [4.3, -0.45, -2.2], [-0.62, -0.78, 1.1], [0.62, -0.78, 1.1]],
+      bay: null, gearHinge: -0.7, navLights: [[-5.6, -0.16, -2.4], [5.6, -0.16, -2.4], [0, 0.6, -6.9]] },
+    build(mb) {
+      Airframe.fuselage(mb, [[7.6, 0.32, 0.26, 0.22, -0.05, 0], [6.5, 0.7, 0.5, 0.42, 0, 0], [5.2, 0.95, 0.68, 0.52, 0.05, 0], [3.8, 1.35, 0.76, 0.6, 0.05, 0],
+        [2.0, 1.95, 0.76, 0.7, 0.02, 0], [-0.5, 2.15, 0.72, 0.72, 0, 0], [-3.6, 2.0, 0.66, 0.68, 0, 0], [-5.9, 1.6, 0.55, 0.58, 0, 0.3], [-7.0, 1.3, 0.5, 0.5, 0, 0.6]],
+        [8.45, -0.05], s => (s === 0 ? MAT.RADOME : MAT.PAINT));
+      Airframe.canopy(mb, [[5.6, 0.05, 0.03], [5.0, 0.46, 0.4], [4.1, 0.55, 0.55], [3.1, 0.48, 0.46], [2.2, 0.28, 0.26], [1.6, 0.05, 0.03]], 0.72, 4.6);
+      mb.mirrored((m, X) => {
+        Airframe.intake(m, X, 1.05, 1.85, -0.55, 0.35, 4.0, 3.4, 1.0, 0.4);
+        Airframe.wing(m, X, [[1.9, -0.08, 1.2], [5.6, -0.18, -2.0], [5.6, -0.18, -3.2], [1.9, -0.08, -4.6]], 0.16, 0.11);
+        m.box(X([4.3, 0, 0])[0] - 0.05, X([4.3, 0, 0])[0] + 0.05, -0.36, -0.14, -3.0, -1.4, MAT.GREY);        // missile rail
+        m.box(X([2.7, 0, 0])[0] - 0.07, X([2.7, 0, 0])[0] + 0.07, -0.5, -0.1, -2.4, -0.4, MAT.GREY);         // inboard pylon
+        Airframe.wing(m, X, [[1.2, -0.06, -4.8], [3.6, -0.06, -6.2], [3.6, -0.06, -7.2], [1.2, -0.06, -7.6]], 0.08, 0.05);
+        Airframe.fin(m, X, [1.25, 0.6], 22 * DEG, [[0, -3.6], [2.4, -5.4], [2.4, -6.6], [0, -6.8]], 0.1, 0.12);
+        Airframe.nozzleRound(m, X, 0.62, 0, -7.0, -8.1, 0.6, 0.5, 10);
+      });
+    },
+    gear: [[0, -0.62, 5.2, 1.55, 0.3], [-1.4, -0.72, -1.6, 1.55, 0.42], [1.4, -0.72, -1.6, 1.55, 0.42]],
+  },
+
+  fa50: {
+    reference: 'https://m.koreaaero.com/en/business/FA50.aspx',
+    sources: [['Korea Aerospace Industries: FA-50', 'https://m.koreaaero.com/en/business/FA50.aspx'],
+      ['Republic of Korea Air Force: aircraft (FA-50)', 'https://rokaf.airforce.mil.kr/airforce/1620/subview.do'],
+      ['Airforce Technology: A-50/FA-50 (three-barrel 20 mm gun behind the cockpit, 205 rounds)', 'https://www.airforce-technology.com/projects/fa-50-light-combat-aircraft-south-korea/']],
+    id: 'fa50', name: 'FA-50 Fighting Eagle', designation: 'FA-50', role: 'Light combat aircraft (KAI, ROKAF)',
+    engines: 'One General Electric F404-GE-102 turbofan with afterburner, 17,700 lb thrust',
+    specs: [['Length', '13.14 m'], ['Wingspan', '9.45 m'], ['Height', '4.82 m'], ['Max takeoff weight', '12,383 kg (26,929 lb)'], ['Speed', 'Mach 1.5'],
+      ['Gun', '20 mm three-barrel, 205 rounds, behind the cockpit'], ['Weapons', 'AIM-9, AGM-65, JDAM'], ['Crew', '2']],
+    ratings: { speed: 0.72, agility: 0.86, acceleration: 0.74, stability: 0.86 },
+    flight: { cruise: 160, boost: 245, minSpeed: 72, maxSpeed: 255, bankRate: 4.0, pitchMax: 0.68, pitchRate: 2.9, pullRate: 4.6, rollTime: 0.95, gMax: 8, takeoff: 66, stall: 55, hardTurn: 0.6 },
+    // F404-GE-102: 17,700 lb with afterburner (KAI, ROKAF), about 11,000 lb dry; T-50 family wing 255.8 sq ft; +8 g
+    aero: { mass: 9000, S: 255.8 * FT2, Tmil: 11000 * LBF, Tab: 17700 * LBF, CD0: 0.019, K: 0.094, CLmax: 1.6, CLa: 4.5, Mcrit: 0.88, rollRate: 4.4 },
+    cockpit: 'fa50', hud: { color: '#a8ffb6', ladder: 'classic' }, sound: { engines: 1, whine: 1650, fan: 620, howl: 0, roar: 0.95, starter: 'JFS' },
+    weapons: { internal: false, missiles: 4, cannon: 205, gun: '20MM 3-BARREL', calibre: 20, gunRate: 50, muzzle: 1030, gunDoor: false, flares: 30, cannonPos: [-0.62, 0.42, 0.4] },
+    // wingtip rails and four underwing stations: Sidewinders for air defence; Mavericks and JDAMs for a strike
+    loadouts: {
+      air: [...STN('AIM-9M', 4.65, -0.12, -2.6), ...STN('AIM-9M', 3.6, -0.42, -2.2)],
+      strike: [...STN('AIM-9M', 4.65, -0.12, -2.6), ...STN('AGM-65', 3.6, -0.55, -2.2), ...STN('GBU-38', 2.4, -0.6, -1.4)],
+    },
+    liveries: [
+      { id: 'rokaf', name: 'ROKAF Grey', paint: ['#7d848e', '#5f666f', '#c4c9cf'], pattern: 2 },
+      { id: 'light', name: 'Light Grey', paint: ['#9ca3ac', '#7b828c', '#dde1e5'], pattern: 1, unlock: 'm3' },
+    ],
+    points: { eye: [0, 1.02, 3.6], nose: [0, 0.05, 6.6], wingtips: [[-4.65, -0.04, -3.0], [4.65, -0.04, -3.0]],
+      nozzles: [{ p: [0, 0, -6.45], r: 0.42 }],
+      rails: [[-4.65, -0.12, -2.6], [4.65, -0.12, -2.6], [-3.6, -0.42, -2.2], [3.6, -0.42, -2.2]],
+      bay: null, gearHinge: -0.62, navLights: [[-4.6, 0, -2.4], [4.6, 0, -2.4], [0, 3.5, -5.6]] },
+    build(mb) {
+      Airframe.fuselage(mb, [[6.0, 0.25, 0.25, 0.22, 0.05, 1], [5.0, 0.48, 0.48, 0.42, 0.08, 1], [3.8, 0.58, 0.62, 0.52, 0.1, 1], [2.2, 0.64, 0.66, 0.6, 0.1, 1],
+        [0.4, 0.75, 0.62, 0.64, 0.05, 1], [-2.2, 0.72, 0.58, 0.6, 0.02, 1], [-4.3, 0.62, 0.52, 0.52, 0, 1], [-5.4, 0.55, 0.48, 0.48, 0, 1]],
+        [6.6, 0.05], s => (s === 0 ? MAT.RADOME : MAT.PAINT));
+      Airframe.canopy(mb, [[5.0, 0.05, 0.03], [4.5, 0.4, 0.38], [3.6, 0.48, 0.6], [2.2, 0.47, 0.6], [1.0, 0.36, 0.42], [0.2, 0.08, 0.05]], 0.55, 2.9);   // tandem seats
+      Airframe.nozzleRound(mb, p => p, 0, 0, -5.0, -6.4, 0.5, 0.42, 12);
+      Airframe.fin(mb, p => p, [0, 0.5], 0, [[0, -1.6], [0.4, -2.4], [3.0, -4.9], [3.0, -5.7], [0, -5.9]], 0.11, 0.12);
+      mb.mirrored((m, X) => {
+        m.panel([[0.5, 0.1, 4.2], [1.4, 0.0, 0.2], [0.6, 0.1, 0.2]].map(X), 0.06, MAT.PAINT, [0, 1, 0]);   // leading-edge extension
+        Airframe.intake(m, X, 0.62, 1.15, -0.62, 0.04, 2.6, 2.3, -1.0, 0.25);                               // side intake under the LERX
+        Airframe.wing(m, X, [[1.1, -0.02, 0.4], [4.5, -0.04, -2.4], [4.5, -0.04, -3.4], [1.1, -0.02, -3.9]], 0.13, 0.09);
+        m.box(X([4.6, 0, 0])[0] - 0.06, X([4.6, 0, 0])[0] + 0.06, -0.08, 0.02, -3.4, -1.4, MAT.GREY);          // wingtip launcher
+        m.box(X([3.6, 0, 0])[0] - 0.06, X([3.6, 0, 0])[0] + 0.06, -0.32, -0.04, -2.9, -1.2, MAT.GREY);         // outboard pylon
+        m.box(X([2.4, 0, 0])[0] - 0.07, X([2.4, 0, 0])[0] + 0.07, -0.4, -0.04, -2.2, -0.4, MAT.GREY);          // inboard pylon
+        Airframe.wing(m, X, [[0.6, -0.05, -3.8], [2.5, -0.05, -5.0], [2.5, -0.05, -5.6], [0.6, -0.05, -5.9]], 0.07, 0.04);
+      });
+    },
+    gear: [[0, -0.62, 3.2, 1.2, 0.26], [-1.2, -0.62, -1.0, 1.25, 0.34], [1.2, -0.62, -1.0, 1.25, 0.34]],
+  },
 };
-const AIRCRAFT_ORDER = ['f22', 'f35', 'f16'];
+const AIRCRAFT_ORDER = ['f22', 'f35', 'f16', 'f15k', 'kf21', 'fa50'];
 
 // GPU meshes for every aircraft, built once
 class AircraftLibrary {
@@ -3496,7 +3676,7 @@ function aircraftParts(lib, id, model, state) {
 const CONTROL_ACTIONS = [
   ['left','Bank / taxi left','ArrowLeft'],['right','Bank / taxi right','ArrowRight'],
   ['climb','Climb / rotate','ArrowUp'],['dive','Dive','ArrowDown'],
-  ['boost','Afterburner','ShiftLeft'],['hardTurn','High-G turn (hold)','KeyZ'],['roll','Barrel roll','KeyR'],['fire','Missile','KeyF'],
+  ['boost','Afterburner','ShiftLeft'],['hardTurn','High-G turn (hold)','KeyZ'],['roll','Barrel roll','KeyR'],['fire','Fire weapon','KeyF'],['weapon','Select weapon','KeyN'],
   ['cannon','Cannon (hold)','KeyC'],['look','Look at target (hold)','KeyT'],['flare','Flares','KeyX'],['target','Next target','KeyQ'],
   ['throttleUp','Throttle up (hold)','KeyW'],['throttleDown','Throttle down (hold)','KeyS'],
   ['brakes','Wheel brakes (hold)','KeyB'],['engine','Engine start / stop','KeyE'],['gear','Landing gear','KeyG'],
@@ -3637,7 +3817,59 @@ class MapPilot {    // top view: fly toward the cursor, hold altitude
 }
 
 // =====================================================================
-// 9. JET — arcade flight model + telemetry for the instruments
+// 8b. AERO — point-mass flight dynamics shared by every aircraft (player, wingmen, bandits)
+//
+// State: airspeed V, flight-path angle γ (Jet.pitch), heading ψ (Jet.yaw), bank μ (Jet.bank), load factor n.
+//   V̇ = (T − D) / m − g sin γ
+//   γ̇ = g (n cos μ − cos γ) / V
+//   ψ̇ = g n sin μ / (V cos γ)
+// The flight controls command load factor (an F-16-style g-command law: neutral stick holds 1 g),
+// limited by the airframe's g limit and by the wing's maximum lift, with a g-onset rate limit.
+//
+// References
+//  - B. L. Stevens, F. L. Lewis, E. N. Johnson, "Aircraft Control and Simulation", 3rd ed., Wiley, 2016:
+//    point-mass equations of motion, the F-16 model and its flight-control laws.
+//  - L. T. Nguyen et al., "Simulator Study of Stall/Post-Stall Characteristics of a Fighter Airplane with
+//    Relaxed Longitudinal Static Stability", NASA TP-1538, 1979: F-16 reference geometry (S = 300 ft²).
+//  - J. D. Anderson, "Introduction to Flight", McGraw-Hill: drag polar CD = CD0 + K·CL², K = 1 / (π·e·AR).
+//  - D. P. Raymer, "Aircraft Design: A Conceptual Approach", AIAA: transonic wave-drag rise, landing-gear
+//    and speed-brake drag, afterburning-turbofan thrust lapse with air density.
+//  - U.S. Standard Atmosphere, 1976 (NOAA/NASA/USAF): troposphere temperature, density, speed of sound.
+//  - MIL-STD-1797A, "Flying Qualities of Piloted Aircraft": roll performance and g-onset for fighters.
+// Published inputs per aircraft (weight, wing area, thrust) and their sources sit in each AIRCRAFT entry's
+// `aero` block; CD0, K and CLmax are typical values for the type's class, not manufacturer data.
+// =====================================================================
+const ISA = {
+  T: h => 288.15 - 0.0065 * clamp(h, 0, 11000),                 // K, lapse rate 6.5 K/km
+  rho: h => 1.225 * Math.pow(ISA.T(h) / 288.15, 4.2559),        // kg/m³
+  a: h => Math.sqrt(1.4 * 287.05 * ISA.T(h)),                   // m/s
+};
+
+class AeroModel {
+  constructor(a) {
+    Object.assign(this, { CD0: 0.02, K: 0.12, CLmax: 1.6, CLa: 4.5, Mcrit: 0.88, gearCD: 0.02, brakeCD: 0.05, nMin: -3, spool: 0.9, rollRate: 4 }, a);
+    this.W = this.mass * 9.81;
+  }
+  q(V, h) { return 0.5 * ISA.rho(h) * V * V; }
+  // load factor the wing can make at this airspeed and altitude
+  nAvail(V, h, CLmax = this.CLmax) { return this.q(V, h) * this.S * CLmax / this.W; }
+  // CD0 multiplier: wave drag rises past the critical Mach number, peaks just past Mach 1, then eases
+  wave(M) {
+    if (M <= this.Mcrit) return 1;
+    if (M < 1.05) { const t = (M - this.Mcrit) / (1.05 - this.Mcrit); return 1 + 1.4 * t * t; }
+    return 2.4 - 0.6 * Math.min(1, (M - 1.05) / 0.8);
+  }
+  drag(V, h, n, extraCD = 0) {
+    const q = this.q(V, h), CL = n * this.W / Math.max(q * this.S, 1), M = V / ISA.a(h);
+    return { D: q * this.S * (this.CD0 * this.wave(M) + this.K * CL * CL + extraCD), CL, M };
+  }
+  lapse(h) { return Math.pow(ISA.rho(h) / 1.225, 0.7); }
+  // the throttle lever from idle to military power: thrust grows about with the cube of fan speed
+  mil(lever, h) { return this.Tmil * (0.04 + 0.96 * Math.pow(clamp(lever, 0, 1), 2.2)) * this.lapse(h); }
+  reheat(ab, h) { return (this.Tab - this.Tmil) * ab * this.lapse(h); }
+}
+// =====================================================================
+// 9. JET — flight (point-mass dynamics from AeroModel), ground handling, assist, telemetry
 // =====================================================================
 // Flight assist levels. SAFE: handling help plus terrain/building protection (never crashes).
 // STANDARD: the same handling help, but a pilot mistake hits the ground or a building for real.
@@ -3665,6 +3897,8 @@ class Jet {
     this.yawRate = 0; this.G = 1; this.slip = 0; this.ralt = 300; this.pullUp = false;
     this.hardInput = false; this.hard = 0;   // high-G (brake) turn: input and its smoothed amount
     this.rpm = [0.86, 0.86]; this.egt = [0.55, 0.55]; this.noz = 0; this.lever = 0.72;
+    this.aero = new AeroModel(def.aero || AIRCRAFT.f16.aero);   // point-mass dynamics (085_aero.js)
+    this.n = 1; this.thrust = this.aero.drag(this.speed, pos[1], 1).D; this.mach = 0; this.cl = 0; this.aoaT = 0.03;
   }
   get rolling() { return this.rollT >= 0; }
   startRoll(dir) { if (this.rolling) return false; this.rollT = 0; this.rollDir = dir || 1; return true; }
@@ -3675,21 +3909,31 @@ class Jet {
   model() { return M4.model(this.rp, this.R, this.U, this.F); }
   inverseModel() { return M4.inverseModel(this.rp, this.R, this.U, this.F); }
   shift(dx, dz) { for (const v of [this.p, this.rp, this._prevP]) if (v) { v[0] += dx; v[2] += dz; } }
-  teleport(p, yaw) { this.p = p.slice(); this.rp = p.slice(); this.yaw = yaw; this.pitch = 0; this.bank = 0; this._prevP = null; this._prevV = null; this.acc = [0, 0, 0]; }
+  teleport(p, yaw) { this.p = p.slice(); this.rp = p.slice(); this.yaw = yaw; this.pitch = 0; this.bank = 0; this._prevP = null; this._prevV = null; this.acc = [0, 0, 0]; this.trim(); }
+  // steady level flight at the current airspeed: 1 g, thrust equal to drag
+  trim() { this.n = 1; this.thrust = this.engine && !this.grounded ? this.aero.drag(Math.max(this.speed, 25), this.p[1], 1, this.aero.gearCD * this.gear).D : 0; }
 
   update(dt, cmd, boost, world) {
     const c = this.cfg;if(this.health<=0)return;
     const from=this.p.slice();
     if (this.grounded) { this.groundStep(dt, cmd, boost, world); return; }
-    // high-G turn: held, it tightens the turn and pull and bleeds some airspeed (never below minSpeed)
+    // high-G turn: held, the flight controls pull to the full available g (and the AoA limiter opens up);
+    // the turn tightens and induced drag bleeds airspeed, as in a real maximum-performance turn
     this.hard += ((this.hardInput ? 1 : 0) - this.hard) * expk(this.hardInput ? 7 : 3.5, dt);
-    const hk = this.hard;
-    // roll & turn (coordinated, arcade-boosted)
-    if(this.assist)this.bank += (cmd.turn * c.bankMax - this.bank) * expk(c.bankRate * (1 + 1.2 * hk), dt);
-    else this.bank=wrapA(this.bank+cmd.turn*c.bankRate*.55*(1+0.7*hk)*dt);
-    this.yawRate = 9.81 * clamp(Math.tan(this.bank),-5,5) / Math.max(this.speed,15) * c.turnGain * (1 + c.hardTurn * hk);
-    this.yaw = wrapA(this.yaw + this.yawRate * dt);
-    // pitch with ceiling and automatic terrain avoidance
+    const hk = this.hard, A = this.aero, G0 = 9.81, h = this.p[1], V = Math.max(this.speed, 25);
+    const nTop = Math.min(c.gMax, A.nAvail(V, h, A.CLmax * (1 + 0.4 * (c.hardTurn ?? 0.6) * hk)));   // below 1 when the wing is stalled
+    const nLine = Math.min(c.gComfort, A.nAvail(V, h)), nUse = Math.max(1.05, lerp(nLine, nTop, hk));
+    // roll: assist flies to a bank angle (full stick = the steepest bank a level turn can hold at nUse);
+    // manual commands a roll rate. Either way no faster than the aircraft's roll performance.
+    const roll = A.rollRate * dt;
+    if (this.assist) {
+      // lateral stick asks for a turn at a load factor: half stick ≈ 3 g, full stick = nUse, each held level
+      const st = clamp(Math.abs(cmd.turn), 0, 1), nT = 1 + lerp(st, 1, hk * (st > 0.05 ? 1 : 0)) * (nUse - 1);
+      const mu = Math.sign(cmd.turn) * Math.acos(clamp(Math.cos(this.pitch) / Math.max(nT, 1), 0, 1));
+      this.bank += clamp((mu - this.bank) * expk(c.bankRate * (1 + hk), dt), -roll, roll);
+    } else this.bank = wrapA(this.bank + clamp(cmd.turn, -1, 1) * roll);
+    // pitch: assist turns the stick into a flight-path target (with ceiling and terrain protection);
+    // manual stick is a g command, neutral = 1 g. The result is the load factor to fly.
     let target = cmd.climb * c.pitchMax;
     if (this.assist && this.p[1] > c.ceiling) target = Math.min(target, -0.002 * (this.p[1] - c.ceiling));
     const fx = Math.sin(this.yaw), fz = -Math.cos(this.yaw);
@@ -3703,21 +3947,44 @@ class Jet {
     this.pullUp = need > target + 0.03 && need > -0.25;
     const autoPull = this.protect && this.pullUp;
     if (autoPull) target = need;
-    // pitch follows the target, but never faster than the G limits allow
-    let dp = this.assist ? (target - this.pitch) * expk((autoPull ? c.pullRate : c.pitchRate) * (1 + hk), dt) : cmd.climb*c.pitchRate*.55*(1+0.8*hk)*dt;
-    const gUp = (autoPull ? c.gPull : c.gMax * (1 + 0.45 * hk)) * 9.81 / Math.max(this.speed,15) * dt, gDn = c.gMin * (1 + 0.5 * hk) * 9.81 / Math.max(this.speed,15) * dt;
-    this.pitch = clamp(this.pitch + clamp(dp, -gDn, gUp), -1.2, 1.2);
-    // speed
-    this.ab += ((boost && this.engine ? 1 : 0) - this.ab) * expk(boost ? 2.5 : 1.5, dt);
-    const tgt = (this.engine ? c.cruise * this.throttle / 0.72 : 0) * (0.65 + this.health * 0.0035) + (c.boost - c.cruise) * this.ab;
-    this.speed += (tgt - this.speed) * expk(c.accel ?? 0.5, dt) - 9.81 * Math.sin(this.pitch) * dt * 0.6;
-    if (hk > 0.02 && this.speed > c.minSpeed) {   // induced drag of the hard pull
-      const load = 0.35 + 0.65 * clamp(Math.abs(cmd.turn) + Math.abs(cmd.climb), 0, 1);
-      this.speed = Math.max(c.minSpeed, this.speed - hk * c.hardBleed * load * dt);
+    const cg = Math.cos(this.pitch), cm = Math.cos(this.bank);
+    let nCmd, nHi = autoPull ? nTop : nUse;
+    if (this.assist) {
+      const gdot = (target - this.pitch) * (autoPull ? c.pullRate : c.pitchRate) * (1 + hk);
+      nCmd = (cg + V * gdot / G0) / (Math.abs(cm) > 0.05 ? cm : 0.05 * Math.sign(cm || 1));
+    } else {
+      const s = clamp(cmd.climb, -1, 1);
+      nCmd = s >= 0 ? 1 + s * (lerp(c.gComfort, nTop, hk) - 1) : 1 + s * (1 - A.nMin);
+      nHi = nTop;
     }
-    this.speed = clamp(this.speed, this.assist?35:0, c.maxSpeed);
-    this.sink=this.assist?0:Math.max(0,this.sink+(this.speed<c.stall?9.81*(1-this.speed/c.stall):-15)*dt);
-    if (this.speed < c.stall) this.pitch -= dt * 0.13;
+    const nLo = Math.max(A.nMin, -0.6 * A.nAvail(V, h));                 // a wing makes less lift upside down
+    nCmd = clamp(nCmd, nLo, Math.min(nHi, nTop));
+    // g onset: the flight controls ease the load on and off (about 12 g/s at most)
+    this.n += clamp((nCmd - this.n) * expk(9, dt), -12 * dt, 12 * dt);
+    // engines: assist runs an autothrottle that holds the speed the lever sets (as before), up to military
+    // power; the afterburner (boost) adds reheat thrust; manual sets thrust straight from the lever.
+    this.ab += ((boost && this.engine ? 1 : 0) - this.ab) * expk(boost ? 2.5 : 1.5, dt);
+    const brake = this.assist && !boost && this.speed > Math.min(c.maxSpeed, c.cruise * this.throttle / 0.72 + 25) ? 1 : 0;   // auto speed brake
+    const extra = A.gearCD * this.gear + A.brakeCD * brake, aero = A.drag(V, h, this.n, extra);
+    let Tcmd = 0;
+    if (this.engine) {
+      if (this.assist) {
+        const Vt = Math.min(c.maxSpeed, c.cruise * this.throttle / 0.72), want = aero.D + A.W * Math.sin(this.pitch) + A.mass * 0.5 * (Vt - V);
+        const burner = Math.max(this.ab, this.speed < c.minSpeed ? 1 : 0);   // assist lights the burner below minimum speed
+        Tcmd = (burner > 0.05 ? A.mil(1, h) : clamp(want, A.mil(0, h), A.mil(1, h))) + A.reheat(burner, h);
+      } else Tcmd = A.mil(this.throttle, h) + A.reheat(this.ab, h);
+      Tcmd *= 0.65 + this.health * 0.0035;
+    }
+    this.thrust += (Tcmd - this.thrust) * expk(1 / A.spool, dt);         // spool-up lag
+    // equations of motion
+    this.speed += ((this.thrust - aero.D) / A.mass - G0 * Math.sin(this.pitch)) * dt;
+    this.speed = clamp(this.speed, this.assist ? 35 : 0, this.assist ? c.maxSpeed : c.maxSpeed * 1.25);
+    this.pitch = clamp(this.pitch + G0 * (this.n * cm - cg) / V * dt, -1.45, 1.45);
+    this.yawRate = G0 * this.n * Math.sin(this.bank) / (V * Math.max(cg, 0.1));
+    this.yaw = wrapA(this.yaw + this.yawRate * dt);
+    this.mach = aero.M; this.cl = aero.CL;
+    this.aoaT = clamp(aero.CL / A.CLa, -0.06, 0.24);                   // body attitude above the flight path
+    this.sink = 0;
     // Assisted floor protection is separate from actual unassisted contact.
     const b = basisYPR(this.yaw, this.pitch, this.bank);
     this.p = madd(this.p, b.F, this.speed * dt);
@@ -3803,9 +4070,9 @@ class Jet {
     }
     this._prevP = this.rp.slice();
     const f = add(this.acc, [0, 9.81, 0]);
-    this.G = lerp(this.G, clamp(dot(f, this.U) / 9.81, -4, 12), expk(6, dt));
+    this.G = lerp(this.G, this.grounded ? clamp(dot(f, this.U) / 9.81, -4, 12) : this.n, expk(8, dt));
     this.slip = lerp(this.slip, clamp(dot(f, this.R) / 9.81, -1, 1), expk(5, dt));
-    this.aoa = lerp(this.aoa, clamp(0.025 + (this.G - 1) * 0.012, 0, 0.14), expk(4, dt));
+    this.aoa = lerp(this.aoa, this.grounded ? 0.02 : this.aoaT, expk(4, dt));
     this.ralt = this.rp[1] - world.surface(this.rp[0], this.rp[2]);
     const rpmT = this.engine ? (0.24 + 0.62 * this.throttle + 0.13 * this.ab) * (0.65 + this.health * 0.0035) : 0;
     this.rpm[0] = lerp(this.rpm[0], rpmT, expk(1.6, dt));
@@ -3914,6 +4181,143 @@ function cameraView(cam, W, H) {
 }
 
 // =====================================================================
+// 10b. WEAPONS — air-launched weapons in service with the ROKAF / USAF, their published data and how they fly here.
+//   `published` holds only figures stated by the sources listed; everything under `sim` is this game's model:
+//   ranges are scaled to the 16 km map, speeds and g limits are typical of the weapon class.
+//   Guidance (all missiles): proportional navigation, N = 4, acceleration limited to sim.g
+//   (Zarchan, "Tactical and Strategic Missile Guidance", AIAA). Motors boost to sim.speed, then coast with drag.
+// =====================================================================
+const WEAPONS = {
+  'AIM-9X': {
+    name: 'AIM-9X Sidewinder', kind: 'aam', guidance: 'ir', label: 'SRM',
+    published: [['Role', 'Short-range air-to-air'], ['Guidance', 'Passive infrared, proportional navigation'], ['Warhead', 'Annular blast fragmentation'], ['Range', 'More than 10 miles']],
+    sources: [['ACC fact sheet AIM-9M/9X', 'https://www.acc.af.mil/Portals/92/Docs/Fact%20Sheets%20-%202020%20Update/Facts%20Sheets%202022%20Final/AIM-9M9X_final.pdf']],
+    sim: { speed: 850, accel: 420, burn: 5, drag: 0.00012, g: 50, life: 14, lockRange: 6500, cone: 1.2, lockTime: 0.6, blast: 14, damage: 110, crater: 0.6, smoke: 0.35 },
+    model: { len: 3.0, dia: 0.13, nose: 'seeker', wings: [0.18, 0.3, 0.32], tail: [0.28, 0.32] },
+  },
+  'AIM-9M': {
+    name: 'AIM-9L/M Sidewinder', kind: 'aam', guidance: 'ir', label: 'SRM',
+    published: [['Role', 'Short-range air-to-air (all-aspect infrared)'], ['Guidance', 'Passive infrared'], ['Carried by', 'FA-50 (KAI: AIM-9)']],
+    sources: [['ACC fact sheet AIM-9M/9X', 'https://www.acc.af.mil/Portals/92/Docs/Fact%20Sheets%20-%202020%20Update/Facts%20Sheets%202022%20Final/AIM-9M9X_final.pdf'], ['KAI FA-50', 'https://m.koreaaero.com/en/business/FA50.aspx']],
+    // the older seeker looks less far off the nose and the missile pulls less than the 9X
+    sim: { speed: 820, accel: 400, burn: 5, drag: 0.00013, g: 35, life: 13, lockRange: 5500, cone: 0.5, lockTime: 0.9, blast: 12, damage: 105, crater: 0.6, smoke: 0.45 },
+    model: { len: 2.87, dia: 0.127, nose: 'seeker', wings: [0.82, 0.18, 0.28], tail: [0.3, 0.38] },
+  },
+  'AIM-120C': {
+    name: 'AIM-120C AMRAAM', kind: 'aam', guidance: 'radar', label: 'MRM',
+    published: [['Role', 'Medium-range air-to-air'], ['Guidance', 'Inertial midcourse, active radar terminal'], ['Speed', 'Mach 4 (USAF museum)'], ['Range', '20+ miles (USAF) / over 30 miles (museum)'], ['Warhead', '40 lb blast fragmentation']],
+    sources: [['USAF AIM-120 fact sheet', 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104576/aim-120-amraam/'], ['National Museum of the USAF', 'https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196742/hughes-aim-120-amraam/']],
+    sim: { speed: 1300, accel: 380, burn: 7, drag: 0.00009, g: 35, life: 22, lockRange: 13000, cone: 0.42, lockTime: 1.1, blast: 18, damage: 120, crater: 0.7, smoke: 0.25 },
+    model: { len: 3.65, dia: 0.178, nose: 'radome', wings: [0.52, 0.32, 0.4], tail: [0.32, 0.36] },
+  },
+  'Meteor': {
+    name: 'MBDA Meteor', kind: 'aam', guidance: 'radar', label: 'BVR',
+    published: [['Role', 'Beyond-visual-range air-to-air'], ['Propulsion', 'Solid-fuel ducted-rocket ramjet, thrust to intercept'], ['Speed', 'In excess of Mach 4 for most of its flight'], ['Weight / length', '190 kg / 3.7 m'], ['Integrated on', 'KF-21 (first flight with four Meteors)']],
+    sources: [['MBDA Meteor datasheet', 'https://www.mbda-systems.com/sites/mbda/files/2024-06/2023%20METEOR%20datasheet.pdf'], ['MBDA: Meteoric success in Korea', 'https://www.mbda-systems.com/meteoric-success-korea']],
+    sim: { speed: 1400, accel: 360, burn: 30, drag: 0.00006, g: 35, life: 30, lockRange: 15000, cone: 0.42, lockTime: 1.2, blast: 18, damage: 120, crater: 0.7, smoke: 0.08 },
+    model: { len: 3.7, dia: 0.178, nose: 'radome', tail: [0.3, 0.34], intakes: true },
+  },
+  'IRIS-T': {
+    name: 'IRIS-T', kind: 'aam', guidance: 'ir', label: 'SRM',
+    published: [['Role', 'Short-range infrared air-to-air (KF-21 armament)']],
+    sources: [['DAPA: KF-21 combat suitability', 'https://www.dapa.go.kr/dapa/doc/selectDoc.do?docSeq=58560&menuSeq=3069&bbsSeq=326&currentPageNo=1&recordCountPerPage=10']],
+    sim: { speed: 900, accel: 440, burn: 5, drag: 0.00012, g: 55, life: 14, lockRange: 6500, cone: 1.2, lockTime: 0.6, blast: 14, damage: 110, crater: 0.6, smoke: 0.35 },
+    model: { len: 2.94, dia: 0.127, nose: 'seeker', wings: [0.55, 0.22, 0.6], tail: [0.24, 0.3] },
+  },
+  'AGM-65': {
+    name: 'AGM-65 Maverick', kind: 'agm', guidance: 'tv', label: 'AGM',
+    published: [['Role', 'Tactical air-to-surface guided missile'], ['Speed', 'Supersonic'], ['Range', '17 nautical miles (Navy) / to 13 nautical miles at medium altitude (USAF)']],
+    sources: [['U.S. Navy AGM-65 fact file', 'https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2168374/agm-65-maverick-guided-missile/'], ['ACC AGM-65 fact sheet', 'https://www.acc.af.mil/Portals/92/Docs/Fact%20Sheets%20-%202020%20Update/AGM-65_Formatted.pdf']],
+    sim: { speed: 480, accel: 260, burn: 4, drag: 0.00008, g: 18, life: 30, lockRange: 9000, cone: 0.35, lockTime: 1.0, blast: 30, damage: 200, crater: 1.0, smoke: 1.0 },
+    model: { len: 2.49, dia: 0.305, nose: 'seeker', wings: [0.35, 0.36, 0.5], tail: [0.3, 0.2] },
+  },
+  'GBU-31': {
+    name: 'GBU-31 JDAM (2,000 lb)', kind: 'bomb', guidance: 'gps', label: 'JDAM',
+    published: [['Role', 'GPS/INS-guided bomb (tail kit on a 2,000 lb bomb)'], ['Range', 'Up to 15 miles (24 km)']],
+    sources: [['U.S. Navy JDAM fact file', 'https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2166820/'], ['National Museum of the USAF', 'https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/197589/gbu-3132-joint-direct-attack-munitions-jdam/']],
+    sim: { speed: 0, accel: 0, burn: 0, drag: 0.00003, g: 3, life: 60, lockRange: 12000, cone: 0.9, lockTime: 0.3, blast: 55, damage: 420, crater: 2.2, smoke: 0 },
+    model: { len: 3.88, dia: 0.46, nose: 'blunt', tail: [0.34, 0.5], bomb: true },
+  },
+  'GBU-32': {
+    name: 'GBU-32 JDAM (1,000 lb)', kind: 'bomb', guidance: 'gps', label: 'JDAM',
+    published: [['Role', 'GPS/INS-guided bomb (tail kit on a 1,000 lb bomb)'], ['Carried by', 'F-22A: two internally in the air-to-ground configuration']],
+    sources: [['National Museum of the USAF', 'https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/197589/gbu-3132-joint-direct-attack-munitions-jdam/'], ['U.S. Air Force F-22 fact sheet', 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104506/f-22-raptor/']],
+    sim: { speed: 0, accel: 0, burn: 0, drag: 0.00003, g: 3, life: 60, lockRange: 11000, cone: 0.9, lockTime: 0.3, blast: 40, damage: 300, crater: 1.7, smoke: 0 },
+    model: { len: 3.03, dia: 0.36, nose: 'blunt', tail: [0.28, 0.5], bomb: true },
+  },
+  'GBU-38': {
+    name: 'GBU-38 JDAM (500 lb)', kind: 'bomb', guidance: 'gps', label: 'JDAM',
+    published: [['Role', 'GPS/INS-guided bomb (tail kit on a 500 lb bomb)'], ['Range', 'Up to 15 miles (24 km)'], ['Carried by', 'FA-50 (KAI: JDAM)']],
+    sources: [['U.S. Navy JDAM fact file', 'https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2166820/'], ['KAI FA-50', 'https://m.koreaaero.com/en/business/FA50.aspx']],
+    sim: { speed: 0, accel: 0, burn: 0, drag: 0.00003, g: 3, life: 60, lockRange: 10000, cone: 0.9, lockTime: 0.3, blast: 28, damage: 200, crater: 1.2, smoke: 0 },
+    model: { len: 2.38, dia: 0.27, nose: 'blunt', tail: [0.22, 0.5], bomb: true },
+  },
+  'KEPD 350': {
+    name: 'TAURUS KEPD 350', kind: 'cruise', guidance: 'ins', label: 'ALCM',
+    published: [['Role', 'Stand-off precision strike cruise missile (F-15K)'], ['Range', 'More than 500 km'], ['Flight', 'Low-level, high subsonic cruise']],
+    sources: [['TAURUS Systems KEPD 350E', 'https://taurus-systems.de/wp-content/uploads/2016/10/TAURUS_KEPD_350E-EN-Aug2014.pdf']],
+    sim: { speed: 260, accel: 60, burn: 90, drag: 0, g: 6, life: 90, lockRange: 15000, cone: 1.0, lockTime: 0.4, blast: 60, damage: 480, crater: 2.4, smoke: 0, cruiseAlt: 45 },
+    model: { len: 5.1, dia: 0.63, nose: 'blunt', wings: [0.45, 1.0, 0.25], tail: [0.4, 0.3], box: true },
+  },
+};
+// The opposing force is fictional, so are its missiles: an infrared dogfight missile and a radar-guided one.
+WEAPONS['KITE-IR'] = { name: 'Bandit IR missile (fictional)', kind: 'aam', guidance: 'ir', label: 'IR', fictional: true, published: [], sources: [],
+  sim: { speed: 780, accel: 400, burn: 4.5, drag: 0.00013, g: 40, life: 12, lockRange: 5000, cone: 0.8, lockTime: 0.8, blast: 12, damage: 45, crater: 0.5, smoke: 0.5 }, model: WEAPONS['AIM-9X'].model };
+WEAPONS['KITE-RF'] = { name: 'Bandit radar missile (fictional)', kind: 'aam', guidance: 'radar', label: 'RF', fictional: true, published: [], sources: [],
+  sim: { speed: 1050, accel: 360, burn: 6, drag: 0.0001, g: 28, life: 18, lockRange: 9000, cone: 0.4, lockTime: 1.2, blast: 14, damage: 45, crater: 0.5, smoke: 0.4 }, model: WEAPONS['AIM-120C'].model };
+const WEAPON_DEFAULT = 'AIM-120C';   // spec for missiles created without one (bandit launches, tests)
+const weaponSpec = id => WEAPONS[id] || WEAPONS[WEAPON_DEFAULT];
+
+// Parametric weapon meshes: body, nose (IR seeker glass, radome or blunt bomb nose), wings, tail fins, ramjet intakes.
+const WeaponMeshes = {
+  build(m) {
+    const mb = new MeshBuilder(), L = m.len, r = m.dia / 2, n = m.box ? 4 : 6, z0 = -L / 2, z1 = L / 2;
+    const ring = (z, rr) => Array.from({ length: n }, (_, k) => [rr * Math.cos((k + 0.5) / n * TAU), rr * Math.sin((k + 0.5) / n * TAU), z]);
+    const noseLen = m.nose === 'blunt' ? L * 0.08 : L * 0.12, body = m.bomb ? MAT.GREY : MAT.MSL;
+    const rs = [ring(z0, r * (m.bomb ? 0.7 : 1)), ring(z0 + L * 0.12, r), ring(z1 - noseLen, r), ring(z1 - noseLen * 0.4, r * 0.55)];
+    mb.loft(rs, [body, body, body], () => [0, 0, 0]);
+    mb.fan([0, 0, z1], rs[3], m.nose === 'seeker' ? MAT.SEEKER : m.nose === 'radome' ? MAT.RADOME : body, [0, 0, z1 - 1]);
+    mb.fan([0, 0, z0], rs[0], MAT.METAL, [0, 0, 0]);
+    const fins = (zc, span, chord, mat) => {
+      for (let k = 0; k < 4; k++) {
+        const a = (k + 0.5) / 4 * TAU, d = [Math.cos(a), Math.sin(a), 0], pn = [-Math.sin(a), Math.cos(a), 0];
+        const A = [d[0] * r, d[1] * r, zc - chord / 2], Bq = [d[0] * r, d[1] * r, zc + chord / 2], C = [d[0] * (r + span), d[1] * (r + span), zc - chord * 0.35];
+        for (const sd of [1, -1]) { const o = p => madd(p, pn, 0.012 * sd); mb.tri(o(A), o(Bq), o(C), mat, madd([d[0] * 0.25, d[1] * 0.25, zc], pn, -sd)); }
+      }
+    };
+    if (m.wings) fins(z0 + L * m.wings[0], m.wings[1], m.wings[2] * L * 0.4, MAT.GREY);
+    if (m.tail) fins(z0 + L * 0.06, m.tail[0], m.tail[1] * L * 0.25, MAT.GREY);
+    if (m.intakes) for (const s of [-1, 1]) mb.box(s * r * 0.9 - 0.05, s * r * 0.9 + 0.05, -r * 0.9, -r * 0.4, z0 + L * 0.25, z0 + L * 0.55, MAT.DARK);
+    return mb.build();
+  },
+};
+
+// The stores on one aircraft: stations from the aircraft definition, the selected weapon, rearming.
+class Loadout {
+  // role: 'air' (air-superiority load) or 'strike' (air-to-ground load); aircraft list both in def.loadouts
+  constructor(def, role = 'air') {
+    this.role = role;
+    const list = def.loadouts?.[role] || def.loadouts?.air || def.points.rails.map(p => [WEAPON_DEFAULT, p]);
+    this.stations = list.map(([w, p]) => ({ w, p, ready: true, slide: 1 }));
+    this.types = [...new Set(this.stations.map(s => s.w))];
+    this.sel = 0;
+  }
+  get selected() { return this.types[this.sel] || null; }
+  get spec() { return weaponSpec(this.selected); }
+  cycle() { if (this.types.length) this.sel = (this.sel + 1) % this.types.length; return this.selected; }
+  count(w = this.selected) { return this.stations.filter(s => s.w === w && s.ready).length; }
+  // the next loaded station of the selected type, alternating sides
+  take() {
+    const list = this.stations.filter(s => s.w === this.selected && s.ready);
+    if (!list.length) return null;
+    const side = this.lastX === undefined ? -1 : -Math.sign(this.lastX);       // left first, then alternate
+    const st = list.find(s => Math.sign(s.p[0]) === side) || list[0];
+    st.ready = false; st.slide = 0; this.lastX = st.p[0];
+    return st;
+  }
+  rearm() { for (const s of this.stations) { s.ready = true; s.slide = 1; } }
+}
+// =====================================================================
 // 11. EFFECT SYSTEMS — every system is a GameSystem:
 //     update(dt, game)   advance the simulation
 //     shift(dx, dz)      move stored world positions when the world wraps
@@ -3927,10 +4331,10 @@ class GameSystem {
 }
 const ramp = (hexes, alpha) => ({ c: hexes.split(' ').map(hexRGB), a: alpha });
 // Fire and smoke palettes follow pixelfx's explosions (MIT, github.com/patch-gg/pixelfx).
-const RAMP = { FIRE: 0, SMOKE: 1, DARK: 2, SPRAY: 3, EMBER: 4, FLAME: 5, WAKE: 6, FLASH: 7, DEBRIS: 8, MIST: 9, SPARK: 10, DUST: 11, SOIL: 12, CLOD: 13, TRACER: 14, ETRACER: 15 };
+const RAMP = { FIRE: 0, SMOKE: 1, DARK: 2, SPRAY: 3, EMBER: 4, FLAME: 5, WAKE: 6, FLASH: 7, DEBRIS: 8, MIST: 9, SPARK: 10, DUST: 11, SOIL: 12, CLOD: 13, TRACER: 14, ETRACER: 15, SOOT: 16, BLAZE: 17 };
 // Smoke, dust and mist drift with a light westerly breeze; debris and clods bounce once, then settle.
 const WIND = [3.2, 0, 1.3];
-const DRIFTS = new Set([RAMP.SMOKE, RAMP.DARK, RAMP.MIST, RAMP.DUST, RAMP.SOIL]);
+const DRIFTS = new Set([RAMP.SMOKE, RAMP.DARK, RAMP.MIST, RAMP.DUST, RAMP.SOIL, RAMP.SOOT]);
 const SHAPE = { SQUARE: 0, DISC: 1, STREAK: 2 };
 const RAMPS = [
   ramp('#ffffff #fff3a6 #ffe26b #ffc23d #ff8a2a #f2561d #c9281f #4a1712', f => 1 - f * f * f),
@@ -3949,6 +4353,10 @@ const RAMPS = [
   ramp('#3a2c26 #4a382e #2e2420', () => 1),
   ramp('#ffffff #fff6c8 #ffd35a', () => 1),   // tracer: white-hot core cooling to amber
   ramp('#ffffff #ffc4a0 #ff6a3a', () => 1),   // a bandit's tracer
+  // fuel and rubber burning: dense black smoke that stays opaque most of its life before it thins out
+  ramp('#0d0b0f #141116 #1c181e #252027 #2f2a31 #3a353c #47424a', f => Math.min(1, f * 5) * Math.pow(1 - f, 0.8) * 0.97),
+  // a big flame tongue: white-yellow base, orange body, dark red tip
+  ramp('#fff8d0 #ffe07a #ffb83a #ff8a24 #f2561a #c42e14 #6e1a10', f => Math.min(1, f * 10) * (1 - f * f)),
 ];
 
 class ParticleSystem extends GameSystem {
@@ -4122,36 +4530,44 @@ class WaterFxSystem extends GameSystem {    // spray and a wake when skimming wa
   }
 }
 
+// Guided weapons for the player and everyone else. The player's stores come from the aircraft's loadout
+// (Loadout in 109_weapons.js); each round in the air carries its weapon spec `w`.
 class MissileSystem extends GameSystem {
-  constructor(cfg, bus, mesh) {
+  constructor(cfg, bus, meshes) {
     super();
-    this.cfg = cfg; this.bus = bus; this.mesh = mesh;
-    this.rails = []; this.next = 0; this.flying = []; this.internal = false;
+    this.cfg = cfg; this.bus = bus;
+    this.meshes = meshes && typeof meshes.draw !== 'function' ? meshes : { [WEAPON_DEFAULT]: meshes };   // per-weapon meshes (or one for every weapon)
+    this.loadout = null; this.flying = []; this.internal = false;
   }
-  configure(def) {
+  mesh(id) { return this.meshes[id] || this.meshes[WEAPON_DEFAULT] || Object.values(this.meshes)[0]; }
+  configure(def, role = this.loadout?.role || 'air') {
     this.internal = def.weapons.internal;
     this.nose = def.points.nose;
-    this.rails = def.points.rails.map(p => ({ p, ready: true, reload: 0, slide: 1 }));
+    this.loadout = new Loadout(def, role);
   }
-  get ready() { return this.rails.map(r => r.ready); }
-  get readyCount() { return this.rails.filter(r => r.ready).length; }
+  get selected() { return this.loadout?.selected; }
+  get spec() { return this.loadout?.spec || weaponSpec(); }
+  get ready() { return this.loadout ? this.loadout.stations.filter(s => s.w === this.loadout.selected).map(s => s.ready) : []; }
+  get readyCount() { return this.loadout ? this.loadout.count() : 0; }
+  cycle() { const w = this.loadout?.cycle(); this.bus.emit('weapon:selected', { weapon: w, ready: this.ready }); return w; }
+  rearm() { this.loadout?.rearm(); this.bus.emit('missile:armed', { ready: this.ready }); }
   fire(g) {
-    let idx = -1;
-    for (let k = 0; k < 4; k++) { const i = (this.next + k) % 4; if (this.rails[i].ready) { idx = i; break; } }
-    if (idx < 0) { this.bus.emit('missile:empty'); return; }
-    this.next = (idx + 1) % 4;
-    const r = this.rails[idx], j = g.jet;
-    r.ready = false; r.reload = this.cfg.reload; r.slide = 0;
+    const st = this.loadout?.take();
+    if (!st) { this.bus.emit('missile:empty'); return; }
+    const j = g.jet, w = weaponSpec(st.w), c = g.combat;
     if (this.internal) j.openBay();
-    this.flying.push({ p: j.toWorld(r.p), v: madd(j.vel, j.U, this.internal ? -9 : -6), F: j.F.slice(), age: this.internal ? -0.12 : 0, target: madd(j.p,j.F,this.cfg.range), track: g.combat?.lock >= 1 ? g.combat.target : null, owner: 'player', smoke: 0 });
-    if (g.combat) g.combat.shots++;
-    this.bus.emit('missile:fired', { ready: this.ready });
+    const air = w.kind === 'aam', lockedAir = c?.lock >= 1 && c.target && !c.target.ground, lockedGround = c?.lock >= 1 && c.target?.ground;
+    const track = air ? (lockedAir ? c.target : null) : (lockedGround ? c.target : null);
+    const target = track ? (track.jet || track).p.slice() : air ? madd(j.p, j.F, w.sim.lockRange) : this.target(j, g.world, w.sim.lockRange);
+    this.flying.push({ id: st.w, w, p: j.toWorld(st.p), v: madd(j.vel, j.U, this.internal ? -9 : -6), F: j.F.slice(), age: this.internal ? -0.12 : 0, target, track, owner: 'player', smoke: 0 });
+    if (c) c.shots++;
+    this.bus.emit('missile:fired', { ready: this.ready, weapon: st.w });
   }
-  // where the nose points, or the ground ahead when flying level
-  target(j, w) {
+  // where the nose points on the ground, or the ground ahead when flying level (bombs and air-to-ground missiles)
+  target(j, w, range = this.cfg.range) {
     const o = j.toWorld(this.nose);
     let t = 0;
-    while (t < this.cfg.range) {
+    while (t < range) {
       const step = 12 + t * 0.01;
       t += step;
       const p = madd(o, j.F, t);
@@ -4162,57 +4578,88 @@ class MissileSystem extends GameSystem {
         return [q[0], w.surface(q[0], q[2]), q[2]];
       }
     }
-    const h = norm([j.F[0], 0, j.F[2]]), D = clamp(j.speed * 5, this.cfg.levelAim[0], this.cfg.levelAim[1]);
+    const h = norm([j.F[0], 0, j.F[2]]), D = clamp(j.speed * 6, this.cfg.levelAim[0], this.cfg.levelAim[1] * 2);
     const x = j.p[0] + h[0] * D, z = j.p[2] + h[2] * D;
     return [x, w.surface(x, z), z];
   }
-  update(dt, g) {
-    for (const r of this.rails) {
-      if (!r.ready) { r.reload -= dt; if (r.reload <= 0) { r.ready = true; r.slide = 0; this.bus.emit('missile:armed', { ready: this.ready }); } }
-      else if (r.slide < 1) r.slide = Math.min(1, r.slide + dt / 0.4);
-    }
-    const P = g.particles, c = this.cfg;
-    this.flying = this.flying.filter(m => {
-      m.age += dt;
-      if (m.track?.health > 0) m.target = (m.track.jet || m.track).p.slice();
-      else if (m.track) m.track = null;
-      if (m.age < c.drop) m.v[1] -= 9.81 * dt;
-      else {
-        const sp = vlen(m.v), cur = norm(m.v), want = norm(sub(m.target, m.p));
-        const ang = Math.acos(clamp(dot(cur, want), -1, 1));
-        const maxT = c.turnRate * dt * Math.min(1, (m.age - c.drop) * 2);
-        const nd = ang > 1e-4 ? norm(vlerp(cur, want, Math.min(1, maxT / ang))) : cur;
-        m.v = mul(nd, Math.min(sp + c.accel * dt, c.maxSpeed));
-        m.F = nd;
-        const tail = madd(m.p, nd, -1.6);
-        for (let k = 0; k < 2; k++) P.spawn(tail[0], tail[1], tail[2], -nd[0] * 40 + rnd(-3, 3), -nd[1] * 40 + rnd(-3, 3), -nd[2] * 40 + rnd(-3, 3), rnd(0.05, 0.12), rnd(1.0, 1.6), 0.5, RAMP.FLAME, 1, 0, 0);
+  // one round's flight: boost / sustain / coast, then proportional navigation toward its target
+  _fly(m, dt, g) {
+    const w = m.w || (m.w = weaponSpec(m.id)), S = w.sim, P = g.particles;
+    if (m.track?.health > 0) { const t = m.track.jet || m.track; m.target = t.p.slice(); m.tv = (t.vel || [0, 0, 0]).slice(); }
+    else { if (m.track) m.track = null; m.tv = null; }
+    m.age += dt;
+    let sp = vlen(m.v);
+    const drop = this.cfg.drop;
+    if (m.age < drop || w.kind === 'bomb') m.v[1] -= 9.81 * dt;                     // falls clear of the jet (bombs keep falling)
+    if (m.age >= drop) {
+      if (m.age < S.burn) sp = Math.min(S.speed, sp + S.accel * dt);                 // motor burning
+      else sp = Math.max(60, sp - S.drag * sp * sp * dt);                             // coasting: drag
+      if (w.kind === 'cruise') {                                                      // terrain-following cruise, then a pop-up and dive
+        const d = sub(m.target, m.p), hd = Math.hypot(d[0], d[2]);
+        const alt = hd > 900 ? g.world.surface(m.p[0] + m.v[0] * 2, m.p[2] + m.v[2] * 2) + S.cruiseAlt : m.target[1];
+        m.target2 = hd > 900 ? [m.target[0], alt, m.target[2]] : m.target;
       }
-      const step = mul(m.v, dt), np = add(m.p, step);
-      if (m.age > c.drop) {
-        m.smoke += vlen(step);
-        while (m.smoke > 7) {
-          m.smoke -= 7;
-          const q = madd(np, norm(m.v), -1.6 - m.smoke);
-          P.spawn(q[0], q[1], q[2], rnd(-0.6, 0.6), rnd(0.2, 1.2), rnd(-0.6, 0.6), rnd(3, 4.2), 0.9, rnd(3.5, 5.5), RAMP.SMOKE, 1, 0.3, -0.2, 0.7);
+      const tgt = m.target2 || m.target, r = sub(tgt, m.p), dist = vlen(r);
+      let dir = norm(m.v.length ? m.v : m.F);
+      if (dist > 1) {
+        let acc;
+        if (m.tv && w.kind === 'aam') {                                               // proportional navigation, N = 4
+          const vrel = sub(m.tv, m.v), Om = mul(cross(r, vrel), 1 / Math.max(dot(r, r), 1));
+          acc = mul(cross(Om, m.v), 4);                                              // a = N Ω × v (line-of-sight rate Ω)
+        } else {                                                                      // fixed aim point: pursuit with a gravity bias
+          const want = norm(r);
+          acc = mul(sub(want, dir), sp * 3);
+          if (w.kind === 'bomb') acc = add(mul(sub(want, dir), sp * 2), [0, 9.81, 0]);   // the tail kit's fins hold the glide against gravity
         }
+        acc = sub(acc, mul(dir, dot(acc, dir)));                                      // steer only: perpendicular to the flight path
+        const amax = S.g * 9.81 * (w.kind === 'aam' && m.age < S.burn + 2 ? 1 : 0.7), al = vlen(acc);
+        if (al > amax) acc = mul(acc, amax / al);
+        dir = norm(madd(dir, acc, dt / Math.max(sp, 30)));
       }
-      if (g.combat?.missileHit(m,m.p,np)) return false;
-      if(vlen(sub(m.target,np))<vlen(step)*1.2){
-        g.structures.blast(m.target);
-        this.bus.emit('impact',{p:m.target,air:m.target[1]>g.world.surface(m.target[0],m.target[2])+3,dist:vlen(sub(m.target,g.jet.p))});return false;
+      if (w.kind === 'bomb') { const v = vlen(m.v); m.v = mul(dir, Math.max(1, v - S.drag * v * v * dt)); }
+      else m.v = mul(dir, sp);
+      m.F = dir;
+      if (w.kind !== 'bomb' && m.age < S.burn) {                                     // motor flame
+        const tail = madd(m.p, dir, -1.6);
+        for (let k = 0; k < 2; k++) P.spawn(tail[0], tail[1], tail[2], -dir[0] * 40 + rnd(-3, 3), -dir[1] * 40 + rnd(-3, 3), -dir[2] * 40 + rnd(-3, 3), rnd(0.05, 0.12), rnd(1.0, 1.6), 0.5, RAMP.FLAME, 1, 0, 0);
       }
-      if (m.age > c.life) { this.bus.emit('impact', { p: np, air: true, dist: vlen(sub(np, g.rig.cam.p)) }); return false; }
+    }
+    const step = mul(m.v, dt), np = add(m.p, step);
+    if (m.age > drop && S.smoke > 0 && m.age < S.burn + 0.5) {                        // the motor's smoke trail
+      m.smoke += vlen(step) * S.smoke;
+      while (m.smoke > 7) {
+        m.smoke -= 7;
+        const q = madd(np, norm(m.v), -1.6 - m.smoke);
+        P.spawn(q[0], q[1], q[2], rnd(-0.6, 0.6), rnd(0.2, 1.2), rnd(-0.6, 0.6), rnd(3, 4.2), 0.9, rnd(3.5, 5.5), RAMP.SMOKE, 1, 0.3, -0.2, 0.7);
+      }
+    }
+    return np;
+  }
+  update(dt, g) {
+    for (const st of this.loadout?.stations || []) if (st.slide < 1) st.slide = Math.min(1, st.slide + dt / 0.4);
+    this.flying = this.flying.filter(m => {
+      const np = this._fly(m, dt, g), w = m.w, S = w.sim;
+      if (g.combat?.missileHit(m, m.p, np)) return false;
+      // reached the aim point; an air-to-air missile's proximity fuze fires within half its lethal radius of the target
+      if (vlen(sub(m.target, np)) < Math.max(vlen(mul(m.v, dt)) * 1.2, w.kind === 'aam' ? (m.track ? S.blast * 0.5 : 4) : 6)) {
+        g.structures.blast(m.target, S.blast * 1.6, S.damage * 1.5);
+        g.combat?.splash(m.target, S.blast, S.damage, m.owner);
+        const air = m.target[1] > g.world.surface(m.target[0], m.target[2]) + 3;
+        this.bus.emit('impact', { p: m.target, air, crater: air ? undefined : S.crater, dist: vlen(sub(m.target, g.jet.p)) });
+        return false;
+      }
+      if (m.age > S.life) { this.bus.emit('impact', { p: np, air: true, dist: vlen(sub(np, g.rig.cam.p)) }); return false; }
       m.p = np;
       return true;
     });
   }
-  shift(dx, dz) { for (const m of this.flying) for (const v of [m.p, m.target]) { v[0] += dx; v[2] += dz; } }
+  shift(dx, dz) { for (const m of this.flying) for (const v of [m.p, m.target, m.target2]) if (v) { v[0] += dx; v[2] += dz; } }
   collect(f, g) {
     if (f.jetVisible && !this.internal) {
       const j = g.jet;
-      for (const r of this.rails) if (r.ready) f.meshes.push({ mesh: this.mesh, model: M4.model(j.toWorld([r.p[0], r.p[1], r.p[2] - (1 - smoother(r.slide)) * 2.2]), j.R, j.U, j.F) });
+      for (const st of this.loadout?.stations || []) if (st.ready) f.meshes.push({ mesh: this.mesh(st.w), model: M4.model(j.toWorld([st.p[0], st.p[1], st.p[2] - (1 - smoother(st.slide)) * 2.2]), j.R, j.U, j.F) });
     }
-    for (const m of this.flying) { const b = basisLook(m.F); f.meshes.push({ mesh: this.mesh, model: M4.model(m.p, b.R, b.U, b.F) }); }
+    for (const m of this.flying) { const b = basisLook(m.F); f.meshes.push({ mesh: this.mesh(m.id), model: M4.model(m.p, b.R, b.U, b.F) }); }
   }
 }
 
@@ -4242,7 +4689,7 @@ const Detonation = {
       const d = randDir(); d[1] = Math.abs(d[1]) * 0.85 + 0.15;
       const sp = rnd(14, 48) * power * S;
       P.spawn(p[0] + d[0] * rad * 0.3, p[1] + d[1] * rad * 0.3, p[2] + d[2] * rad * 0.3, d[0] * sp, d[1] * sp + rnd(6, 18), d[2] * sp,
-        rnd(0.55, 1.25), rnd(0.35, 0.6) * rad, rnd(0.8, 1.2) * rad, RAMP.FIRE, SHAPE.DISC, 2.4, -6, 1, Math.random() < 0.5 ? RAMP.DARK : -1);
+        rnd(0.55, 1.25), rnd(0.35, 0.6) * rad, rnd(0.8, 1.2) * rad, Math.random() < 0.4 ? RAMP.BLAZE : RAMP.FIRE, SHAPE.DISC, 2.4, -6, 1, Math.random() < 0.55 ? RAMP.SOOT : -1);
     }
     for (let i = 0; i < (main ? 70 : 28); i++) {
       const d = randDir(); d[1] = Math.abs(d[1]) * 0.9 + 0.05;
@@ -4359,17 +4806,21 @@ class LongFire extends Effect {
   update(dt, { P, S }) {
     this.age += dt;
     const k = this.age < this.life * 0.7 ? 1 : 1 - (this.age - this.life * 0.7) / (this.life * 0.3), p = this.p;
-    this.fl += dt * 16 * k;
+    const size = clamp(this.r / (7 * S), 0.7, 2.5);   // wider fires burn with more flames and more smoke
+    this.fl += dt * 22 * k * size;
     while (this.fl > 1) {
       this.fl--;
-      const a = rnd(0, TAU), r = rnd(0, this.r);
-      P.spawn(p[0] + Math.cos(a) * r, p[1] + 0.8, p[2] + Math.sin(a) * r, rnd(-0.8, 0.8), rnd(5, 11) * Math.sqrt(S), rnd(-0.8, 0.8), rnd(0.35, 0.8), rnd(1.8, 3.2) * S, 0.5 * S, RAMP.FIRE, SHAPE.DISC, 0.5, -3, 1, Math.random() < 0.25 ? RAMP.DARK : -1);
+      const a = rnd(0, TAU), r = Math.sqrt(Math.random()) * this.r, tall = Math.random() < 0.35;
+      // flame tongues licking up (the tall ones roll into soot at the top), and a low carpet of fire
+      P.spawn(p[0] + Math.cos(a) * r, p[1] + 0.6, p[2] + Math.sin(a) * r, rnd(-0.8, 0.8), (tall ? rnd(9, 16) : rnd(4, 8)) * Math.sqrt(S), rnd(-0.8, 0.8),
+        tall ? rnd(0.6, 1.1) : rnd(0.35, 0.7), (tall ? rnd(2.6, 4.2) : rnd(2, 3.2)) * S, (tall ? 1.4 : 0.8) * S, tall ? RAMP.BLAZE : RAMP.FIRE, SHAPE.DISC, 0.5, -4, 1, tall && Math.random() < 0.5 ? RAMP.SOOT : -1);
     }
-    this.acc += dt * 5 * k;
+    this.acc += dt * 7 * k * Math.sqrt(size);
     while (this.acc > 1) {
       this.acc--;
-      P.spawn(p[0] + rnd(-0.5, 0.5) * this.r, p[1] + 3, p[2] + rnd(-0.5, 0.5) * this.r, rnd(-1, 1), rnd(9, 15) * Math.sqrt(S), rnd(-1, 1),
-        rnd(10, 15), rnd(4, 6) * S, rnd(26, 44) * S, RAMP.DARK, SHAPE.DISC, 0.22, -0.15, 0.9);
+      // a column: puffs climb fast, keep rising on their heat, widen slowly and lean downwind (WIND)
+      P.spawn(p[0] + rnd(-0.3, 0.3) * this.r, p[1] + 4, p[2] + rnd(-0.3, 0.3) * this.r, rnd(-1, 1), rnd(14, 22) * Math.sqrt(S), rnd(-1, 1),
+        rnd(16, 24), rnd(3, 5) * S * Math.sqrt(size), rnd(14, 24) * S * Math.sqrt(size), RAMP.SOOT, SHAPE.DISC, 0.1, -0.35, 0.95);
     }
     return this.age < this.life;
   }
@@ -4387,11 +4838,16 @@ class FallingWreck extends Effect {
     const d = Math.exp(-0.12 * dt), v = this.v, from = this.p.slice();
     v[0] *= d; v[2] *= d; v[1] = v[1] * d - 9.81 * dt;
     this.p = madd(this.p, v, dt);
-    for (let k = 0; k < 3; k++) {
-      const q = vlerp(from, this.p, k / 3);
-      P.spawn(q[0] + rnd(-1.5, 1.5), q[1] + rnd(-1.5, 1.5), q[2] + rnd(-1.5, 1.5), rnd(-2, 2), rnd(-1, 2), rnd(-2, 2), rnd(0.25, 0.5), rnd(2.5, 4) * Math.sqrt(S), 1, RAMP.FIRE, SHAPE.DISC, 1, -2, 1, RAMP.DARK);
+    for (let k = 0; k < 4; k++) {
+      const q = vlerp(from, this.p, k / 4);
+      P.spawn(q[0] + rnd(-1.5, 1.5), q[1] + rnd(-1.5, 1.5), q[2] + rnd(-1.5, 1.5), rnd(-2, 2), rnd(-1, 2), rnd(-2, 2), rnd(0.3, 0.6), rnd(3.5, 5.5) * Math.sqrt(S), 1.5, RAMP.BLAZE, SHAPE.DISC, 1, -2, 1, RAMP.SOOT);
     }
-    if (Math.random() < 0.8) P.spawn(this.p[0], this.p[1], this.p[2], rnd(-1, 1), rnd(0, 2), rnd(-1, 1), rnd(4, 7), 4 * S, rnd(12, 18) * S, RAMP.DARK, SHAPE.DISC, 0.5, -0.5, 0.9);
+    this.trail = (this.trail || 0) + vlen(sub(this.p, from)) / 6;          // one soot puff every 6 m of the fall
+    for (let n = 0; this.trail > 1 && n < 10; n++) {
+      this.trail--;
+      const q = vlerp(from, this.p, Math.random());
+      P.spawn(q[0], q[1], q[2], rnd(-1, 1), rnd(0, 2), rnd(-1, 1), rnd(7, 11), 4 * S, rnd(16, 24) * S, RAMP.SOOT, SHAPE.DISC, 0.5, -0.4, 0.92);
+    }
     if (Math.random() < 0.3) P.spawn(this.p[0], this.p[1], this.p[2], v[0] * 0.5 + rnd(-20, 20), v[1] * 0.5 + rnd(-5, 15), v[2] * 0.5 + rnd(-20, 20), rnd(1.2, 2.4), rnd(0.6, 1.2) * S, 0.5, RAMP.DEBRIS, SHAPE.SQUARE, 0.3, 18);
     const gnd = w.surface(this.p[0], this.p[2]);
     if (this.p[1] > gnd && this.age < 30) return true;
@@ -4421,6 +4877,25 @@ class Flare extends Effect {
     return false;
   }
 }
+
+// A hit aircraft shows it: a grey vapour trail (fuel or hydraulic fluid) when damaged, black smoke when badly
+// damaged, and fire streaming from the engine bay near the end. Puffs are laid by distance so the trail
+// stays continuous at any speed.
+const DamageSmoke = {
+  emit(g, j, dt) {
+    const h = j.health ?? 100;
+    if (h >= 70 || h <= 0 || !j.vel) return;
+    const P = g.particles, sp = vlen(j.vel), tail = j.toWorld([0, 0.2, -(j.def?.points?.nose?.[2] || 8) * 0.8]);
+    j.smokeAcc = (j.smokeAcc || 0) + Math.max(sp, 20) * dt / (h < 45 ? 5 : 8);
+    for (let n = 0; j.smokeAcc > 1 && n < 8; n++) {
+      j.smokeAcc--;
+      const q = madd(tail, j.vel, -dt * Math.random()), v = mul(j.vel, 0.15);
+      if (h < 45) P.spawn(q[0], q[1], q[2], v[0] + rnd(-1, 1), v[1] + rnd(0, 2), v[2] + rnd(-1, 1), rnd(4, 7), rnd(1.5, 2.5), rnd(9, 15), RAMP.SOOT, SHAPE.DISC, 0.6, -0.3, 0.9);
+      else P.spawn(q[0], q[1], q[2], v[0], v[1] + rnd(0, 1), v[2], rnd(2, 3.5), 1, rnd(5, 8), RAMP.SMOKE, SHAPE.DISC, 0.6, -0.2, 0.7);
+      if (h < 25) P.spawn(q[0], q[1], q[2], j.vel[0] * 0.7, j.vel[1] * 0.7, j.vel[2] * 0.7, rnd(0.2, 0.4), rnd(2.2, 3.4), 1, RAMP.BLAZE, SHAPE.DISC, 1, 0, 1, Math.random() < 0.4 ? RAMP.SOOT : -1);
+    }
+  },
+};
 
 class Cookoff extends Effect {        // a secondary detonation: fuel or ammunition going off a moment later
   constructor(p, delay) { super(p); this.delay = delay; }
@@ -4455,7 +4930,7 @@ class ImpactSystem extends GameSystem {
     P.spawn(p[0], p[1] + rad * 0.4, p[2], 0, 0, 0, 0.32, rad * 1.5, rad * 9, RAMP.MIST, SHAPE.DISC, 0, 0, 0.55);   // the shock front
     for (let i = 0; i < 8; i++) {                       // early soot pushed out of the blast
       const d = randDir();
-      P.spawn(p[0] + d[0] * 8 * S, p[1] + Math.abs(d[1]) * 8 * S + 2, p[2] + d[2] * 8 * S, d[0] * 12 * S, rnd(6, 14) * S, d[2] * 12 * S, rnd(1.6, 2.8), rnd(8, 12) * S, rnd(20, 30) * S, water ? RAMP.MIST : RAMP.DARK, SHAPE.DISC, 0.9, -1, 0.95);
+      P.spawn(p[0] + d[0] * 8 * S, p[1] + Math.abs(d[1]) * 8 * S + 2, p[2] + d[2] * 8 * S, d[0] * 12 * S, rnd(6, 14) * S, d[2] * 12 * S, rnd(2.4, 4), rnd(8, 12) * S, rnd(24, 36) * S, water ? RAMP.MIST : RAMP.SOOT, SHAPE.DISC, 0.9, -1, 0.95);
     }
     if (water) {
       for (let i = 0; i < 120; i++) {                   // the spray column
@@ -4480,7 +4955,8 @@ class ImpactSystem extends GameSystem {
       }
       this.scorches.push({ x: p[0], z: p[2], r: rnd(26, 34) * S, age: 0, emb: 0 });
       if (this.scorches.length > 8) this.scorches.shift();
-      this.add(new LongFire([p[0], g.world.surface(p[0], p[2]), p[2]], rnd(28, 45) * (size > 1 ? 1.3 : 1), (size > 0 ? 7 : 10) * S));
+      const fr = e.fire ? clamp(e.fire * 0.6, 8, 30) : (size > 0 ? 7 : 10) * S;   // a collapsed building burns across its footprint, for longer
+      this.add(new LongFire([p[0], g.world.surface(p[0], p[2]), p[2]], e.fire ? rnd(70, 120) : rnd(28, 45) * (size > 1 ? 1.3 : 1), fr));
       const fires = this.effects.filter(x => x instanceof LongFire);
       if (fires.length > 12) this.effects.splice(this.effects.indexOf(fires[0]), 1);
       if (size >= 1.2) for (let i = 0; i < 3; i++) this.add(new Cookoff([p[0] + rnd(-14, 14) * S, p[1] + rnd(1, 6), p[2] + rnd(-14, 14) * S], rnd(0.5, 2.6)));
@@ -4603,7 +5079,7 @@ class StructureSystem extends GameSystem {
     for(const i of b.lights){this.world.data.lights[i*4+1]=-10000;this.lights.updateLight(i);}
     const P=this.g.particles;
     for(let i=0;i<28;i++)P.spawn(b.rec[0]+rnd(-b.rec[4]/2,b.rec[4]/2),b.base+rnd(0,b.height),b.rec[2]+rnd(-b.rec[6]/2,b.rec[6]/2),rnd(-25,25),rnd(8,35),rnd(-25,25),rnd(1.2,3),rnd(1,3),.4,RAMP.DEBRIS,SHAPE.SQUARE,.3,24);
-    if(!b.parent&&this.g.impacts.queue.length<12&&this.g.impacts.count(Blast)<24)this.g.bus.emit('impact',{p:[b.rec[0],b.floor+2,b.rec[2]],air:false,crater:0,dist:vlen(sub(p||[b.rec[0],b.floor,b.rec[2]],this.g.jet.p))});
+    if(!b.parent&&this.g.impacts.queue.length<12&&this.g.impacts.count(Blast)<24)this.g.bus.emit('impact',{p:[b.rec[0],b.floor+2,b.rec[2]],air:false,crater:0,fire:Math.max(b.rec[4],b.rec[6])*.5,dist:vlen(sub(p||[b.rec[0],b.floor,b.rec[2]],this.g.jet.p))});
     for(const child of b.children)this.destroy(child,p);
     this.markOcclusion(b);
   }
@@ -4628,7 +5104,7 @@ class StructureSystem extends GameSystem {
       b.age+=dt;const t=Math.min(1,b.age/1.3),k=t*t*(3-2*t);
       if(!b.settled){b.rec[1]=lerp(b.base,b.floor,k);b.rec[5]=lerp(b.height,b.rubble,k);this.city.updateInstance(b.id);this.markOcclusion(b);if(t>=1)b.settled=true;}
       b.smoke+=dt;
-      if(b.age<7&&b.smoke>.12){b.smoke=0;g.particles.spawn(b.rec[0]+rnd(-b.rec[4]*.4,b.rec[4]*.4),b.rec[1]+b.rec[5],b.rec[2]+rnd(-b.rec[6]*.4,b.rec[6]*.4),rnd(-2,2),rnd(5,12),rnd(-2,2),rnd(2,4),5,20,b.age<1.5?RAMP.DUST:RAMP.DARK,SHAPE.DISC,.7,-.4,.8);}
+      if(b.age<7&&b.smoke>.12){b.smoke=0;g.particles.spawn(b.rec[0]+rnd(-b.rec[4]*.4,b.rec[4]*.4),b.rec[1]+b.rec[5],b.rec[2]+rnd(-b.rec[6]*.4,b.rec[6]*.4),rnd(-2,2),rnd(5,12),rnd(-2,2),rnd(2,4),5,20,b.age<1.5?RAMP.DUST:RAMP.SOOT,SHAPE.DISC,.7,-.4,.8);}
       if(b.age>=7)this.active.delete(b);
     }
     if(this.occClock>.25){this.occClock=0;this.refreshOcclusion();}
@@ -4661,7 +5137,7 @@ const SKILLS = {
 const segmentDistance = (p, a, b) => { const d = sub(b,a); return vlen(sub(p,madd(a,d,clamp(dot(sub(p,a),d)/(dot(d,d)||1),0,1)))); };
 const FICTIONAL_BANDIT = {
   ...AIRCRAFT.f16, id: 'bandit', designation: 'KITE', name: 'Kite aggressor',
-  flight: {...AIRCRAFT.f16.flight, cruise: 115, bankMax: 1.15, turnGain: 2.3},
+  flight: {...AIRCRAFT.f16.flight, cruise: 150},
   liveries: [{id:'enemy', paint:['#a25750','#593c50','#ff9a54'],pattern:1}],
   build(m) {
     Airframe.fuselage(m, [[7,0.15,0.15,0.15,0,1],[4,0.8,0.6,0.5,0,1],[0,1.3,0.7,0.7,0,0],[-5,0.8,0.4,0.4,0,1]], [8,0],()=>MAT.PAINT);
@@ -4693,14 +5169,17 @@ class CombatSystem extends GameSystem {
   }
   spawnRange(p) { const a = this.spawn('enemy',p); a.ground = true; a.health = 65; a.id = 'RANGE-' + this.entities.length; return a; }
   get enemies() { return this.entities.filter(e=>e.team === 'enemy' && e.health > 0); }
-  cycle() { const a = this.enemies; this.target = a.length ? a[(a.indexOf(this.target)+1)%a.length] : null; this.lock = 0; }
+  // targets for the selected weapon: aircraft for air-to-air missiles, ground targets for air-to-ground weapons
+  targetsFor() { const ground = this.g.missiles.spec.kind !== 'aam', all = this.enemies, fit = all.filter(e => !!e.ground === ground); return fit.length ? fit : all; }
+  cycle() { const a = this.targetsFor(); this.target = a.length ? a[(a.indexOf(this.target)+1)%a.length] : null; this.lock = 0; }
+  retarget() { const a = this.targetsFor(); if (!a.includes(this.target)) this.target = a[0] || null; this.lock = 0; }
   message(s) { this.notice = s; this.noticeT = 4; }
   // One press runs a dispenser program: a salvo of flares, alternating left and right, about eleven a second.
   flare() {
     if (this.flares <= 0 || this.flareCool > 0) return;
     this.flareCool = 0.9; this.salvo = { left: Math.min(CombatSystem.SALVO, this.flares), t: 0, side: 1 };
     this._salvo(this.g.jet, this.g.jet, this.salvo, 0);
-    this.message('FLARE FLARE');
+    this.message('FLARE CHAFF');
   }
   static get SALVO() { return 6; }
   // release what the salvo owes after dt; `tracked` is what incoming missiles are chasing (the jet or its entity)
@@ -4717,10 +5196,13 @@ class CombatSystem extends GameSystem {
     const g = this.g, p = jet.toWorld([side * 0.8, -0.8, -4]);
     const v = add(add(mul(jet.vel, 0.92), mul(jet.U, -rnd(18, 26))), add(mul(jet.R, side * rnd(10, 18)), [rnd(-3, 3), 0, rnd(-3, 3)]));
     const flare = g.impacts.add(new Flare(p, v));
+    // flares decoy infrared seekers; the chaff cut with them can break a radar missile's track
+    for (let k = 0; k < 6; k++) g.particles.spawn(p[0], p[1], p[2], v[0] * 0.5 + rnd(-8, 8), v[1] * 0.5 + rnd(-4, 4), v[2] * 0.5 + rnd(-8, 8), rnd(1.5, 2.5), 0.4, rnd(2, 3.5), RAMP.MIST, SHAPE.SQUARE, 1.5, 0.5, 0.5);
     for (const m of g.missiles.flying) {
       if (m.track !== tracked) continue;
-      const d = vlen(sub(m.p, jet.p));
-      if (d < 1800 || Math.random() < 0.55) { m.track = flare; m.decoy = true; }   // close in, the hotter flare always wins
+      const d = vlen(sub(m.p, jet.p)), guid = (m.w || weaponSpec(m.id)).guidance;
+      if (guid === 'ir' && (d < 1800 || Math.random() < 0.55)) { m.track = flare; m.decoy = true; }   // close in, the hotter flare always wins
+      else if (guid === 'radar' && Math.random() < 0.18) { m.track = null; m.target = p.slice(); m.decoy = true; }
     }
     g.bus.emit('flare', { dist: vlen(sub(p, g.rig.cam?.p || g.jet.p)) });
   }
@@ -4754,12 +5236,27 @@ class CombatSystem extends GameSystem {
     const g=this.g;
     if(hit.type==='entity'){
       if(m.owner!=='enemy')this.hits++;
-      if(!(hit.a===g.jet&&g.session?.mode==='free'&&g.assistLevel==='safe'))this.damage(hit.a,m.owner==='enemy'?45*(this.skill||SKILLS.normal).damage:70,m.owner!=='enemy');
+      const dmg=(m.w||weaponSpec(m.id)).sim.damage;
+      if(!(hit.a===g.jet&&g.session?.mode==='free'&&g.assistLevel==='safe'))this.damage(hit.a,m.owner==='enemy'?dmg*(this.skill||SKILLS.normal).damage:dmg,m.owner!=='enemy');
     }
-    g.structures.blast(hit.p);
-    g.bus.emit('impact',{p:hit.p,air:hit.type==='entity'||hit.p[1]>g.world.surface(hit.p[0],hit.p[2])+3,dist:vlen(sub(hit.p,g.jet.p))});
+    const S=(m.w||weaponSpec(m.id)).sim;
+    if(hit.type!=='entity')this.splash(hit.p,S.blast,S.damage,m.owner);   // struck the ground or a building: the warhead's blast still reaches nearby targets
+    g.structures.blast(hit.p,S.blast*1.6,S.damage*1.5);
+    const air=hit.type==='entity'||hit.p[1]>g.world.surface(hit.p[0],hit.p[2])+3;
+    g.bus.emit('impact',{p:hit.p,air,crater:air?undefined:S.crater,dist:vlen(sub(hit.p,g.jet.p))});
     return true;
   }
+  // a warhead went off at p: damage falls off with distance out to radius r (the other side's aircraft and targets only)
+  splash(p, r, dmg, owner) {
+    for (const a of this.entities) {
+      if (a.health <= 0 || (owner === 'enemy') === (a.team === 'enemy')) continue;
+      const d = vlen(sub(a.jet.p, p)); if (d < r) this.damage(a, dmg * CombatSystem.falloff(d / r), owner !== 'enemy');
+    }
+    const j = this.g.jet;
+    if (owner === 'enemy' && !(this.g.session?.mode === 'free' && this.g.assistLevel === 'safe')) { const d = vlen(sub(j.p, p)); if (d < r) this.damage(j, dmg * CombatSystem.falloff(d / r) * (this.skill || SKILLS.normal).damage); }
+  }
+  // fragments: full effect inside half the lethal radius, fading to 30% at its edge
+  static falloff(k) { return k < 0.5 ? 1 : 1 - 1.4 * (k - 0.5); }
   get bullets() { return this.guns.rounds; }
   // a cannon round struck aircraft `a`: player rounds score, bandit rounds hurt by skill level
   gunHit(a, b) {
@@ -4785,11 +5282,13 @@ class CombatSystem extends GameSystem {
     if(this.salvo?.left>0)this._salvo(g.jet,g.jet,this.salvo,dt);
     const j=g.jet;
     if(this.target?.health<=0) this.target=null;
-    if(!this.target && this.enemies.length) this.target=this.enemies[0];
+    if(!this.target && this.enemies.length) this.target=this.targetsFor()[0]||null;
     if(this.target) {
-      const d=sub(this.target.jet.p,j.p),range=vlen(d), aimed=dot(norm(d),j.F)>Math.cos(this.skill.cone)&&range<5200;
+      // the selected weapon's seeker decides: cone (IR seekers look far off boresight), range and lock time
+      const W=g.missiles.spec,ws=W.sim,fits=!!this.target.ground===(W.kind!=='aam');
+      const d=sub(this.target.jet.p,j.p),range=vlen(d), aimed=fits&&dot(norm(d),j.F)>Math.cos(ws.cone)&&range<ws.lockRange;
       const was=this.lock;
-      this.lock=clamp(this.lock+dt*(aimed?1/this.skill.lock:-1.5),0,1);
+      this.lock=clamp(this.lock+dt*(aimed?1/(ws.lockTime*this.skill.lock/1.25):-1.5),0,1);
       if(was<1&&this.lock===1)g.audio.blip(1200,0.13);
     } else this.lock=0;
     for (const a of this.entities) {
@@ -4833,7 +5332,7 @@ class CombatSystem extends GameSystem {
       n.update(dt,cmd,false,g.world);
       if(a.salvo?.left>0)this._salvo(n,a,a.salvo,dt);
       if(a.team==='enemy'){a.gunCool=(a.gunCool||0)-dt;a.burst=Math.max(0,(a.burst||0)-dt);g.guns.trigger(n,'enemy',a.burst>0&&n.health>0,dt,Infinity,this.skill.spread);}
-      if(n.health<40 && Math.random()<dt*12)g.particles.spawn(...n.p,0,3,0,3,1,8,RAMP.DARK);
+      DamageSmoke.emit(g,n,dt);
     }
     const fired=g.guns.trigger(j,'player',g.controls.cannon&&j.engine&&j.health>0,dt,this.ammo);
     if(fired){this.ammo-=fired;this.shots++;}
@@ -4842,7 +5341,8 @@ class CombatSystem extends GameSystem {
     if(this.incoming && Math.floor(g.time*2)!==Math.floor((g.time-dt)*2))g.audio.blip(400,0.08);
   }
   launchNpc(a,target) {
-    const j=a.jet; this.g.missiles.flying.push({p:j.toWorld([0,-1,2]),v:mul(j.F,j.speed+30),F:j.F.slice(),age:0,target:(target.jet||target).p.slice(),track:target,owner:a.team==='enemy'?'enemy':'friendly',smoke:0});
+    const j=a.jet,t=target.jet||target,id=a.team==='enemy'?(vlen(sub(t.p,j.p))<3500?'KITE-IR':'KITE-RF'):'AIM-120C';
+    this.g.missiles.flying.push({id,w:weaponSpec(id),p:j.toWorld([0,-1,2]),v:mul(j.F,j.speed+30),F:j.F.slice(),age:0,target:t.p.slice(),track:target,owner:a.team==='enemy'?'enemy':'friendly',smoke:0});
   }
   collect(f,g) {
     for(const a of this.entities) {
@@ -4937,7 +5437,7 @@ class FlightOperations extends GameSystem {
     const [x,z,yaw]=starts[start]||starts.airborne;
     j.teleport([x,start==='airborne'?450:w.surface(x,z)+j.wheelHeight(),z],yaw);
     j.grounded=start!=='airborne'; j.engine=!j.grounded;j.throttle=j.grounded?0:0.72;j.speed=j.grounded?0:j.cfg.cruise;j.gear=j.gearTarget=j.grounded?1:0;j.health=100;j.landed=false;j.crash=null;j.sink=0;
-    const b=basisYPR(yaw,0,0);j.R=j.bR=b.R;j.U=j.bU=b.U;j.F=j.bF=b.F;j.vel=mul(b.F,j.speed);
+    const b=basisYPR(yaw,0,0);j.R=j.bR=b.R;j.U=j.bU=b.U;j.F=j.bF=b.F;j.vel=mul(b.F,j.speed);j.trim();
     this.phase=j.grounded?'ENGINE OFF':'AIRBORNE';this.guide=false;this.route=[];this.index=0;this.recovered=false;
   }
   toggle() {
@@ -4982,7 +5482,7 @@ class FlightOperations extends GameSystem {
     if(dist<170 && this.index<2)this.index++;
     const aligned=Math.abs(j.p[2]-RWY09.z)<50 && Math.abs(wrapA(j.yaw-Math.PI/2))<0.12;
     if(this.index>=1&&!aligned && j.p[0]>2600){this.index=0;this.phase='GO AROUND';}
-    j.gearTarget=this.index>0?1:0;j.throttle=this.index===0?0.65:0.38;
+    j.gearTarget=this.index>0?1:0;j.throttle=0.72*(this.index===0?0.85*j.cfg.cruise:j.cfg.approach??j.cfg.takeoff*1.1)/j.cfg.cruise;   // the lever sets the speed: downwind, then approach speed
     if(this.index<2){const pitch=Math.atan2(d[1],Math.max(dist,120));return {turn:clamp(wrapA(Math.atan2(d[0],-d[2])-j.yaw)*2.2,-0.9,0.9),climb:clamp(pitch/j.cfg.pitchMax,-0.5,0.5)};}
     // final: localizer (steer onto the centre line) and glide slope to the aim point, then a flare
     this.phase='FINAL';
@@ -5006,7 +5506,9 @@ class FlightOperations extends GameSystem {
   shift(dx,dz) { for(const p of [...this.route,...(this.parkRoute||[])]){p[0]+=dx;p[p.length-1]+=dz;} }
   update(dt,g) {
     const j=g.jet;
+    const was=this.recovered;
     this.recovered=j.landed&&j.grounded&&j.speed<2&&j.p[0]>3850&&j.p[0]<5050&&j.p[2]>8520&&j.p[2]<8770;
+    if(this.recovered&&!was){g.missiles.rearm();g.combat.ammo=j.def.weapons.cannon;g.combat.flares=j.def.weapons.flares;g.combat.message('REARMED AND REFUELLED');}   // ground crew turn-around
     if(this.recovered)this.phase='PARKED';
     else if(!this.guide)this.phase=j.grounded?(j.engine?(j.landed?'TAXI TO APRON':'TAXI / TAKEOFF'):'ENGINE OFF'):(j.gearTarget?'GEAR DOWN':'AIRBORNE');
   }
@@ -5097,6 +5599,7 @@ class MissionSession {
     const count=m?(m.enemies||0)+(this.extra||0):(this.enemies||0);
     const p=m?.point||m?.route?.[0]||[7000,800,6000];
     for(let i=0;i<count;i++)b.spawn('enemy',[p[0]+i*180,p[1]+i*60,p[2]+i*260]);
+    g.missiles.configure(g.jet.def,m?.range?'strike':'air');g.ui.missiles(g.missiles.ready,g.missiles.selected);   // the ground crew loads for the mission
     if(m?.range)for(let i=0;i<3;i++){const x=4850+i*420,z=2850+i*100;b.spawnRange([x,g.world.surface(x,z),z]);}
     if(m?.identify){this.unknown=b.spawn('neutral',m.point||[11000,900,7200],'f35','unknown');this.unknown.id='UNKNOWN-1';}
     if(m?.escort){this.escort=b.spawn('friendly',[8800,550,12500],'f35','escort');this.escort.id='COAST-1';}
@@ -5155,28 +5658,47 @@ class MissionSession {
 //   Pursuit           lead / pure / lag aim points and which curve a nose is on
 //   GunsightComputer  the player's LCOS pipper
 // =====================================================================
+// Exterior ballistics: point-mass projectile with quadratic drag, dv/dt = -k·rho/rho0·|v|v + g
+// (McCoy, "Modern Exterior Ballistics"). k = rho0·Cd·A / 2m from the round's mass and diameter; with
+// Cd about 0.3 (supersonic) the 20 mm PGU-28 (~100 g) gives k ≈ 0.00038 /m and the heavier 25 mm PGU-47/48
+// (~185 g) k ≈ 0.00028 /m: a 20 mm round slows from 1,030 m/s to about 700 m/s by 1,000 m.
+// Air density falls with altitude (U.S. Standard Atmosphere 1976, scale height ≈ 8.5 km in the troposphere).
 const GUN = {
   simRate: 25,      // simulated rounds per second; each one stands for rate / simRate real rounds
-  muzzle: 1000,     // m/s, added to the shooter's own velocity
-  life: 1.7,        // s of flight before a round is dropped
+  muzzle: 1030,     // m/s, added to the shooter's own velocity (20 mm PGU-28/M56 class); per gun: weapons.muzzle
+  life: 2.6,        // s of flight before a round is dropped (tracers burn out about here)
   range: 2400,      // m: gunsight solutions beyond this are not shown
   span: 10,         // m: a fighter's wingspan, for the pipper's on-target test
   tail: 38,         // m: drawn length of a tracer (rounds fly about 40 m apart, so the streak reads as a line)
   spinUp: 0.3,      // s for the barrels to reach full rate
-  calibre: { 20: { air: 2.5, ground: 3.7 }, 25: { air: 5, ground: 7.3 } },   // damage per real round
+  calibre: { 20: { air: 2.5, ground: 3.7, k: 0.00038 }, 25: { air: 5, ground: 7.3, k: 0.00028 } },   // damage per real round, drag constant
+  rho: h => Math.exp(-Math.max(0, h) / 8500),   // air density relative to sea level
+  // distance flown along the path after t seconds from speed V0 (drag only), and the time to fly distance s
+  dist: (t, V0, k) => Math.log(1 + k * V0 * t) / k,
+  time: (s, V0, k) => (Math.exp(k * s) - 1) / (k * V0),
 };
 
 // Pursuit curves: where to put the nose relative to the bandit.
 const Pursuit = {
-  // intercept of a round fired now (it inherits the shooter's velocity) with a target on a straight path
-  solve(sp, sv, tp, tv, speed = GUN.muzzle) {
-    const r = sub(tp, sp), w = sub(tv, sv), a = dot(w, w) - speed * speed, b = 2 * dot(r, w), c = dot(r, r);
-    let t;
-    if (Math.abs(a) < 1e-6) t = b < 0 ? -c / b : -1;
-    else { const disc = b * b - 4 * a * c; if (disc < 0) return null; const s = Math.sqrt(disc); t = Math.min(...[(-b - s) / (2 * a), (-b + s) / (2 * a)].filter(x => x > 0), Infinity); }
+  // Intercept of a round fired now with a target on a straight path. The round leaves at the shooter's
+  // velocity plus the muzzle velocity and slows with drag, so the time of flight to distance s is
+  // GUN.time(s); iterate on the target's future position (converges in a few steps inside gun range).
+  solve(sp, sv, tp, tv, speed = GUN.muzzle, k = GUN.calibre[20].k) {
+    const r = sub(tp, sp), kk = k * GUN.rho(sp[1]);
+    let t = vlen(r) / (vlen(sv) + speed), rel = r, dir = norm(r);
+    for (let i = 0; i < 6; i++) {
+      rel = add(add(r, mul(tv, t)), [0, 0.5 * 9.81 * t * t, 0]);   // where the bandit will be, held above the drop
+      if (kk * vlen(rel) > 3) return null;                            // beyond any useful range
+      // the gun line d that makes shooter velocity + muzzle velocity point along the line u to that spot
+      const u = norm(rel), par = dot(sv, u), perp = sub(sv, mul(u, par)), q = vlen(perp) / speed;
+      if (q >= 1) return null;
+      const c = Math.sqrt(1 - q * q), V0 = par + speed * c;
+      if (V0 <= 0) return null;
+      dir = norm(add(mul(perp, -1 / speed), mul(u, c)));
+      t = GUN.time(vlen(rel), V0, kk);
+    }
     if (!(t > 0) || !Number.isFinite(t)) return null;
-    const rel = add(add(r, mul(w, t)), [0, 0.5 * 9.81 * t * t, 0]);   // hold the nose above the drop
-    return { t, dir: norm(rel), aim: add(sp, rel), range: vlen(r) };
+    return { t, dir, aim: madd(sp, dir, vlen(rel)), range: vlen(r) };
   },
   lead(s, t) { return Pursuit.solve(s.p, s.vel, t.p, t.vel)?.aim || t.p.slice(); },
   pure(t) { return t.p.slice(); },
@@ -5216,7 +5738,8 @@ class GunSystem extends GameSystem {
     const w = jet.def.weapons, origin = jet.toWorld(w.cannonPos);
     let dir = jet.F;
     if (spread > 0) dir = norm(add(jet.F, add(mul(jet.R, rnd(-spread, spread)), mul(jet.U, rnd(-spread, spread)))));
-    this.rounds.push({ origin: origin.slice(), p: origin.slice(), prev: origin.slice(), tail: origin.slice(), v: madd(jet.vel, dir, GUN.muzzle), age: 0, life: GUN.life, owner, n, cal: w.calibre || 20, jet });
+    const cal = w.calibre || 20;
+    this.rounds.push({ origin: origin.slice(), p: origin.slice(), prev: origin.slice(), tail: origin.slice(), v: madd(jet.vel, dir, w.muzzle || GUN.muzzle), age: 0, life: GUN.life, owner, n, cal, k: (GUN.calibre[cal] || GUN.calibre[20]).k, jet });
   }
   update(dt, g) {
     const c = g.combat;
@@ -5227,13 +5750,12 @@ class GunSystem extends GameSystem {
         const dmg = GUN.calibre[b.cal] || GUN.calibre[20];
         if (hit.type === 'entity') c.gunHit(hit.a, b);
         else if (hit.type === 'structure') g.structures.damage(hit.b, dmg.ground * b.n, hit.p);
-        const P = g.particles;
-        for (let i = 0; i < 5; i++) P.spawn(...hit.p, rnd(-8, 8), rnd(2, 12), rnd(-8, 8), .18, .6, .1, RAMP.SPARK, SHAPE.STREAK, 1, 8);
-        P.spawn(...hit.p, 0, 1, 0, .16, 1.4, 3, hit.type === 'terrain' ? RAMP.DUST : RAMP.FLASH);
-        if (hit.type === 'terrain' && !g.world.isWater(hit.p[0], hit.p[2])) P.spawn(hit.p[0], hit.p[1] + 0.5, hit.p[2], rnd(-2, 2), rnd(6, 14), rnd(-2, 2), rnd(0.8, 1.4), 1.2, 4, RAMP.SOIL, SHAPE.DISC, 1.2, 4, 0.9);   // strafing kicks up dirt
+        GunImpact.burst(g, hit, b);
         return false;
       }
-      b.p = np; b.v[1] -= 9.81 * dt;
+      // quadratic drag on the round's full velocity, thinner air higher up, then gravity
+      const sp = vlen(b.v), slow = Math.max(0, 1 - b.k * GUN.rho(b.p[1]) * sp * dt);
+      b.p = np; b.v = mul(b.v, slow); b.v[1] -= 9.81 * dt;
       // never draw behind the shot's muzzle: a fixed-length tail would cross the camera
       b.tail = madd(b.p, norm(sub(b.p, from)), -Math.min(GUN.tail, vlen(sub(b.p, b.origin))));
       this._glow(g, b);
@@ -5267,14 +5789,49 @@ class GunSystem extends GameSystem {
   }
 }
 
+// What a cannon round does when it strikes. The guns fire high-explosive incendiary (HEI) rounds:
+// each impact is a small detonation flash with incendiary sparks, then what it hit throws up its own
+// debris — dirt and dust from the ground, a white spray column from water, grey concrete dust and chips
+// from buildings, and sparks, metal fragments and a puff of smoke from an aircraft.
+const GunImpact = {
+  burst(g, hit, b) {
+    const P = g.particles, p = hit.p, big = b.cal >= 25 ? 1.3 : 1, n = Math.min(3, Math.round(b.n / 2)) || 1;
+    const cam = g.rig.cam?.p || g.jet.p, near = vlen(sub(p, cam)), vis = clamp(near / 400, 1, 5);   // keep far hits readable
+    P.spawn(p[0], p[1] + 0.3, p[2], 0, 1, 0, 0.08, 2.4 * big * vis, 4.6 * big * vis, RAMP.FLASH, SHAPE.DISC);               // HEI detonation
+    P.spawn(p[0], p[1] + 0.5, p[2], rnd(-1, 1), rnd(2, 4), rnd(-1, 1), rnd(0.22, 0.38), 2 * big * vis, 4.2 * big * vis, RAMP.BLAZE, SHAPE.DISC, 2, -2, 1, RAMP.DARK);
+    for (let i = 0; i < 4 + 2 * n; i++) P.spawn(p[0], p[1], p[2], rnd(-14, 14), rnd(3, 18), rnd(-14, 14), rnd(0.15, 0.4), 0.5 * vis, 0.1, RAMP.SPARK, SHAPE.STREAK, 1, 9);
+    const water = hit.type === 'terrain' && g.world.isWater(p[0], p[2]);
+    if (hit.type === 'entity') {                    // airframe hit: fragments, sparks and a smoke puff trailing the jet
+      const v = hit.a.jet?.vel || [0, 0, 0];
+      for (let i = 0; i < 3; i++) P.spawn(p[0], p[1], p[2], v[0] * 0.8 + rnd(-12, 12), v[1] * 0.8 + rnd(-6, 10), v[2] * 0.8 + rnd(-12, 12), rnd(0.6, 1.2), rnd(0.3, 0.5), 0.2, RAMP.DEBRIS, SHAPE.SQUARE, 0.6, 9.8);
+      P.spawn(p[0], p[1], p[2], v[0] * 0.6, v[1] * 0.6, v[2] * 0.6, rnd(0.9, 1.4), 1.5 * vis, 5 * vis, RAMP.DARK, SHAPE.DISC, 1.5, -0.5, 0.75);
+      g.bus.emit('gun:hit', { dist: near, air: true });
+    } else if (water) {                             // a white column and a ring of spray
+      P.spawn(p[0], p[1] + 0.5, p[2], 0, rnd(14, 22), 0, rnd(1.1, 1.5), 1.6 * big, 5 * big, RAMP.SPRAY, SHAPE.DISC, 0.8, 9.8, 0.95);
+      for (let i = 0; i < 4; i++) { const a = rnd(0, TAU); P.spawn(p[0], p[1] + 0.3, p[2], Math.cos(a) * 4, rnd(3, 7), Math.sin(a) * 4, rnd(0.6, 1.0), 0.6 * big, 2 * big, RAMP.MIST, SHAPE.DISC, 1, 9.8, 0.8); }
+    } else if (hit.type === 'structure') {          // concrete: grey dust and chips falling off the wall
+      P.spawn(p[0], p[1], p[2], rnd(-2, 2), rnd(0, 2), rnd(-2, 2), rnd(1.6, 2.6), 2.5 * big, 9 * big, RAMP.DUST, SHAPE.DISC, 1.2, 0.3, 0.9);
+      for (let i = 0; i < 3; i++) P.spawn(p[0], p[1], p[2], rnd(-8, 8), rnd(0, 8), rnd(-8, 8), rnd(0.8, 1.5), rnd(0.2, 0.35), 0.15, RAMP.CLOD, SHAPE.SQUARE, 0.4, 9.8);
+    } else {                                        // ground: a dirt geyser and a dust puff walking with the burst
+      P.spawn(p[0], p[1] + 0.5, p[2], rnd(-2, 2), rnd(10, 20), rnd(-2, 2), rnd(1.0, 1.6), 2 * big, 7 * big, RAMP.SOIL, SHAPE.DISC, 1.2, 4, 0.95);
+      P.spawn(p[0], p[1] + 0.3, p[2], rnd(-1, 1), rnd(0.5, 1.5), rnd(-1, 1), rnd(1.8, 3), 3.5 * big, 12 * big, RAMP.DUST, SHAPE.DISC, 1, 0, 0.8);
+      P.spawn(p[0], p[1] + 0.3, p[2], rnd(-1, 1), rnd(1, 3), rnd(-1, 1), rnd(1.2, 2), 2.5 * big, 8 * big, RAMP.DARK, SHAPE.DISC, 1, -0.3, 0.7);   // scorched smoke from the incendiary
+      for (let i = 0; i < 3; i++) P.spawn(p[0], p[1] + 0.3, p[2], rnd(-6, 6), rnd(5, 12), rnd(-6, 6), rnd(0.8, 1.4), rnd(0.25, 0.4), 0.2, RAMP.CLOD, SHAPE.SQUARE, 0.3, 9.8);
+    }
+  },
+};
+
 // The player's gunsight. The LCOS pipper shows where rounds fired now will be when they reach the
 // target's range, drawn relative to the target's motion: put the pipper on the bandit and the rounds meet it.
 class GunsightComputer {
   reset() {}
   pipper(jet, target) {
-    const t = target.jet || target, sol = Pursuit.solve(jet.rp, jet.vel, t.p, t.vel);
+    const t = target.jet || target, w = jet.def.weapons, M = w.muzzle || GUN.muzzle, k = (GUN.calibre[w.calibre] || GUN.calibre[20]).k;
+    const sol = Pursuit.solve(jet.rp, jet.vel, t.p, t.vel, M, k);
     if (!sol || sol.range > GUN.range || dot(norm(sub(t.p, jet.rp)), jet.F) < 0.5) return null;
-    const T = sol.t, bullet = add(add(jet.rp, mul(add(jet.vel, mul(jet.F, GUN.muzzle)), T)), [0, -0.5 * 9.81 * T * T, 0]);
+    // rounds fired now along the gun line, slowed by drag: where they are after the time of flight T
+    const T = sol.t, V = add(jet.vel, mul(jet.F, M)), V0 = vlen(V), s = GUN.dist(T, V0, k * GUN.rho(jet.rp[1]));
+    const bullet = add(madd(jet.rp, V, s / V0), [0, -0.5 * 9.81 * T * T, 0]);
     const p = sub(bullet, mul(t.vel, T));                 // in the target's frame
     const miss = vlen(sub(p, t.p));
     return { p, range: sol.range, tof: T, miss, onTarget: miss < GUN.span * 0.6, mode: Pursuit.classify({ p: jet.rp, vel: jet.vel, F: jet.F }, t) };
@@ -5330,7 +5887,7 @@ class TrafficSystem extends GameSystem {
     }
   }
   collect(f,g) {
-    const spots=[[3960,8650,'f22'],[4150,8650,'f35'],[4720,8650,'f16']];
+    const spots=[[3960,8650,'f22'],[4150,8650,'f35'],[4530,8650,'f15k'],[4720,8650,'f16'],[4900,8650,'kf21'],[5040,8650,'fa50']];
     for(const [x,z,id]of spots){const p=[x,g.world.surface(x,z)+Math.max(...AIRCRAFT[id].gear.map(v=>-v[1]+v[3]+v[4])),z];if(vlen(sub(p,g.jet.p))>3000)continue;const b=basisYPR(0,0,0);for(const m of aircraftParts(g.lib,id,M4.model(p,b.R,b.U,b.F),{gear:1,bay:0}))f.meshes.push(m);}
     if(!this.enabled)return;
     for(const car of this.cars){if(vlen(sub(car.p,g.jet.p))>2200)continue;const b=basisYPR(car.yaw,0,0);f.meshes.push({mesh:this.carMesh,model:M4.model(car.p,b.R,b.U,b.F),livery:this.civilLivery});}
@@ -5627,8 +6184,8 @@ class ClockGauge extends RoundGauge {
 class MissileStatus extends Instrument {
   bake(pc) { pc.frect(this.x - 2, this.y - 2, 44, 24, PAL.bezel); pc.text('MSL', this.x + 1, this.y, PAL.label); }
   draw(pc, c) {
-    const ready = c.missiles, slots = [[0, 0], [2, 9], [3, 24], [1, 33]];   // left tip, left pylon, right pylon, right tip
-    for (const [i, dx] of slots) pc.frect(this.x + dx + 1, this.y + 10, 5, 8, ready[i] ? PAL.green : (c.time * 3) % 1 < 0.5 ? PAL.greenDim : PAL.bezel);
+    const ready = c.missiles.slice(0, 6), n = ready.length, sw = Math.floor(38 / Math.max(n, 1));   // stations of the selected weapon
+    ready.forEach((r, i) => pc.frect(this.x + 1 + i * sw, this.y + 10, Math.max(2, sw - 2), 8, r ? PAL.green : (c.time * 3) % 1 < 0.5 ? PAL.greenDim : PAL.bezel));
     pc.hline(this.x + 1, this.x + 38, this.y + 8, PAL.tickDim);
     pc.text(ready.filter(Boolean).length, this.x + 30, this.y, PAL.green);
   }
@@ -5892,12 +6449,14 @@ class FcrPage extends MfdPage {
 class SmsPage extends MfdPage {
   constructor() { super('SMS'); }
   draw(pc, b, c) {
-    const g = c.game, w = c.jet.def.weapons, firing = g?.controls.cannon;
-    pc.text(firing ? 'GUN' : 'AAM', b.x + b.w / 2, b.y + 3, b.col, 1);
+    const g = c.game, w = c.jet.def.weapons, firing = g?.controls.cannon, ms = g?.missiles, sel = ms?.selected, spec = sel ? weaponSpec(sel) : null;
+    pc.text(firing ? 'GUN' : spec ? spec.label : 'SMS', b.x + b.w / 2, b.y + 3, b.col, 1);
     pc.text(w.gun || 'GUN', b.x + 4, b.y + 14, firing ? MFD.white : b.col);
     pc.text(String(g?.combat.ammo ?? w.cannon), b.x + b.w - 4, b.y + 14, (g?.combat.ammo ?? 1) <= 0 ? MFD.red : b.col, 2);
-    const ready = c.missiles || [], n = ready.length, sw = Math.floor((b.w - 8) / Math.max(n, 1));
-    ready.forEach((r, i) => { const x = b.x + 4 + i * sw; pc.rect(x, b.y + 26, sw - 3, 9, b.dim); if (r) pc.frect(x + 2, b.y + 28, sw - 7, 5, b.col); if (b.h >= 58) pc.text(String(i + 1), x + (sw - 3) / 2, b.y + 37, b.dim, 1); });
+    // every station left to right: filled when loaded, the selected weapon's stations bright
+    const st = (ms?.loadout?.stations || []).slice().sort((p, q) => p.p[0] - q.p[0]), n = st.length, sw = Math.floor((b.w - 8) / Math.max(n, 1));
+    st.forEach((s, i) => { const x = b.x + 4 + i * sw, on = s.w === sel; pc.rect(x, b.y + 25, sw - 2, 9, on ? b.col : b.dim); if (s.ready) pc.frect(x + 2, b.y + 27, sw - 6, 5, on ? MFD.white : b.dim); });
+    if (spec && b.h >= 58) pc.text(sel + ' ' + ms.readyCount, b.x + b.w / 2, b.y + 37, b.col, 1);
     pc.text('FLR ' + (g?.combat.flares ?? 0), b.x + 4, b.y + b.h - 10, b.col);
     pc.text(w.internal ? 'INT BAY' : 'PYLON', b.x + b.w - 4, b.y + b.h - 10, b.dim, 2);
   }
@@ -6087,7 +6646,58 @@ class F35Panel extends GlassCockpitPanel {
   }
 }
 
-const COCKPIT_PANELS = { f16: () => new F16Panel(), f22: () => new F22Panel(), f35: () => new F35Panel() };
+// F-15K front cockpit (F-15E layout): up-front control under the HUD, three multifunction displays
+// (radar left, colour moving map centre, stores and engines right), standby gauges and the RWR.
+class F15KPanel extends GlassCockpitPanel {
+  build(cx, PH, S) {
+    const shows = c => (c.game?.controls.cannon || Hud.gunMode(c.game)) ? 1 : 0, m = S(96), y = 46, h = PH - y - 8;
+    return [
+      new ThrottleQuadrant(cx - S(304), 22, 80),
+      new DedDisplay(cx - S(58), 8, S(116), 3, 0),                                        // up-front control
+      new DisplayUnit(cx - m / 2 - S(14) - m, y, m, h, [new FcrPage()]),
+      new DisplayUnit(cx - m / 2, y, m, h, [new TsdPage('TSD', 30000)], { col: MFD.cyan }),
+      new DisplayUnit(cx + m / 2 + S(14), y, m, h, [new EnginePage(2), new SmsPage()], { pick: shows }),
+      new AirspeedGauge(cx - S(250), 70, 13), new Altimeter(cx + S(250), 70, 13),
+      new RwrScope(cx + S(290), 36, 17),
+    ];
+  }
+}
+
+// KF-21: one wide touch-screen display across the panel (tactical map, radar and stores, flight and engines)
+// with a small up-front display under the HUD.
+class KF21Panel extends GlassCockpitPanel {
+  build(cx, PH, S) {
+    const half = S(262), top = 30, h = PH - top - 8, w3 = Math.floor((2 * half - 8) / 3), x0 = cx - half;
+    const shows = c => (c.game?.controls.cannon || Hud.gunMode(c.game)) ? 1 : 0, cyan = { col: MFD.cyan, dim: C32('#245a66'), osb: false };
+    const h1 = Math.floor(h / 2) - 3;
+    return [
+      new ThrottleQuadrant(cx - S(304), 22, 80),
+      new DedDisplay(cx - S(58), 6, S(116), 2, 0),
+      new DisplayUnit(x0, top, w3, h, [new TsdPage('TSD', 26000)], cyan),
+      new DisplayUnit(x0 + w3 + 4, top, w3, h, [new FcrPage(), new SmsPage()], { pick: shows, osb: false }),
+      new DisplayUnit(x0 + 2 * (w3 + 4), top, w3, h1, [new FlightPage()], cyan),
+      new DisplayUnit(x0 + 2 * (w3 + 4), top + h1 + 6, w3, h - h1 - 6, [new EnginePage(2)], cyan),
+    ];
+  }
+}
+
+// FA-50 front cockpit: HUD, up-front control panel, two colour MFDs and standby gauges (T-50 family layout).
+class FA50Panel extends GlassCockpitPanel {
+  build(cx, PH, S) {
+    const shows = c => (c.game?.controls.cannon || Hud.gunMode(c.game)) ? 1 : 0, m = S(100);
+    return [
+      new ThrottleQuadrant(cx - S(300), 22, 80),
+      new DisplayUnit(cx - S(150) - m, 22, m, 88, [new FcrPage(), new TsdPage('HSD', 18520)]),
+      new DedDisplay(cx - 58, 24, 116),
+      new DisplayUnit(cx + S(150), 22, m, 88, [new SmsPage(), new EnginePage(1)], { pick: c => shows(c) ? 0 : 1 }),
+      new AirspeedGauge(cx - S(100), 70, 13), new AttitudeIndicator(cx, 98, 12), new Altimeter(cx + S(100), 70, 13),
+      new RwrScope(cx + S(286), 40, 18),
+    ];
+  }
+}
+
+const COCKPIT_PANELS = { f16: () => new F16Panel(), f22: () => new F22Panel(), f35: () => new F35Panel(),
+  f15k: () => new F15KPanel(), kf21: () => new KF21Panel(), fa50: () => new FA50Panel() };
 // =====================================================================
 // 14. HUD — pitch ladder projected with the real camera, so it sits on the horizon
 // =====================================================================
@@ -6176,7 +6786,7 @@ class Hud {
     // G, missiles, warnings
     const ly = bottom - 9;
     pc.text('G ' + tel.G.toFixed(1), cx - hw + 4, ly, H);
-    pc.text('MSL ' + c.missiles.filter(Boolean).length, cx + hw - 4, ly, H, 2);
+    pc.text((c.weapon ? weaponSpec(c.weapon).label + ' ' : 'MSL ') + c.missiles.filter(Boolean).length, cx + hw - 4, ly, H, 2);
     if (tel.boost) pc.text('AB', cx - hw + 4, ly - 8, H);
     if (tel.hardTurn) pc.text('HI-G TURN', cx - hw + 4, ly - 16, H);
     const blink = (c.time * 3) % 1 < 0.6;
@@ -6371,6 +6981,7 @@ class AudioEngine {
     bus.on('hardturn', () => this._burst(0.7, 380, 1300, 0.1));
     bus.on('flyby', e => this.flyby(e.dist));
     bus.on('flare', e => this.flarePop(e.dist ?? 0));
+    bus.on('gun:hit', e => { if (e.dist < 1500) this._burst(0.08, 2600, 900, 0.22 / (1 + e.dist / 150), 'bandpass', e.dist / 340); });   // rounds striking metal
     bus.on('missile:armed', () => this.blip(880, 0.05));
     bus.on('missile:empty', () => this.blip(220, 0.08));
   }
@@ -6488,8 +7099,7 @@ class UiController {
     document.getElementById('flight-menu').onclick=()=>bus.emit('cmd:pause');
     this.el.snd.addEventListener('mousedown', e => e.stopPropagation());
     this.el.snd.addEventListener('click', () => bus.emit('cmd:sound'));
-    bus.on('missile:fired', e => this.missiles(e.ready));
-    bus.on('missile:armed', e => this.missiles(e.ready));
+    for (const ev of ['missile:fired', 'missile:armed', 'weapon:selected']) bus.on(ev, e => this.missiles(e.ready, e.weapon));
   }
   controlHints(input) {
     document.getElementById('flight-assist').title=input.label('assist')+' · Flight assist: Safe → Standard → Off';
@@ -6506,7 +7116,11 @@ class UiController {
   autopilot(on) { document.body.classList.toggle('auto', on); }
   error(msg) { this.el.bar.hidden = true; this.el.status.textContent = msg; this.el.status.style.color = '#ff9a8a'; }
   start() { this.el.title.classList.add('gone'); document.body.classList.add('play'); }
-  missiles(ready) { ready.forEach((r, i) => this.el.pips[i].classList.toggle('off', !r)); }
+  // the selected weapon and one pip per station loaded with it
+  missiles(ready, weapon) {
+    const el = document.getElementById('msl'); if (weapon) this.weapon = weapon;
+    el.replaceChildren(document.createTextNode((this.weapon || 'MSL') + ' '), ...ready.slice(0, 8).map(r => { const i = document.createElement('i'); if (!r) i.className = 'off'; return i; }));
+  }
   sound(on) { this.el.snd.textContent = on ? 'SOUND ON' : 'SOUND OFF'; this.el.snd.classList.toggle('on', on); }
   view(name) { this.el.view.textContent = name; document.body.dataset.view = name; }
 }
@@ -6852,7 +7466,7 @@ function registerControlScreen(menu,app) {
         h('p',{class:'hint binding-instructions'},'Select a key, then press its replacement. Duplicate keys are rejected. Esc cancels. Letter keys use their physical positions, including with a Korean layout.'),
         h('div',{class:'binding-columns'},
           bindingGroup('Flight & camera',['left','right','climb','dive','boost','hardTurn','roll','center','view']),
-          bindingGroup('Weapons & wingmen',['fire','cannon','look','flare','target','tactical','form','engage','break']),
+          bindingGroup('Weapons & wingmen',['fire','weapon','cannon','look','flare','target','tactical','form','engage','break']),
           bindingGroup('Aircraft & system',['engine','throttleUp','throttleDown','brakes','gear','approach','assist','sound','fullscreen'])));
       else body.replaceChildren(h('div',{class:'guide-grid'},
         ...[
@@ -6924,6 +7538,7 @@ class Game {
     bus.on('cmd:wing', command => {if(this.state==='play'){this.combat.command=command;this.combat.message('WINGMEN: '+command.toUpperCase());}});
     bus.on('cmd:view', () => this.cycleView());
     bus.on('cmd:fire', () => { if (this.state === 'play') this.missiles.fire(this); });
+    bus.on('cmd:weapon', () => { if (this.state === 'play') { const w = this.missiles.cycle(); this.combat.retarget(); this.combat.message('SELECT ' + (w ? weaponSpec(w).name.toUpperCase() : 'NONE')); } });
     bus.on('cmd:roll', () => this.roll());
     bus.on('cmd:sound', () => this.ui.sound(this.audio.toggle()));
     bus.on('input:moved', () => { if (this.state === 'play') { this.auto = false; this.ui.autopilot(false); } });
@@ -6945,7 +7560,7 @@ class Game {
     this.cockpitCam.eye = def.points.eye;
     this.trails.tips = def.points.wingtips; this.trails.reset();
     this.missiles.configure(def);
-    this.ui.missiles(this.missiles.ready);
+    this.ui.missiles(this.missiles.ready, this.missiles.selected);
   }
   key(action) {return this.input?.label(action)||keyLabel(DEFAULT_BINDINGS[action]);}
   // W x H: HUD, cockpit and steering units; GW x GH: the 3D view's pixels
@@ -7001,6 +7616,11 @@ class Game {
     this.jet.update(dt, this.ops.command(dt, this.boundaryCommand(this.controls.keyboardSteering ? {turn:this.controls.turn*(this.controls.keyboardSens||0.8),climb:this.controls.climb*(this.controls.keyboardSens||0.8)} : this.pilot().command(this.jet, ctx))), this.controls.boost && this.state === 'play', this.world);
     if(this.state==='play'&&this.jet.health<=0)this.ejection.start(this.jet.crash?.reason||'AIRCRAFT DESTROYED');
     for (const s of this.systems) s.update(dt, this);
+    DamageSmoke.emit(this, this.jet, dt);   // the player's own jet trails smoke when hit
+    // G tolerance: with a g-suit and the straining manoeuvre a pilot holds 9 g for a while, but sustained
+    // load above about 5.5 g greys the vision out until it is eased (visual only, no loss of control)
+    const G = this.jet.grounded ? 1 : this.jet.n;
+    this.gStress = clamp((this.gStress || 0) + (G > 5.5 ? (G - 5.5) / 3.5 * 0.22 : -0.45) * dt, 0, 0.75);
     if(this.state==='play'&&this.jet.health<=0)this.ejection.start(this.jet.crash?.reason||'AIRCRAFT DESTROYED');
     if(!this.ejection.active)this.rig.update(this.jet, dt, ctx);
     if(!this.ejection.active)this._wrap();
@@ -7045,7 +7665,7 @@ class Game {
     this.scorchBuf.fill(-1); this.foamBuf.fill(-1);
     this.lines.clear();
     const f = {
-      cam: this.GW ? cameraView(view, this.GW, this.GH) : cam, time: this.time, jetVisible, glow: j.ab * 0.75 + 0.25, ab: j.ab, flash: this.flash, sunScr,
+      cam: this.GW ? cameraView(view, this.GW, this.GH) : cam, time: this.time, jetVisible, glow: j.ab * 0.75 + 0.25, ab: j.ab, flash: this.flash, grey: this.state === 'play' ? this.gStress || 0 : 0, sunScr,
       cloudOff: [(this.time * 2.2) % CFG.world.CTILE, (this.time * 0.9) % CFG.world.CTILE],
       jetInv: j.inverseModel(), meshes: [], plumes: [], particles: this.particles, lines: this.lines,
       scorch: this.scorchBuf, foam: this.foamBuf, blastLight: [0, 0, 0, 0], drawDist: CFG.world.drawDist,
@@ -7073,7 +7693,7 @@ class Game {
     const mode = this.rig.blend < 1 ? '' : this.rig.mode;
     return {
       game: this, cockpit: this.rig.amount('cockpit'), away: this.cockpitCam.away, cam, tel, jet: this.jet, world: this.world, time: this.time, dt: this._dt || 0.016,
-      missiles: this.missiles.ready, centerY: this.centerY,
+      missiles: this.missiles.ready, weapon: this.missiles.selected, centerY: this.centerY,
       cursor: { show: this.state === 'play' && this.controls.cursorActive, x: this.controls.cursor[0], y: this.controls.cursor[1],
         mode, auto: this.auto, cx: Math.round(this.W / 2), cy: Math.round(this.centerY) },
     };
@@ -7113,7 +7733,7 @@ class App {
       const gl = this.renderer.gl;
       const meshes = {
         aircraft: new AircraftLibrary(gl),
-        missile: new Mesh(gl, WeaponModels.buildMissile(), [[0, 3], [1, 3], [2, 1]]),
+        missile: Object.fromEntries(Object.entries(WEAPONS).map(([id, w]) => [id, new Mesh(gl, WeaponMeshes.build(w.model), [[0, 3], [1, 3], [2, 1]])])),
         plume: new Mesh(gl, WeaponModels.buildPlume(), [[0, 3], [1, 2]]),
       };
       this.worldPass = new WorldPass(data, this.env);
@@ -7142,7 +7762,7 @@ class App {
       this.ui.ready();
       this.game.step(0.016);
       this.quitToMenu();
-      this.ui.missiles(this.game.missiles.ready);
+      this.ui.missiles(this.game.missiles.ready, this.game.missiles.selected);
       this.last = performance.now();
       requestAnimationFrame(t => this.loop(t));
       this.exposeTestApi();
@@ -7214,7 +7834,7 @@ class App {
     const g=this.game;g.setAircraft(options.aircraft||this.save.data.selected.aircraft,options.livery);
     g.particles.n=0;g.missiles.flying=[];g.missiles.next=0;
     g.impacts.reset();
-    g.ejection.reset();g.combat.reset();g.structures.reset();g.craters.reset();g.flash=g.shake=0;g.shocks=[];
+    g.ejection.reset();g.combat.reset();g.structures.reset();g.craters.reset();g.flash=g.shake=g.gStress=0;g.shocks=[];
     this.session=g.session=new MissionSession(this,options);this.session.setup();
     g.rig.i=1;g.rig.blend=1;g.rig.snap=null;g.rig.modes[1].rel=null;
     g.controls.keyboardSteering=this.save.settings.device==='keyboard';if(g.controls.keyboardSteering)g.auto=false;
@@ -7259,6 +7879,7 @@ class App {
       ready: true,
       start: () => this.launch({mode:'free',start:'airborne'}),
       launch: options => this.launch(options),
+      defs: { AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, Loadout, GUN, Pursuit },   // read-only data for tests
       app: app,
       sim: g,
       pauseClock: v => {this.manualTime=v;},
