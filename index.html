@@ -316,27 +316,56 @@ function catmull(ctrl, step) {
 }
 var LAY = null;
 function lay() { return LAY || (LAY = buildLayout()); }
+// Seoul, projected from latitude / longitude: 1 km on the ground is 360 m east-west and 324 m north-south here
+// (heights stay true), with Yongsan by the Han River near (8400, 8150). x east, z south.
+function geo(lat, lon) { return [8400 + (lon - 126.975) * 31752, 8150 - (lat - 37.522) * 36000]; }
+function geoPts(list) { return list.map(function (q) { var g = geo(q[0], q[1]); return q.length > 2 ? [g[0], g[1], q[2]] : g; }); }
+// real summits (m above sea level); r: footprint radius here, rx/rz/ang for ridges
+var SEOUL_PEAKS = [
+  ['Bukhansan Baegundae', 37.6586, 126.9779, 836, 520, 420, 900, 0], ['Bukhansan Bohyeonbong', 37.6346, 126.9746, 701, 380], ['Bukhansan Bibong', 37.6180, 126.9530, 560, 330],
+  ['Dobongsan', 37.6987, 127.0154, 740, 430, 380, 700, 0.3], ['Suraksan', 37.6987, 127.0811, 638, 400], ['Bulamsan', 37.6370, 127.1050, 508, 360],
+  ['Inwangsan', 37.5856, 126.9581, 338, 250], ['Bugaksan', 37.5935, 126.9748, 342, 250], ['Ansan', 37.5774, 126.9459, 296, 220], ['Bongsan', 37.6152, 126.9000, 209, 230],
+  ['Namsan', 37.5512, 126.9882, 262, 290, 380, 250, 0.2], ['Achasan', 37.5702, 127.1028, 287, 260, 220, 420, 0], ['Yongmasan', 37.5741, 127.0928, 348, 250],
+  ['Gwanaksan', 37.4447, 126.9636, 632, 520, 720, 420, 0], ['Samseongsan', 37.4547, 126.9386, 481, 360], ['Hoamsan', 37.4370, 126.9370, 393, 300],
+  ['Umyeonsan', 37.4680, 127.0030, 312, 320], ['Guryongsan', 37.4795, 127.0533, 306, 290], ['Daemosan', 37.4787, 127.0809, 293, 290],
+  ['Cheonggyesan', 37.4243, 127.0547, 618, 470],
+];
 function buildLayout() {
   var L = {};
-  L.coast = { cx: 8600, cz: 7700, hx: 6100, hz: 5900, r: 1600 };
+  L.coast = { cx: 8600, cz: 7300, hx: 6100, hz: 6500, r: 1600 };   // land reaches north to Dobongsan
   L.airbase = { x0: 2650, x1: 6050, z0: 7930, z1: 9250, h: 7,
     rwy: { x0: 2850, x1: 5850, z: 8300, w: 46 }, twy: { z: 8490, x0: 3000, x1: 5700, w: 23 },
     links: [3000, 3700, 4400, 5100, 5700], apron: { x0: 3850, x1: 5050, z0: 8520, z1: 8770 },
     hasArea: { x0: 2980, x1: 3720, z0: 8540, z1: 9060 }, hangarApron: { x0: 5060, x1: 5660, z0: 8520, z1: 8610 },
     spots: [] };
   for (var sp = 0; sp < 6; sp++) L.airbase.spots.push([3960 + sp * 190, 8650]);
-  L.range = { x0: 6300, x1: 7900, z0: 2450, z1: 3450 };
+  L.range = { x0: 4500, x1: 6100, z0: 2450, z1: 3450 };   // west of the Bukhansan ridge
   L.port = { x0: 7200, x1: 10800, z0: 12450, quay: 13550 };
-  L.cbd = [[8400, 6950, 900], [10500, 8700, 1150], [6800, 8800, 600]];
-  L.landmark = { x: 11050, z: 8320, h: 420 };
-  L.centralHill = { x: 8900, z: 8950 };
-  L.stadium = { x: 11300, z: 9750, rx: 120, rz: 90 };
-  L.hills = [
-    { x: 8900, z: 8950, r: 650, h: 235 }, { x: 8000, z: 5150, r: 1500, h: 520 }, { x: 6400, z: 4950, r: 950, h: 300 },
-    { x: 10600, z: 5250, r: 1100, h: 380 }, { x: 6100, z: 10750, r: 800, h: 210 }, { x: 12000, z: 10850, r: 950, h: 290 },
+  // business districts: Jongno / City Hall, Yeouido, Gangnam along Teheran-ro, Jamsil, Yongsan
+  L.cbd = [geo(37.5663, 126.9779).concat(720), geo(37.5250, 126.9250).concat(380), geo(37.5040, 127.0450).concat(820), geo(37.5120, 127.0980).concat(420), geo(37.5300, 126.9650).concat(320)];
+  var lotte = geo(37.5126, 127.1025), namsan = geo(37.5512, 126.9882), jamsil = geo(37.5156, 127.0729), sangam = geo(37.5683, 126.8972);
+  L.landmark = { x: lotte[0], z: lotte[1], h: 555, name: 'Lotte World Tower' };
+  L.centralHill = { x: namsan[0], z: namsan[1], name: 'N Seoul Tower' };
+  L.stadium = { x: jamsil[0], z: jamsil[1], rx: 120, rz: 90 };
+  L.stadiums = [L.stadium, { x: sangam[0], z: sangam[1], rx: 110, rz: 90 }];
+  // footprints widened (the map is narrower than the ground) so the massifs keep believable slopes
+  L.hills = SEOUL_PEAKS.map(function (p) { var g = geo(p[1], p[2]), m = p[3] > 450 ? 1.7 : 1.35; return { name: p[0], x: g[0], z: g[1], h: p[3], r: p[4] * m, rx: (p[5] || p[4]) * m, rz: (p[6] || p[4]) * m, ang: p[7] || 0 }; });
+  L.parks = [geo(37.5310, 126.9800).concat(210, 150), geo(37.5444, 127.0374).concat(150, 110), geo(37.5206, 127.1213).concat(260, 200),
+    geo(37.5260, 126.9230).concat(60, 160), geo(37.5490, 127.0810).concat(120, 120), geo(37.5800, 126.9770).concat(110, 140)];
+  L.palace = (function () { var g = geo(37.5796, 126.9770); return { x: g[0], z: g[1], w: 190, d: 270 }; })();
+  // water besides the Han: islands in it, the Saetgang behind Yeouido, Seokchon lake, the Cheonggyecheon
+  L.islands = [geo(37.5175, 126.9580).concat(48, 22), geo(37.5435, 126.8995).concat(60, 32), geo(37.5394, 126.9270).concat(40, 16)];
+  L.lakes = [geo(37.5090, 127.1030).concat(70, 40)];
+  L.channels = [
+    { hw: 18, pts: catmull(geoPts([[37.5330, 126.9000], [37.5260, 126.9080], [37.5205, 126.9250], [37.5215, 126.9420], [37.5290, 126.9520]]), 30) },
+    { hw: 6, pts: catmull(geoPts([[37.5693, 126.9780], [37.5705, 127.0000], [37.5680, 127.0300], [37.5550, 127.0450], [37.5380, 127.0560]]), 30) },
   ];
-  var riv = catmull([[14350, 6150, 40], [13800, 6700, 70], [13200, 7200, 120], [12400, 7050, 250], [11400, 7500, 600], [10200, 7900, 850],
-    [9000, 7700, 950], [7800, 7900, 950], [6800, 7450, 1000], [5800, 6900, 1050], [4800, 6450, 1150], [3700, 6150, 1300], [2500, 5900, 1600], [1300, 5700, 2200]], 120);
+  // the Han River from the West Sea to the eastern hills: lat, lon, width here (m)
+  var riv = catmull(geoPts([[37.630, 126.730, 1400], [37.615, 126.765, 1100], [37.598, 126.795, 900], [37.585, 126.818, 760], [37.570, 126.851, 700],
+    [37.556, 126.880, 660], [37.546, 126.900, 640], [37.538, 126.918, 600], [37.535, 126.935, 600], [37.528, 126.950, 600], [37.519, 126.962, 600],
+    [37.514, 126.980, 620], [37.513, 126.995, 640], [37.521, 127.010, 640], [37.531, 127.024, 620], [37.533, 127.040, 620], [37.526, 127.056, 640],
+    [37.521, 127.072, 660], [37.522, 127.088, 680], [37.532, 127.103, 680], [37.542, 127.117, 640], [37.553, 127.132, 600], [37.564, 127.150, 560],
+    [37.572, 127.170, 480], [37.567, 127.200, 380]]).reverse(), 120);
   L.river = riv;
   // acceleration grid for river distance (256 m cells, segments within 1.6 km)
   L.rcell = 256; L.rgrid = [];
@@ -349,26 +378,32 @@ function buildLayout() {
   // roads: type 0 expressway, 1 arterial, 2 rural / mountain road
   var R = [];
   var road = function (type, ctrl) { R.push({ type: type, w: [28, 18, 9][type], pts: catmull(ctrl, 40) }); };
-  // riverside expressways on both banks
+  // riverside expressways on both banks (Gangbyeon-buk-ro and Olympic-daero)
   var north = [], south = [];
   for (var i = 0; i < riv.length; i++) {
-    var p = riv[i]; if (p[0] < 4500 || p[0] > 12700) continue;
+    var p = riv[i]; if (p[0] < 4500 || p[0] > 13400) continue;
     var q = riv[Math.min(riv.length - 1, i + 1)], o = riv[Math.max(0, i - 1)];
     var tx = q[0] - o[0], tz = q[1] - o[1], tl = Math.hypot(tx, tz) || 1, nx = -tz / tl, nz = tx / tl, off = p[2] / 2 + 75;
     north.push([p[0] - nx * off, p[1] - nz * off]); south.push([p[0] + nx * off, p[1] + nz * off]);
   }
   R.push({ type: 0, w: 28, pts: catmull(north, 40) }, { type: 0, w: 28, pts: catmull(south, 40) });
-  road(0, [[5850, 8640], [6400, 8700], [7000, 8640], [7600, 8520], [8200, 8420]]);
-  road(0, [[7150, 2200], [7100, 3800], [7300, 5300], [7150, 6400], [7250, 7900], [7150, 9400], [7350, 11000], [7500, 12450]]);
-  road(0, [[4600, 10100], [6000, 10250], [8000, 10100], [10000, 10300], [12000, 10150], [12900, 9800]]);
+  var groad = function (type, list) { road(type, geoPts(list)); };
+  road(0, [[5850, 8640], [6400, 8700], [7000, 8640], [7600, 8520], [8200, 8420]]);                       // airbase to the city
+  road(0, [[7150, 2200], [7100, 3800], [7300, 5300], [7150, 6400], [7250, 7900], [7150, 9400], [7350, 11000], [7500, 12450]]);   // over the Mapo bridge
+  groad(0, [[37.517, 127.017], [37.505, 127.019], [37.488, 127.032], [37.468, 127.040], [37.440, 127.050], [37.415, 127.060]]);   // Gyeongbu Expressway
+  groad(0, [[37.485, 126.870], [37.490, 126.950], [37.484, 127.030], [37.487, 127.105]]);                                       // Nambu ring road
+  groad(0, [[37.592, 126.930], [37.601, 126.990], [37.604, 127.040], [37.585, 127.065], [37.553, 127.055]]);                     // Naebu Expressway
   road(1, [[4800, 12300], [6200, 12650], [7300, 12420], [9000, 12380], [10700, 12420], [12200, 12650], [13500, 12150], [14000, 11300]]);
-  road(1, [[6000, 5800], [6050, 7200], [6000, 8400], [5950, 9800], [6050, 11400]]);
-  road(1, [[8150, 5900], [8200, 7000], [8250, 8250], [8200, 9700], [8150, 11300]]);
-  road(1, [[10350, 6000], [10400, 7300], [10450, 8500], [10400, 10000], [10350, 11500]]);
-  road(1, [[11650, 6300], [11700, 7300], [11750, 8400], [11700, 9800], [11650, 11200]]);
-  road(1, [[5200, 6500], [7000, 6400], [9000, 6350], [11000, 6450], [12300, 6600]]);
-  road(1, [[5600, 9300], [7000, 9200], [9000, 9300], [11000, 9150], [12500, 9300]]);
-  road(1, [[4800, 11100], [7000, 11050], [9000, 11150], [11200, 11050], [13200, 11000]]);
+  groad(1, [[37.5760, 126.9769], [37.5663, 126.9779], [37.5547, 126.9725], [37.5347, 126.9733], [37.5230, 126.9660], [37.5130, 126.9570], [37.4890, 126.9820], [37.4760, 126.9810]]);   // Sejong-daero, Hangang bridge
+  groad(1, [[37.5700, 126.9650], [37.5705, 126.9900], [37.5710, 127.0090], [37.5730, 127.0400], [37.5600, 127.0750]]);   // Jongno
+  groad(1, [[37.4979, 127.0276], [37.5000, 127.0360], [37.5090, 127.0630], [37.5130, 127.1000]]);                         // Teheran-ro
+  groad(1, [[37.5330, 127.0070], [37.5160, 127.0200], [37.4979, 127.0276], [37.4840, 127.0340]]);                         // Gangnam-daero over the Hannam bridge
+  // the Han bridges, west to east: Seongsan, Yanghwa, Wonhyo, Dongjak, Banpo, Dongho, Seongsu, Yeongdong, Cheongdam, Jamsil, Olympic, Gwangjin
+  [126.891, 126.902, 126.948, 126.981, 126.996, 127.021, 127.035, 127.055, 127.065, 127.094, 127.103, 127.115].forEach(function (lon) {
+    var x = geo(37.52, lon)[0], best = 1e9, zr = 7800;
+    for (var i = 0; i < riv.length; i++) { var d = Math.abs(riv[i][0] - x); if (d < best) { best = d; zr = riv[i][1]; } }
+    road(1, [[x, zr - 620], [x, zr - 200], [x, zr + 200], [x, zr + 620]]);
+  });
   road(2, [[3600, 3900], [5200, 3800], [7100, 3800], [9000, 3600], [11200, 3400], [12600, 3800]]);
   road(2, [[9500, 2300], [9400, 3600], [9450, 4800], [9400, 5800]]);
   road(2, [[12400, 6500], [13000, 6200], [13600, 6000], [14100, 5500]]);
@@ -376,9 +411,13 @@ function buildLayout() {
   road(2, [[11800, 11200], [12600, 11000], [13400, 10600], [14000, 10000]]);
   road(1, [[5000, 9250], [5100, 9600], [5400, 10000], [6000, 10250]]);
   L.roads = R;
+  // rail: the Gyeongbu line through Seoul and Yongsan stations, and the Line 2 circle
+  var line2 = geoPts([[37.557, 126.925], [37.555, 126.937], [37.5657, 126.977], [37.5657, 127.008], [37.561, 127.037], [37.5446, 127.056], [37.535, 127.067],
+    [37.520, 127.080], [37.513, 127.100], [37.509, 127.063], [37.4979, 127.0276], [37.4767, 126.9816], [37.484, 126.929], [37.509, 126.891], [37.534, 126.903], [37.549, 126.914], [37.557, 126.925]]);
   L.rails = [
-    { pts: catmull([[4900, 9380], [6200, 9150], [7600, 9020], [9100, 9250], [10900, 9020], [12400, 8560], [13600, 8300], [14200, 8200]], 40), stations: [[6200, 9150], [9100, 9250], [10900, 9020]] },
-    { pts: catmull([[9500, 2300], [9450, 3600], [9400, 5000], [9350, 6600], [9300, 7800], [9450, 9300], [9600, 11000], [9300, 12450]], 40), stations: [[9350, 6600], [9450, 9300], [9600, 11000]] },
+    { pts: catmull(geoPts([[37.600, 126.965], [37.5547, 126.9707], [37.5298, 126.9648], [37.521, 126.957], [37.5133, 126.9425], [37.5155, 126.9076], [37.503, 126.882]]).concat([[4900, 9380]]), 40),
+      stations: geoPts([[37.5547, 126.9707], [37.5298, 126.9648], [37.5155, 126.9076]]) },
+    { pts: catmull(line2, 40), stations: geoPts([[37.5657, 126.977], [37.4979, 127.0276], [37.513, 127.100], [37.509, 126.891], [37.557, 126.925]]) },
   ];
   // street-grid districts: jittered seeds with their own grid angle
   var r = rng(77);
@@ -447,20 +486,33 @@ function terrainAt(x, z, o) {
   sd += cn * 750;
   var n1 = fbm(u, v, 9, 5, 41, 0.5), n2 = fbm(u, v, 31, 3, 53, 0.5);
   var h = 16 + n1 * 38 + n2 * 7;
-  var em = sstep(11000, 13700, x + n1 * 1300);
+  var em = sstep(12900, 14800, x + n1 * 900);
   var rr = ridged(u, v, 11, 6, 67);
   h += em * (50 + rr * rr * 640 + n1 * 80);
-  var hill = 0;
+  // Seoul's mountains at their real places and heights; ridged noise gives the granite crags
+  // (the outline is warped and the flanks carry spurs and gullies; the summit keeps its true height)
+  var hill = 0, peak = 0, wx = 0, wz = 0, rr2 = -1;
   for (var i = 0; i < L.hills.length; i++) {
-    var hl = L.hills[i], dx = (x - hl.x) / hl.r, dz = (z - hl.z) / hl.r, d2 = dx * dx + dz * dz;
-    if (d2 < 5) { var k = Math.exp(-d2 * 2.0); h += hl.h * k * (0.72 + 0.55 * rr); if (k > hill) hill = k; }
+    var hl = L.hills[i], ca = Math.cos(hl.ang), sa = Math.sin(hl.ang), ox0 = x - hl.x, oz0 = z - hl.z;
+    if (ox0 * ox0 + oz0 * oz0 > 8 * Math.max(hl.rx, hl.rz) * Math.max(hl.rx, hl.rz)) continue;
+    if (rr2 < 0) { rr2 = ridged(u, v, 46, 4, 181); wx = 170 * fbm(u, v, 21, 3, 171, 0.5); wz = 170 * fbm(u, v, 21, 3, 173, 0.5); }
+    var ox = ox0 + wx * 0.6, oz = oz0 + wz * 0.6;
+    var dx = (ox * ca - oz * sa) / hl.rx, dz = (ox * sa + oz * ca) / hl.rz, d2 = dx * dx + dz * dz;
+    if (d2 < 7) {
+      // a steep core over a broad skirt of foothills; 1 at the summit
+      var k = 0.7 * Math.exp(-2.2 * d2) + 0.3 * Math.exp(-0.7 * d2), side = k * (1 - k) * 4;
+      var shape = k * (1 + 0.5 * (rr - 0.5) * (1 - k)) + 0.22 * side * (rr2 - 0.45);
+      peak = Math.max(peak, (hl.h - 18) * shape);
+      if (k > hill) hill = k;
+    }
   }
+  h += peak;
   // north lake district
   var lakeN = fbm(u, v, 14, 4, 91, 0.5) + sstep(4800, 3800, z) * 0.0;
-  var northM = sstep(4700, 4100, z) * (1 - em);
+  var northM = sstep(4700, 4100, z) * (1 - em) * (1 - sstep(0.04, 0.2, hill));
   if (northM > 0 && lakeN < -0.2) h = mixf(h, -4 + (lakeN + 0.2) * 30, northM * sstep(-0.2, -0.28, lakeN));
   // flatten the city, the industrial belt and the base
-  var cityM = rectMask(x, z, 4800, 12650, 5600, 11650, 500) * (1 - sstep(0.12, 0.42, hill)) * (1 - em);
+  var cityM = rectMask(x, z, 4800, 13300, 4600, 11650, 500) * (1 - sstep(0.12, 0.42, hill)) * (1 - em);
   h = mixf(h, 9 + n1 * 14 + n2 * 3, cityM);
   var indM = rectMask(x, z, 4500, 13800, 11500, 13600, 300) * (1 - sstep(0.15, 0.45, hill)) * (1 - em * 0.7);
   h = mixf(h, 6 + n2 * 2.5, indM);
@@ -472,6 +524,14 @@ function terrainAt(x, z, o) {
     var bank = sstep(hw + 170, hw - 10, rd);
     h = mixf(h, Math.max(4, Math.min(h, 11)), bank);
     if (rd < hw) h = -3 - 13 * sstep(hw, hw * 0.55, rd) + n2 * 0.8;
+  }
+  // islands in the Han, then the smaller waters
+  for (var q = 0; q < L.islands.length; q++) { var is = L.islands[q], e = Math.pow((x - is[0]) / is[2], 2) + Math.pow((z - is[1]) / is[3], 2); if (e < 1) h = Math.max(h, 6 + 3 * (1 - e)); }
+  for (var q = 0; q < L.lakes.length; q++) { var lk = L.lakes[q], e2 = Math.pow((x - lk[0]) / lk[2], 2) + Math.pow((z - lk[1]) / lk[3], 2); if (e2 < 1) h = -2.5 - 3 * (1 - e2); }
+  for (var q = 0; q < L.channels.length; q++) {
+    var chn = L.channels[q], cd = 1e9;
+    for (var s2 = 0; s2 < chn.pts.length - 1; s2++) { var a0 = chn.pts[s2], a1 = chn.pts[s2 + 1]; if (Math.abs(x - a0[0]) > 400 || Math.abs(z - a0[1]) > 400) continue; cd = Math.min(cd, segDist(x, z, a0, a1)); }
+    if (cd < chn.hw) h = -2 - 2 * (1 - cd / chn.hw); else if (cd < chn.hw + 10) h = Math.min(h, 4 + (cd - chn.hw) * 0.3);
   }
   var ab = L.airbase, am = rectMask(x, z, ab.x0, ab.x1, ab.z0, ab.z1, 220);
   var rg = L.range, rm = rectMask(x, z, rg.x0, rg.x1, rg.z0, rg.z1, 200);
@@ -505,14 +565,17 @@ function terrainAt(x, z, o) {
   else if (inPort && x > port.x0 && x < port.x1 && z > port.z0) zone = Z.PORT;
   else if (indM > 0.5 && h < 60) zone = Z.IND;
   else if (cityM > 0.5 && h < 110) {
-    var dsx = x - L.stadium.x, dsz = z - L.stadium.z;
-    if ((dsx * dsx) / (180 * 180) + (dsz * dsz) / (140 * 140) < 1) zone = Z.STADIUM;
+    var inStadium = false, inPark = false;
+    for (var q = 0; q < L.stadiums.length; q++) { var sd = L.stadiums[q], dsx = x - sd.x, dsz = z - sd.z; if ((dsx * dsx) / (180 * 180) + (dsz * dsz) / (140 * 140) < 1) inStadium = true; }
+    for (var q = 0; q < L.parks.length; q++) { var pk2 = L.parks[q]; if (Math.pow((x - pk2[0]) / pk2[2], 2) + Math.pow((z - pk2[1]) / pk2[3], 2) < 1) inPark = true; }
+    var pal = L.palace; if (Math.abs(x - pal.x) < pal.w / 2 + 20 && Math.abs(z - pal.z) < pal.d / 2 + 20) inPark = true;
+    if (inStadium) zone = Z.STADIUM;
     else if (rd < hw + 95) zone = Z.RIVERPARK;
+    else if (inPark) zone = Z.PARK;
     else {
       var pk = fbm(u, v, 40, 3, 133, 0.5), cm = fbm(u, v, 28, 3, 141, 0.5), best = 1e9;
       for (var q = 0; q < L.cbd.length; q++) { var cd = Math.hypot(x - L.cbd[q][0], z - L.cbd[q][1]) / L.cbd[q][2]; if (cd < best) best = cd; }
-      var op = Math.hypot(x - 11900, z - 9150);
-      if (op < 420 || pk > 0.33 || hill > 0.2) zone = Z.PARK;
+      if (pk > 0.36 || hill > 0.2) zone = Z.PARK;
       else if (best < 0.85 + n2 * 0.3) zone = Z.DOWNTOWN;
       else if (cm > 0.18) zone = Z.COMM;
       else if (cm > -0.16 || n2 > 0.1) zone = Z.APART;
@@ -654,6 +717,47 @@ function genFeatures(H, Zn, N, prog) {
     if (h > 150) lights.push(x, base + h + (gr[1] - gr[0]) + 4, z, 6);
     return true;
   };
+  // ---- Seoul landmarks (placed first so the city blocks build around them) ----
+  var at = function (lat, lon) { return geo(lat, lon); };
+  // Lotte World Tower: a slender tapering tower, 555 m
+  var lm = L.landmark, lg = groundAt(lm.x, lm.z), segs = [[70, 0.30], [60, 0.26], [50, 0.2], [38, 0.13], [24, 0.07]], y0 = lg - 2;
+  segs.forEach(function (sg) { add(MESH.BOX, S.LANDMARK, lm.x, y0, lm.z, 0.6, sg[0], lm.h * sg[1] + 2, sg[0], 0, 0, 0); y0 += lm.h * sg[1]; });
+  add(MESH.CYL, S.PYLON, lm.x, y0 - 2, lm.z, 0, 3, lm.h - (y0 - lg) + 2, 3, 0, 0, 0);
+  footprint(lm.x, lm.z, 0.6, 80, 80, true); lights.push(lm.x, lg + lm.h + 2, lm.z, 6);
+  // N Seoul Tower on the Namsan summit: shaft, observation decks, antenna (236 m)
+  var ch = L.centralHill, cg = groundAt(ch.x, ch.z);
+  add(MESH.CYL, S.LANDMARK, ch.x, cg - 2, ch.z, 0, 10, 134, 10, 1, 0, 0);
+  add(MESH.CYL, S.CAB, ch.x, cg + 118, ch.z, 0, 27, 20, 27, 0, 0, 0);
+  add(MESH.CYL, S.PYLON, ch.x, cg + 137, ch.z, 0, 3, 99, 3, 0, 0, 0);
+  footprint(ch.x, ch.z, 0, 40, 40, true); lights.push(ch.x, cg + 238, ch.z, 6);
+  // 63 Building on Yeouido (249 m) and the National Assembly with its dome
+  var b63 = at(37.5198, 126.9403), g63 = groundAt(b63[0], b63[1]);
+  add(MESH.BOX, S.LANDMARK, b63[0], g63 - 2, b63[1], 0.35, 46, 251, 30, 0, 0, 0); footprint(b63[0], b63[1], 0.35, 50, 36, true); lights.push(b63[0], g63 + 252, b63[1], 6);
+  var na = at(37.5317, 126.9145), gna = groundAt(na[0], na[1]);
+  add(MESH.BOX, S.OFFICE, na[0], gna - 2, na[1], 0, 122, 26, 86, 5, 0, 0);
+  add(MESH.DOME, S.LANDMARK, na[0], gna + 23, na[1], 0, 62, 28, 62, 0, 0, 0);
+  footprint(na[0], na[1], 0, 130, 94, true);
+  // Gyeongbokgung: walls, Gwanghwamun gate and a few halls on the north-south axis
+  var pal = L.palace, pg = groundAt(pal.x, pal.z);
+  [[0, -pal.d / 2, pal.w, 4], [0, pal.d / 2, pal.w, 4], [-pal.w / 2, 0, 4, pal.d], [pal.w / 2, 0, 4, pal.d]].forEach(function (wl) { add(MESH.BOX, S.WALL, pal.x + wl[0], pg - 1, pal.z + wl[1], 0, wl[2], 6, wl[3], 0, 0, 0); });
+  add(MESH.BOX, S.COTTAGE, pal.x, pg - 1, pal.z + pal.d / 2, 0, 34, 15, 12, 3, 0, 0);
+  [[0, 70, 26, 13, 18], [0, 20, 40, 18, 26], [0, -40, 30, 12, 20], [0, -95, 34, 11, 18], [-62, 10, 32, 11, 26], [60, -20, 22, 9, 16], [55, 60, 24, 9, 14], [-60, -80, 20, 8, 14]].forEach(function (hb) {
+    add(MESH.BOX, S.COTTAGE, pal.x + hb[0], pg - 1, pal.z + hb[1], 0, hb[2], hb[3], hb[4], 3, 0, 0);
+  });
+  footprint(pal.x, pal.z, 0, pal.w + 30, pal.d + 30, true);
+  // Seoul Station
+  var ss = at(37.5547, 126.9707), gss = groundAt(ss[0], ss[1]);
+  add(MESH.BOX, S.STATION, ss[0] + 40, gss - 1, ss[1], 0.15, 110, 22, 48, 0, 0, 0); footprint(ss[0] + 40, ss[1], 0.15, 116, 54, true);
+  // stadiums: Jamsil Olympic Stadium and the Seoul World Cup Stadium
+  L.stadiums.forEach(function (st) {
+    var sg = groundAt(st.x, st.z);
+    for (var k = 0; k < 28; k++) {
+      var an = k / 28 * TP, ex = Math.cos(an) * st.rx, ez = Math.sin(an) * st.rz, nx2 = -Math.sin(an) * st.rx, nz2 = Math.cos(an) * st.rz;
+      add(MESH.BOX, S.STAND, st.x + ex, sg - 1, st.z + ez, Math.atan2(nx2, nz2), 30, 24 - Math.abs(Math.sin(an)) * 6, Math.hypot(nx2, nz2) * TP / 28 + 4, 0, 0, 0);
+    }
+    footprint(st.x, st.z, 0, 280, 220, true);
+  });
+
   // city blocks: walk each district's street grid and fill its blocks with lots
   var famOf = function (zn) { return zn === Z.DOWNTOWN || zn === Z.COMM ? [Z.DOWNTOWN, Z.COMM] : [zn]; };
   var DG = L.DG;
@@ -723,26 +827,6 @@ function genFeatures(H, Zn, N, prog) {
     }
     if (prog && di % 8 === 0) prog(0.35 + 0.4 * di / L.dseeds.length);
   }
-  // ---- landmarks ----
-  var lm = L.landmark, lg = groundAt(lm.x, lm.z);
-  add(MESH.BOX, S.LANDMARK, lm.x, lg - 2, lm.z, 0.3, 62, lm.h * 0.62, 62, 0, 0, 0);
-  add(MESH.BOX, S.LANDMARK, lm.x, lg + lm.h * 0.62 - 3, lm.z, 0.3, 46, lm.h * 0.25, 46, 0, 0, 0);
-  add(MESH.BOX, S.LANDMARK, lm.x, lg + lm.h * 0.87 - 4, lm.z, 0.3, 28, lm.h * 0.1, 28, 0, 0, 0);
-  add(MESH.CYL, S.PYLON, lm.x, lg + lm.h * 0.97 - 5, lm.z, 0, 3, lm.h * 0.08, 3, 0, 0, 0);
-  footprint(lm.x, lm.z, 0.3, 70, 70, true);
-  lights.push(lm.x, lg + lm.h + 2, lm.z, 6);
-  var ch = L.centralHill, cg = groundAt(ch.x, ch.z);
-  add(MESH.CYL, S.LANDMARK, ch.x, cg - 2, ch.z, 0, 9, 118, 9, 1, 0, 0);
-  add(MESH.CYL, S.CAB, ch.x, cg + 104, ch.z, 0, 26, 14, 26, 0, 0, 0);
-  add(MESH.CYL, S.PYLON, ch.x, cg + 118, ch.z, 0, 2, 40, 2, 0, 0, 0);
-  lights.push(ch.x, cg + 160, ch.z, 6);
-  var st = L.stadium, sg = groundAt(st.x, st.z);
-  for (var k = 0; k < 28; k++) {
-    var an = k / 28 * TP, ex = Math.cos(an) * st.rx, ez = Math.sin(an) * st.rz, nx2 = -Math.sin(an) * st.rx, nz2 = Math.cos(an) * st.rz;
-    add(MESH.BOX, S.STAND, st.x + ex, sg - 1, st.z + ez, Math.atan2(nx2, nz2), 30, 24 - Math.abs(Math.sin(an)) * 6, Math.hypot(nx2, nz2) * TP / 28 + 4, 0, 0, 0);
-  }
-  footprint(st.x, st.z, 0, 280, 220, true);
-
   // ---- airbase ----
   var ab = L.airbase, Y = ab.h;
   var hasRow = function (zc) { for (var i = 0; i < 3; i++) add(MESH.ARCH, S.SHELTER, ab.hasArea.x0 + 110 + i * 250, Y - 0.5, zc, 0, 26, 11, 38, 0, 0, 0); };
@@ -972,7 +1056,7 @@ const CFG = {
   world:  { TILE: 16384, N: 2048, CN: 512, CTILE: 4096, startAlt: 450, startYaw: 90, start: [5200, 7600],
             bounds: [700, 15700, 700, 15700], drawDist: 9000 },
   sun:    { az: 250, el: 9 },
-  render: { targetHeight: 540, dither: 0, minWidth: 420, fovTop: 54, fovChase: 60, fovPit: 68 },
+  render: { uiHeight: 540, targetHeight: 900, dither: 0, minWidth: 420, fovTop: 54, fovChase: 60, fovPit: 68 },
   flight: {
     cruise: 125, boost: 230, minSpeed: 85, maxSpeed: 265,
     bankMax: 1.2, bankRate: 3.0, pitchMax: 0.62, pitchRate: 2.4, pullRate: 4.2, turnGain: 2.4,
@@ -984,7 +1068,7 @@ const CFG = {
   blast:  { scale: 2.4 },   // toy-scale explosions, so strikes read from cruise altitude
   view:   { blendTime: 1.0 },
   input:  { clickMs: 200, deadzone: 0.05 },
-  perf:   { slow: 1 / 40, fast: 1 / 57, maxLevel: 3 },
+  perf:   { slow: 1 / 50, fast: 1 / 58, maxLevel: 3, window: 1.0, recover: 8 },   // keep 50-60 fps: drop resolution below 50, restore after 8 s at 58+
 };
 // SUN is the live light direction; Environment.apply() rewrites it in place when the time of day changes.
 const sunDir = (azDeg, elDeg) => { const az = azDeg * DEG, el = elDeg * DEG; return [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)]; };
@@ -1096,6 +1180,7 @@ function basisLook(F, up = [0, 1, 0]) {
 }
 
 const M4 = {
+  I() { const o = new Float32Array(16); o[0] = o[5] = o[10] = o[15] = 1; return o; },
   mul(a, b) {
     const o = new Float32Array(16);
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
@@ -1203,21 +1288,31 @@ class WorldGenerator {
     let omax = 0;
     for (let i = 0; i < data.Occ.length; i++) if (data.Occ[i] > omax) omax = data.Occ[i];
     data.omax = omax;
+    // terrain-only occluders: near the camera the buildings' own shadows come from SunShadowPass instead
+    data.OccT = new Float32Array(M * M);
+    for (let z = 0; z < M; z++) for (let x = 0; x < M; x++) { const a = 2 * z * N + 2 * x; data.OccT[z * M + x] = Math.max(0, H[a], H[a + 1], H[a + N], H[a + N + 1]); }
     data.S = await this.bakeShadow(data, SUN, n => { prog.s = n; report(); });
     onProgress(0.97);
     return data;
   }
 
-  // sun horizon heights for the given sun direction (re-run when the time of day changes)
+  // Sun horizon heights for the given sun direction (re-run when the time of day changes), interleaved:
+  // [everything, terrain only] per 16 m cell.
   async bakeShadow(data, sun, onRows = () => {}) {
     const M = data.M, cell = this.cfg.TILE / M, hl = Math.hypot(sun[0], sun[2]) || 1e-3;
     const lx = sun[0] / hl, lz = sun[2] / hl, tanE = Math.max(0.05, sun[1] / hl);
     if (!this.pool.length) this._spawnPool();
-    const parts = await this._runRows(M, (y0, y1) => ({ cmd: 'shadow', O: data.Occ, M, cell, y0, y1, lx, lz, tanE, omax: data.omax + 1 }),
-      (y0, y1) => ({ S: this.kit.genShadow(data.Occ, M, cell, y0, y1, lx, lz, tanE, data.omax + 1) }), onRows);
-    const S = new Float32Array(M * M);
-    for (const p of parts) S.set(p.r.S, p.y0 * M);
-    return S;
+    const bake = async (O, rows) => {
+      const parts = await this._runRows(M, (y0, y1) => ({ cmd: 'shadow', O, M, cell, y0, y1, lx, lz, tanE, omax: data.omax + 1 }),
+        (y0, y1) => ({ S: this.kit.genShadow(O, M, cell, y0, y1, lx, lz, tanE, data.omax + 1) }), rows);
+      const S = new Float32Array(M * M);
+      for (const p of parts) S.set(p.r.S, p.y0 * M);
+      return S;
+    };
+    const all = await bake(data.Occ, n => onRows(n / 2)), ter = await bake(data.OccT || data.Occ, n => onRows(M / 2 + n / 2));
+    const out = new Float32Array(M * M * 2);
+    for (let i = 0; i < M * M; i++) { out[i * 2] = all[i]; out[i * 2 + 1] = ter[i]; }
+    return out;
   }
 
   _spawnPool() {
@@ -1272,8 +1367,8 @@ class WorldGenerator {
 // airspace zones shown on the HUD and the tactical map
 const AIRSPACE = [
   { id: 'base', name: 'MILITARY AIRBASE ZONE', test: (x, z) => x > 2200 && x < 6400 && z > 7500 && z < 9700 },
-  { id: 'metro', name: 'METROPOLITAN FLIGHT ZONE', test: (x, z) => x > 4800 && x < 12600 && z > 5600 && z < 11600 },
-  { id: 'mountain', name: 'MOUNTAIN TRAINING ZONE', test: (x, z) => x >= 12600 && z > 4400 && z < 11600 },
+  { id: 'metro', name: 'SEOUL METROPOLITAN ZONE', test: (x, z) => x > 4800 && x < 13300 && z > 4600 && z < 11600 },
+  { id: 'mountain', name: 'MOUNTAIN TRAINING ZONE', test: (x, z) => x >= 13300 && z > 4400 && z < 11600 },
   { id: 'coast', name: 'COASTAL PATROL ZONE', test: (x, z) => z >= 11600 },
   { id: 'outer', name: 'OUTER COMBAT ZONE', test: () => true },
 ];
@@ -1343,6 +1438,21 @@ GL.defs = () => `
 #define TMAX 13500.0
 #define BS ${CFG.blast.scale.toFixed(2)}`;
 
+// near-field sun shadow map (SunShadowPass): 1 lit, 0 shadowed, -1 outside the map; fades out near its border
+GL.near = `
+uniform highp sampler2DShadow uNearSh;
+uniform mat4 uNearVP;
+uniform float uNearOn;
+float nearLit(vec3 p, float bias) {
+  if (uNearOn < 0.5) return -1.0;
+  vec4 c = uNearVP * vec4(p, 1.0);
+  vec3 q = c.xyz * 0.5 + 0.5;
+  vec2 e = min(q.xy, 1.0 - q.xy);
+  if (min(e.x, e.y) < 0.004 || q.z > 1.0) return -1.0;
+  return texture(uNearSh, vec3(q.xy, q.z - bias));
+}
+float nearFade(vec3 p) { vec4 c = uNearVP * vec4(p, 1.0); vec2 q = abs(c.xy); return clamp((1.0 - max(q.x, q.y)) / 0.12, 0.0, 1.0); }
+`;
 GL.hash = `
 float B;
 ${GLSL_COMMON}
@@ -1472,6 +1582,7 @@ layout(location = 1) out vec4 oM;
 ${GL.defs()}
 ${GL.hash}
 ${GL.env}
+${GL.near}
 ${GLSL_DIGITS}
 
 vec4 ter(vec2 xz, float lod) { return textureLod(uTer, xz / TILE, lod); }
@@ -1538,9 +1649,14 @@ float jetShadow(vec3 p) {
   if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 1.0;
   return texture(uJetSh, uv).r > 0.5 ? 0.0 : 1.0;
 }
+// Baked horizon heights per 16 m cell (r: terrain and buildings, g: terrain only). Near the camera the
+// buildings' shadows come from the sharp sun shadow map instead, blended out toward its border.
 bool sunlit(vec3 p, float bias) {
-  float hor = textureLod(uSh, p.xz / TILE, 0.0).r;
-  return p.y + bias > hor + (B - 0.5) * 4.0;
+  vec2 hz = textureLod(uSh, p.xz / TILE, 0.0).rg;
+  float jit = (B - 0.5) * 4.0;
+  float n = nearLit(p + vec3(0.0, 0.25, 0.0), 0.0006);
+  if (n >= 0.0 && nearFade(p) > B * 0.9 + 0.05) return p.y + bias > hz.g + jit && n > 0.5;
+  return p.y + bias > hz.r + jit;
 }
 
 vec3 shadeCloud(vec3 p, float lod) {
@@ -1960,6 +2076,23 @@ void main() {
   vN = vec3(aN.x * c + aN.z * s, aN.y, -aN.x * s + aN.z * c);
 }`;
 
+// the same instances written into the sun's depth map
+SH.cityDepthVS = `#version 300 es
+layout(location = 0) in vec3 aP;
+layout(location = 2) in vec4 iA;
+layout(location = 3) in vec4 iB;
+uniform mat4 uVP;
+uniform vec2 uOff;
+void main() {
+  vec3 lp = aP * iB.xyz;
+  if(iB.w > 30.5 && aP.y > 0.0) lp.y *= 0.55 + 0.4 * fract(sin(dot(aP.xz, vec2(12.9,78.2)) + iA.x) * 43758.5);
+  float c = cos(iA.w), s = sin(iA.w);
+  gl_Position = uVP * vec4(iA.x + uOff.x + lp.x * c + lp.z * s, iA.y + lp.y, iA.z + uOff.y - lp.x * s + lp.z * c, 1.0);
+}`;
+SH.depthFS = `#version 300 es
+precision highp float;
+void main() {}`;
+
 SH.cityFS = `#version 300 es
 precision highp float;
 precision highp int;
@@ -1973,6 +2106,7 @@ layout(location = 1) out vec4 oM;
 ${GL.defs()}
 ${GL.hash}
 ${GL.env}
+${GL.near}
 ${GLSL_DIGITS}
 
 vec3 pick6(float i, vec3 a, vec3 b, vec3 c, vec3 d, vec3 e, vec3 f) {
@@ -1994,8 +2128,9 @@ void main() {
   vec3 sz = vB.xyz;
   float dist = length(vWP - uCam);
   float ndl = dot(n, uL);
-  float hor = textureLod(uSh, (vWP.xz + n.xz * 12.0) / TILE, 0.0).r;
-  bool lit = ndl > 0.0 && vWP.y + 1.0 > hor + (B - 0.5) * 4.0;
+  vec2 hz = textureLod(uSh, (vWP.xz + n.xz * 12.0) / TILE, 0.0).rg;
+  float near = nearLit(vWP + n * 0.6, 0.0004);
+  bool lit = ndl > 0.0 && (near >= 0.0 && nearFade(vWP) > B * 0.9 + 0.05 ? vWP.y + 1.0 > hz.g + (B - 0.5) * 4.0 && near > 0.5 : vWP.y + 1.0 > hz.r + (B - 0.5) * 4.0);
   float x = clamp((ndl - uL.y * 0.5) * 1.4 + 0.42 + n.y * 0.12, 0.0, 1.0);
   if (!lit) x = min(x, 0.22) + max(n.y, 0.0) * 0.1;
   bool side = abs(n.y) < 0.5, roof = n.y > 0.5;
@@ -2583,7 +2718,7 @@ class WorldPass {
     // sun horizon heights
     this.sh = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.sh);
-    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R16F, d.M, d.M);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, d.M, d.M);   // r: buildings and terrain, g: terrain only
     this.setShadow(d.S);
     this._params(gl, gl.LINEAR, gl.CLAMP_TO_EDGE);
     this.cld = gl.createTexture();
@@ -2641,14 +2776,15 @@ class WorldPass {
     if (this.dirty.length) this._uploadTerrain();
     if (this.pendingShadow) {
       gl.bindTexture(gl.TEXTURE_2D, this.sh);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.data.M, this.data.M, gl.RED, gl.FLOAT, this.pendingShadow);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.data.M, this.data.M, gl.RG, gl.FLOAT, this.pendingShadow);
       this.pendingShadow = null;
     }
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true);
     f.shadowTex = this.sh;
-    const tex = [this.ter, this.lu, this.sh, this.cld, f.jetShadowTex];
-    tex.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
-    const p = this.prog.use().i1('uTer', 0).i1('uLU', 1).i1('uSh', 2).i1('uCld', 3).i1('uJetSh', 4);
+    const tex = [this.ter, this.lu, this.sh, this.cld, f.jetShadowTex, f.near?.tex];
+    tex.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t || null); });
+    const p = this.prog.use().i1('uTer', 0).i1('uLU', 1).i1('uSh', 2).i1('uCld', 3).i1('uJetSh', 4).i1('uNearSh', 5);
+    p.m4('uNearVP', f.near?.VP || M4.I()).f1('uNearOn', f.near ? 1 : 0);
     env.bind(p, f.time);
     p.f3('uCam', c.p).f3('uF', c.F).f3('uR', c.R).f3('uU', c.U)
       .f3('uTan', [c.tanX, c.tanY, c.shift]).f2('uRes', r.W, r.H).f2('uCOff', f.cloudOff[0], f.cloudOff[1])
@@ -2750,7 +2886,9 @@ class CityPass {
     for(const id of this.dirty){const loc=this.locations[id];if(!loc)continue;const L=this.layers[loc.mi],rec=this.inst.subarray(id*12,id*12+12);L.data.set(rec,loc.slot*12);gl.bindBuffer(gl.ARRAY_BUFFER,L.ib);gl.bufferSubData(gl.ARRAY_BUFFER,loc.slot*48,rec);}this.dirty.clear();
     gl.depthFunc(gl.LESS); gl.depthMask(true);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, f.shadowTex);
-    const p = this.prog.use().i1('uSh', 0).m4('uVP', c.VP).f3('uCam', c.p).f1('uTime', f.time);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, f.near?.tex || null);
+    const p = this.prog.use().i1('uSh', 0).i1('uNearSh', 1).m4('uVP', c.VP).f3('uCam', c.p).f1('uTime', f.time);
+    p.m4('uNearVP', f.near?.VP || M4.I()).f1('uNearOn', f.near ? 1 : 0);
     this.env.bind(p, f.time);
     const off = [Math.round((c.p[0] - T / 2) / T) * T, Math.round((c.p[2] - T / 2) / T) * T];
     p.f2('uOff', off[0], off[1]);
@@ -2847,6 +2985,62 @@ class JetShadowPass {
     for (const it of f.shadowCaster) { this.prog.m4('uM', it.model); it.mesh.draw(); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, r.target.fb);
     gl.viewport(0, 0, r.W, r.H);
+  }
+}
+
+// Sharp building shadows near the camera: the city's instances drawn from the sun into a depth map
+// (about 0.6 m per texel over a 1.3 km square ahead of the camera). Farther away the baked map is used.
+class SunShadowPass {
+  constructor(city) { this.city = city; this.S = 2048; this.E = 650; }
+  init(r) {
+    const gl = this.gl = r.gl, S = this.S;
+    this.prog = r.program(SH.cityDepthVS, SH.depthFS);
+    this.tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, S, S);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    this.fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.tex, 0);
+    gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    this.ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  draw(r, f) {
+    f.near = null;
+    if (!this.ok || SUN[1] < 0.02 || !this.city.layers) return;
+    const gl = r.gl, c = f.cam, E = this.E, S = this.S, T = CFG.world.TILE;
+    const L = [-SUN[0], -SUN[1], -SUN[2]], b = basisLook(L, Math.abs(L[1]) > 0.95 ? [0, 0, 1] : [0, 1, 0]);
+    const h = norm([c.F[0], 0, c.F[2]]), ctr = [c.p[0] + h[0] * E * 0.6, 0, c.p[2] + h[2] * E * 0.6];
+    // snap the centre to whole texels in light space so the shadows do not crawl as the camera moves
+    const tx = 2 * E / S, u = Math.round(dot(ctr, b.R) / tx) * tx, v = Math.round(dot(ctr, b.U) / tx) * tx, w = dot(ctr, b.F);
+    const centre = add(add(mul(b.R, u), mul(b.U, v)), mul(b.F, w)), eye = madd(centre, SUN, 2500);
+    const P = new Float32Array(16);
+    P[0] = 1 / E; P[5] = 1 / E; P[10] = -2 / 5000; P[14] = -1; P[15] = 1;
+    const VP = M4.mul(P, M4.view(eye, b.R, b.U, b.F));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb);
+    gl.viewport(0, 0, S, S);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 4);
+    const off = [Math.round((c.p[0] - T / 2) / T) * T, Math.round((c.p[2] - T / 2) / T) * T];
+    this.prog.use().m4('uVP', VP).f2('uOff', off[0], off[1]);
+    for (const Ly of this.city.layers) {
+      if (!Ly.chunks.length) continue;
+      gl.bindVertexArray(Ly.vao); gl.bindBuffer(gl.ARRAY_BUFFER, Ly.ib);
+      for (const ch of Ly.chunks) {
+        const cc = [ch.c[0] + off[0], ch.c[1], ch.c[2] + off[1]], d = sub(cc, centre);
+        if (Math.abs(dot(d, b.R)) > E + ch.r || Math.abs(dot(d, b.U)) > E + ch.r) continue;   // outside the light's view
+        const base = ch.start * 48;
+        for (let k = 0; k < 3; k++) gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, 48, base + k * 16);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, Ly.count, ch.count);
+      }
+    }
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, r.target.fb);
+    gl.viewport(0, 0, r.W, r.H);
+    f.near = { tex: this.tex, VP };
   }
 }
 
@@ -3138,7 +3332,7 @@ const AIRCRAFT = {
       pitchMax: 0.68, pitchRate: 2.7, pullRate: 4.5, rollTime: 1.12, gMax: 9, gPull: 9.5, gMin: 3, takeoff: 72, stall: 62,
       hardTurn: 0.8, hardBleed: 20 },   // thrust vectoring: the tightest high-G turn
     cockpit: 'f22', hud: { color: '#a8ffb6', ladder: 'raptor' }, sound: { engines: 2, detune: 1.007, whine: 1450, fan: 560, howl: 0, roar: 1.15, starter: 'APU' },   // two F119s beat slightly
-    weapons: { internal: true, missiles: 4, cannon: 480, gun: 'M61A2 20MM', gunRate: 100, gunDoor: true, flares: 30, cannonPos: [1.75, 0.86, 2.6] },
+    weapons: { internal: true, missiles: 4, cannon: 480, gun: 'M61A2 20MM', calibre: 20, gunRate: 100, gunDoor: true, flares: 30, cannonPos: [1.75, 0.86, 2.6] },
     liveries: [
       { id: 'grey', name: 'Air Dominance Grey', paint: ['#a2a6b0', '#7e848f', '#4a5264'], pattern: 3 },
       { id: 'splinter', name: 'Aggressor Splinter', paint: ['#8a9ab0', '#5a6a84', '#d0503a'], pattern: 1, unlock: 'm3' },
@@ -3181,7 +3375,7 @@ const AIRCRAFT = {
     flight: { cruise: 135, boost: 226, minSpeed: 78, maxSpeed: 238, accel: 0.55, bankMax: 1.18, bankRate: 3.0, turnGain: 2.4,
       pitchMax: 0.62, pitchRate: 2.3, pullRate: 4.2, rollTime: 1.35, gMax: 9, gPull: 9.5, gMin: 3, takeoff: 70, stall: 60, hardTurn: 0.5 },
     cockpit: 'f35', hud: { color: '#9ef0ff', ladder: 'hmd' }, sound: { engines: 1, whine: 1250, fan: 480, howl: 2250, roar: 1.3, starter: 'IPP' },   // F135: loud, with its intake howl
-    weapons: { internal: true, missiles: 4, cannon: 181, gun: 'GAU-22/A 25MM', gunRate: 50, gunDoor: true, flares: 30, cannonPos: [-1.35, 0.95, 2.4] },
+    weapons: { internal: true, missiles: 4, cannon: 181, gun: 'GAU-22/A 25MM', calibre: 25, gunRate: 50, gunDoor: true, flares: 30, cannonPos: [-1.35, 0.95, 2.4] },
     liveries: [
       { id: 'lo', name: 'Low Observable Grey', paint: ['#6a6e78', '#585c66', '#9aa0aa'], pattern: 4 },
       { id: 'edge', name: 'Edge Grey', paint: ['#7a7e88', '#5c606a', '#c8ccd4'], pattern: 2, unlock: 'm2' },
@@ -3220,7 +3414,7 @@ const AIRCRAFT = {
       pitchMax: 0.7, pitchRate: 3.0, pullRate: 4.8, rollTime: 0.92, gMax: 9, gPull: 9.5, gMin: 3, takeoff: 70, stall: 58, hardTurn: 0.65 },
     cockpit: 'f16', hud: { color: '#a8ffb6', ladder: 'classic' }, sound: { engines: 1, whine: 1750, fan: 600, howl: 0, roar: 1.0, starter: 'JFS' },     // jet fuel starter whine before light-off
     // gun on the left side of the fuselage behind the canopy (location not stated in the fact sheet)
-    weapons: { internal: false, missiles: 4, cannon: 500, gun: 'M61A1 20MM', gunRate: 100, gunDoor: false, flares: 30, cannonPos: [-0.8, 0.45, 3.5] },
+    weapons: { internal: false, missiles: 4, cannon: 500, gun: 'M61A1 20MM', calibre: 20, gunRate: 100, gunDoor: false, flares: 30, cannonPos: [-0.8, 0.45, 3.5] },
     liveries: [
       { id: 'twotone', name: 'Two-tone Grey', paint: ['#9aa2ae', '#6e7684', '#3a4258'], pattern: 2 },
       { id: 'aggr', name: 'Desert Aggressor', paint: ['#c8b490', '#8a6a4a', '#5a4a3a'], pattern: 1, unlock: 'm1' },
@@ -3295,7 +3489,7 @@ const CONTROL_ACTIONS = [
   ['left','Bank / taxi left','ArrowLeft'],['right','Bank / taxi right','ArrowRight'],
   ['climb','Climb / rotate','ArrowUp'],['dive','Dive','ArrowDown'],
   ['boost','Afterburner','ShiftLeft'],['hardTurn','High-G turn (hold)','KeyZ'],['roll','Barrel roll','KeyR'],['fire','Missile','KeyF'],
-  ['cannon','Cannon (hold)','KeyC'],['flare','Flares','KeyX'],['target','Next target','KeyQ'],
+  ['cannon','Cannon (hold)','KeyC'],['look','Look at target (hold)','KeyT'],['flare','Flares','KeyX'],['target','Next target','KeyQ'],
   ['throttleUp','Throttle up (hold)','KeyW'],['throttleDown','Throttle down (hold)','KeyS'],
   ['brakes','Wheel brakes (hold)','KeyB'],['engine','Engine start / stop','KeyE'],['gear','Landing gear','KeyG'],
   ['assist','Flight assist: Safe / Standard / Off','KeyP'],['approach','Taxi / recovery guide','KeyL'],['view','Cycle camera','Space'],['tactical','Tactical map','Tab'],
@@ -3314,7 +3508,7 @@ function normalizeBindings(raw) {
 // Keyboard/mouse input with remapping, trackpad-friendly controls and focus handling.
 class Controls {
   constructor() {
-    this.cursor=[0,0];this.cursorActive=true;this.boost=false;this.cannon=false;this.brakes=false;this.hardTurn=false;
+    this.cursor=[0,0];this.cursorActive=true;this.boost=false;this.cannon=false;this.brakes=false;this.hardTurn=false;this.look=false;
     this.throttleUp=false;this.throttleDown=false;this.keyboardSteering=false;this.turn=0;this.climb=0;
   }
 }
@@ -3381,19 +3575,19 @@ class InputManager {
       else if(action==='boost'){if(this.settings.boostToggle)this.boostLatched=!this.boostLatched;}
       else if(['form','engage','break'].includes(action))this.bus.emit('cmd:wing',action);
       else if(action==='center'){this.controls.keyboardSteering=true;this.bus.emit('input:moved');this.bus.emit('cmd:center');}
-      else if(!['cannon','brakes','throttleUp','throttleDown','hardTurn'].includes(action))this.bus.emit('cmd:'+action);
+      else if(!['cannon','brakes','throttleUp','throttleDown','hardTurn','look'].includes(action))this.bus.emit('cmd:'+action);
       this.update();
     });
     window.addEventListener('keyup',e=>{this.down.delete(e.code);this.update();});
   }
   clear() {
     this.down.clear();this.lmbAt=-1;this.boostLatched=false;
-    for(const key of ['boost','cannon','brakes','throttleUp','throttleDown','hardTurn'])this.controls[key]=false;
+    for(const key of ['boost','cannon','brakes','throttleUp','throttleDown','hardTurn','look'])this.controls[key]=false;
     this.controls.turn=this.controls.climb=0;
   }
   update() {
     const held=new Set([...this.down].map(code=>this._action(code)));
-    for(const key of ['cannon','brakes','throttleUp','throttleDown','hardTurn'])this.controls[key]=held.has(key);
+    for(const key of ['cannon','brakes','throttleUp','throttleDown','hardTurn','look'])this.controls[key]=held.has(key);
     this.controls.turn=Number(held.has('right'))-Number(held.has('left'));
     this.controls.climb=Number(held.has('climb'))-Number(held.has('dive'));
     this.controls.boost=(this.settings.boostToggle?this.boostLatched:held.has('boost'))||(this.lmbAt>=0&&performance.now()-this.lmbAt>CFG.input.clickMs-20);
@@ -3647,9 +3841,24 @@ class ChaseCamera {
   }
   shift(dx, dz) { /* relative offset: nothing to move */ }
 }
+// The pilot's head: looks along the nose, or turns toward ctx.look (a world point) while padlocking a target.
 class CockpitCamera {
-  constructor(eye) { this.id = 'cockpit'; this.eye = eye; }
-  compute(jet, dt, ctx) { return { p: jet.toWorld(this.eye), R: jet.R, U: jet.U, F: jet.F, fov: CFG.render.fovPit * DEG, shift: ctx.cockpitShift }; }
+  constructor(eye) { this.id = 'cockpit'; this.eye = eye; this.yaw = 0; this.pitch = 0; }
+  get away() { return clamp(Math.max(Math.abs(this.yaw), Math.abs(this.pitch)) / 0.35, 0, 1); }   // 0 = looking ahead
+  compute(jet, dt, ctx) {
+    let wy = 0, wp = 0;
+    if (ctx.look) {
+      const d = sub(ctx.look, jet.toWorld(this.eye));
+      wy = clamp(Math.atan2(dot(d, jet.R), dot(d, jet.F)), -2.6, 2.6);
+      wp = clamp(Math.atan2(dot(d, jet.U), Math.hypot(dot(d, jet.R), dot(d, jet.F))), -0.45, 1.3);
+    }
+    const k = expk(ctx.look ? 7 : 5, dt || 0);
+    this.yaw += (wy - this.yaw) * k; this.pitch += (wp - this.pitch) * k;
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    const F = norm(add(add(mul(jet.F, cy * cp), mul(jet.R, sy * cp)), mul(jet.U, sp)));
+    const R = norm(add(mul(jet.R, cy), mul(jet.F, -sy))), U = cross(R, F);
+    return { p: jet.toWorld(this.eye), R, U, F, fov: CFG.render.fovPit * DEG, shift: ctx.cockpitShift * (1 - this.away) };
+  }
 }
 
 class CameraRig {
@@ -4182,6 +4391,27 @@ class FallingWreck extends Effect {
   }
 }
 
+// A decoy flare: ejected from a dispenser, it burns white-hot for a few seconds while it slows and falls,
+// trailing white smoke. It has health while burning, so a heat-seeker that takes it keeps chasing it.
+class Flare extends Effect {
+  constructor(p, v, life = rnd(3.6, 4.6)) { super(p); this.v = v.slice(); this.life = life; this.health = 1; this.acc = 0; }
+  get vel() { return this.v; }
+  update(dt, { P }) {
+    this.age += dt;
+    const d = Math.exp(-1.3 * dt), v = this.v;
+    v[0] *= d; v[2] *= d; v[1] = v[1] * d - 9.81 * 0.55 * dt;
+    this.p = madd(this.p, v, dt);
+    const k = Math.max(0, 1 - this.age / this.life), p = this.p;
+    P.spawn(p[0], p[1], p[2], 0, 0, 0, 0.05, 1.2 + 2.6 * k, 0.8 + 1.6 * k, RAMP.FLASH, SHAPE.DISC);              // the burning core
+    if (Math.random() < 0.5) P.spawn(p[0], p[1], p[2], rnd(-6, 6), rnd(-2, 6), rnd(-6, 6), rnd(0.15, 0.35), 1, 1, RAMP.SPARK, SHAPE.STREAK, 1, 6);
+    this.acc += dt * 34 * (0.4 + 0.6 * k);
+    while (this.acc > 1) { this.acc--; P.spawn(p[0], p[1], p[2], rnd(-0.6, 0.6), rnd(0.4, 1.4), rnd(-0.6, 0.6), rnd(2.2, 3.4), 0.5, rnd(1.8, 3), RAMP.SMOKE, SHAPE.DISC, 0.7, -0.3, 0.7); }
+    if (this.age < this.life) return true;
+    this.health = 0;
+    return false;
+  }
+}
+
 class Cookoff extends Effect {        // a secondary detonation: fuel or ammunition going off a moment later
   constructor(p, delay) { super(p); this.delay = delay; }
   update(dt, { g, P, S }) {
@@ -4411,10 +4641,12 @@ function terrainHit(world,from,to) {
   return null;
 }
 // Fictional arcade combat. Shares flight, mesh and particle systems with the player.
+// gunCone: how close to the lead solution a bandit must be to open fire; gunRest: pause between bursts;
+// gunDamage: share of a round's damage that lands on the player; spread: aiming error of its rounds (rad)
 const SKILLS = {
-  easy: { detect: 3200, turn: 0.7, fire: 12, damage: 0.55, lock: 0.8, cone: 0.18 },
-  normal: { detect: 4500, turn: 0.9, fire: 8, damage: 0.8, lock: 1.25, cone: 0.13 },
-  hard: { detect: 6000, turn: 1.1, fire: 5.5, damage: 1.1, lock: 1.8, cone: 0.09 },
+  easy: { detect: 3200, turn: 0.7, fire: 12, damage: 0.55, lock: 0.8, cone: 0.18, gunCone: 0.1, gunRest: 4.5, gunDamage: 0.15, spread: 0.012 },
+  normal: { detect: 4500, turn: 0.9, fire: 8, damage: 0.8, lock: 1.25, cone: 0.13, gunCone: 0.075, gunRest: 3, gunDamage: 0.25, spread: 0.009 },
+  hard: { detect: 6000, turn: 1.1, fire: 5.5, damage: 1.1, lock: 1.8, cone: 0.09, gunCone: 0.055, gunRest: 2, gunDamage: 0.4, spread: 0.006 },
 };
 const segmentDistance = (p, a, b) => { const d = sub(b,a); return vlen(sub(p,madd(a,d,clamp(dot(sub(p,a),d)/(dot(d,d)||1),0,1)))); };
 const FICTIONAL_BANDIT = {
@@ -4436,13 +4668,13 @@ const FICTIONAL_BANDIT = {
 class CombatSystem extends GameSystem {
   constructor(g) {
     super(); this.g = g; this.entities = []; this.target = null; this.lock = 0; this.shots = 0; this.hits = 0; this.kills = 0; this.friendlyLost = 0;
-    this.flares = g.jet.def.weapons.flares; this.ammo = g.jet.def.weapons.cannon; this.bullets = []; this.cool = 0; this.flareCool = 0; this.notice = ''; this.noticeT = 0; this.command = 'form';
+    this.flares = g.jet.def.weapons.flares; this.ammo = g.jet.def.weapons.cannon; this.guns = g.guns = new GunSystem(g); this.cool = 0; this.flareCool = 0; this.notice = ''; this.noticeT = 0; this.command = 'form';
     const mb = new MeshBuilder(); FICTIONAL_BANDIT.build(mb);
     this.mesh = new Mesh(g.renderer.gl, mb.build(), [[0,3],[1,3],[2,1]]);
     const box = new MeshBuilder(); box.box(-12,12,0,9,-12,12,MAT.ACCENT);
     this.rangeMesh = new Mesh(g.renderer.gl,box.build(),[[0,3],[1,3],[2,1]]);
   }
-  reset() { this.entities = []; this.target = null; this.lock = 0; this.kills = this.shots = this.hits = this.friendlyLost = 0; this.bullets = []; this.cool = this.flareCool = this.muzzleFlash = 0; this.flares = this.g.jet.def.weapons.flares; this.ammo = this.g.jet.def.weapons.cannon; this.command = 'form'; this.noticeT = 0; }
+  reset() { this.entities = []; this.target = null; this.lock = 0; this.kills = this.shots = this.hits = this.friendlyLost = 0; this.guns.reset(); this.salvo = null; this.cool = this.flareCool = this.muzzleFlash = 0; this.flares = this.g.jet.def.weapons.flares; this.ammo = this.g.jet.def.weapons.cannon; this.command = 'form'; this.noticeT = 0; }
   spawn(team, p, id = 'f16', role = '') {
     const def = team === 'enemy' ? FICTIONAL_BANDIT : AIRCRAFT[id];
     const jet = new Jet(def,p,this.g.jet.yaw); jet.assist = true;
@@ -4453,12 +4685,34 @@ class CombatSystem extends GameSystem {
   get enemies() { return this.entities.filter(e=>e.team === 'enemy' && e.health > 0); }
   cycle() { const a = this.enemies; this.target = a.length ? a[(a.indexOf(this.target)+1)%a.length] : null; this.lock = 0; }
   message(s) { this.notice = s; this.noticeT = 4; }
+  // One press runs a dispenser program: a salvo of flares, alternating left and right, about eleven a second.
   flare() {
     if (this.flares <= 0 || this.flareCool > 0) return;
-    this.flares--; this.flareCool = 0.7; const g = this.g,j=g.jet;
-    for(let k=0;k<10;k++) g.particles.spawn(...j.p, rnd(-24,24),rnd(-8,8),rnd(-24,24),2.5,2,0.5,RAMP.FLAME,SHAPE.STREAK,0.2,3);
-    for (const m of g.missiles.flying) if(m.owner === 'enemy' && m.track === j && vlen(sub(m.p,j.p))<1800) { m.track = null; m.target=madd(m.p,m.F,2000); m.decoy = true; }
-    g.audio.blip(600,0.1); this.message('COUNTERMEASURES');
+    this.flareCool = 0.9; this.salvo = { left: Math.min(CombatSystem.SALVO, this.flares), t: 0, side: 1 };
+    this._salvo(this.g.jet, this.g.jet, this.salvo, 0);
+    this.message('FLARE FLARE');
+  }
+  static get SALVO() { return 6; }
+  // release what the salvo owes after dt; `tracked` is what incoming missiles are chasing (the jet or its entity)
+  _salvo(jet, tracked, s, dt) {
+    s.t -= dt;
+    while (s.left > 0 && s.t <= 0) {
+      s.left--; s.t += 0.09; s.side = -s.side;
+      if (jet === this.g.jet) this.flares--;
+      this._dispense(jet, tracked, s.side);
+    }
+  }
+  // one flare out of the aft dispensers: down and to the side; missiles chasing `tracked` may take it
+  _dispense(jet, tracked, side) {
+    const g = this.g, p = jet.toWorld([side * 0.8, -0.8, -4]);
+    const v = add(add(mul(jet.vel, 0.92), mul(jet.U, -rnd(18, 26))), add(mul(jet.R, side * rnd(10, 18)), [rnd(-3, 3), 0, rnd(-3, 3)]));
+    const flare = g.impacts.add(new Flare(p, v));
+    for (const m of g.missiles.flying) {
+      if (m.track !== tracked) continue;
+      const d = vlen(sub(m.p, jet.p));
+      if (d < 1800 || Math.random() < 0.55) { m.track = flare; m.decoy = true; }   // close in, the hotter flare always wins
+    }
+    g.bus.emit('flare', { dist: vlen(sub(p, g.rig.cam?.p || g.jet.p)) });
   }
   damage(a, amount, credit = false) {
     if (!a || a.health <= 0) return;
@@ -4496,35 +4750,29 @@ class CombatSystem extends GameSystem {
     g.bus.emit('impact',{p:hit.p,air:hit.type==='entity'||hit.p[1]>g.world.surface(hit.p[0],hit.p[2])+3,dist:vlen(sub(hit.p,g.jet.p))});
     return true;
   }
-  fireCannon() {
-    const g=this.g,j=g.jet,origin=j.toWorld(j.def.weapons.cannonPos);
-    this.ammo--;this.shots++;this.muzzleFlash=.045;
-    this.bullets.push({origin:origin.slice(),p:origin.slice(),prev:origin.slice(),tail:origin.slice(),v:madd(j.vel,j.F,1000),age:0,life:1.7});
+  get bullets() { return this.guns.rounds; }
+  // a cannon round struck aircraft `a`: player rounds score, bandit rounds hurt by skill level
+  gunHit(a, b) {
+    const g = this.g, dmg = (GUN.calibre[b.cal] || GUN.calibre[20]).air * b.n;
+    if (b.owner === 'enemy') { if (!(a === g.jet && g.session?.mode === 'free' && g.assistLevel === 'safe')) this.damage(a, dmg * (this.skill || SKILLS.normal).gunDamage, false); }
+    else { this.hits++; this.damage(a, dmg, true); }
   }
-  updateCannon(dt,g) {
-    this.muzzleFlash=Math.max(0,(this.muzzleFlash||0)-dt);
-    this.bullets=this.bullets.filter(b=>{
-      const from=b.p,np=madd(from,b.v,dt);b.prev=from;b.age+=dt;b.life-=dt;
-      const hit=this.traceProjectile(from,np);
-      if(hit){
-        if(hit.type==='entity'){this.hits++;this.damage(hit.a,15,true);}
-        else if(hit.type==='structure')g.structures.damage(hit.b,22,hit.p);
-        for(let i=0;i<5;i++)g.particles.spawn(...hit.p,rnd(-8,8),rnd(2,12),rnd(-8,8),.18,.6,.1,RAMP.SPARK,SHAPE.STREAK,1,8);
-        g.particles.spawn(...hit.p,0,1,0,.16,1.4,3,hit.type==='terrain'?RAMP.DUST:RAMP.FLASH);
-        return false;
-      }
-      b.p=np;b.v[1]-=9.81*dt;
-      // Never draw behind the shot's muzzle: the old fixed 40 m tail crossed the camera.
-      b.tail=madd(b.p,norm(sub(b.p,from)),-Math.min(16,vlen(sub(b.p,b.origin))));
-      return b.life>0;
-    });
-    if(g.controls.cannon&&this.ammo>0&&this.cool<=0&&g.jet.engine){this.cool=.06;this.fireCannon();}
+  // Pursuit curve for a bandit chasing its victim: lag to avoid an overshoot, lead for a gun shot,
+  // pure pursuit to point for a missile, lead (cut-off) from long range to close the distance.
+  pursuitMode(a, v, dist, dt) {
+    const n = a.jet, vc = ((a.lastDist ?? dist) - dist) / Math.max(dt, 1e-3); a.lastDist = dist;
+    const angleOff = Math.acos(clamp(dot(norm(n.vel), norm(v.vel)), -1, 1));
+    if (dist < 1300 && vc > 60 && angleOff > 0.45) return 'LAG';
+    if (dist < 1100) return 'LEAD';
+    return dist < 2200 ? 'PURE' : 'LEAD';
   }
-  shift(dx,dz) {for(const b of this.bullets)for(const p of [b.p,b.prev,b.tail,b.origin]){p[0]+=dx;p[2]+=dz;}}
+  shift(dx,dz) { this.guns.shift(dx,dz); }
   update(dt,g) {
     if(g.state!=='play') return;
+    this.guns.update(dt,g);   // move rounds already in the air, then new ones leave the muzzles below
     this.skill = SKILLS[g.session?.difficulty || 'normal'];
     this.cool-=dt; this.flareCool-=dt; this.noticeT-=dt;
+    if(this.salvo?.left>0)this._salvo(g.jet,g.jet,this.salvo,dt);
     const j=g.jet;
     if(this.target?.health<=0) this.target=null;
     if(!this.target && this.enemies.length) this.target=this.enemies[0];
@@ -4554,22 +4802,31 @@ class CombatSystem extends GameSystem {
         const d=sub(v.p,n.p),dist=vlen(d),threat=g.missiles.flying.some(m=>m.track===a&&vlen(sub(m.p,n.p))<1300);
         if (threat) {
           a.state='EVADE'; dest=madd(n.p,basisYPR(n.yaw+1.5,Math.sin(a.age)*0.2,0).F,1000);
-          if(a.flare<=0) { a.flare=9; for(let k=0;k<6;k++)g.particles.spawn(...n.p,rnd(-20,20),-5,rnd(-20,20),2,2,0,RAMP.FLAME); if(this.skill===SKILLS.hard||this.skill===SKILLS.normal) { const m=g.missiles.flying.find(m=>m.track===a); if(m){m.track=null;m.target=madd(m.p,m.F,1800);} } }
+          if(a.flare<=0) { a.flare=9; a.salvo={left:this.skill===SKILLS.easy?2:4,t:0,side:1}; }
         } else if(dist<this.skill.detect) {
           if(a.state==='PATROL'){a.state='DETECT';a.detectUntil=a.age+1;}
           if(a.state==='DETECT'&&a.age<a.detectUntil)dest=v.p;
           else if(dist<380) {a.state='DISENGAGE';dest=madd(n.p,basisYPR(n.yaw+0.8,0.1,0).F,1300);}
-          else { a.state=dist<2200?'ENGAGE':'PURSUE'; dest=madd(v.p,v.bF,v.speed*1.2); }
-          if(a.state==='ENGAGE'&&dot(norm(d),n.F)>0.85&&a.cooldown<0&&!v.grounded) { this.launchNpc(a,victim); a.cooldown=this.skill.fire; }
+          else {
+            a.state=dist<2200?'ENGAGE':'PURSUE';a.pursuit=this.pursuitMode(a,v,dist,dt);
+            dest=a.pursuit==='LAG'?Pursuit.lag(v):a.pursuit==='LEAD'&&dist<1100?Pursuit.lead(n,v):a.pursuit==='PURE'?Pursuit.pure(v):madd(v.p,v.bF,v.speed*1.2);
+            // guns: a burst when the nose sits on the lead solution inside 900 m
+            if(a.pursuit==='LEAD'&&dist<900&&!v.grounded&&(a.gunCool||0)<=0){const sol=Pursuit.solve(n.p,n.vel,v.p,v.vel);if(sol&&dot(sol.dir,n.F)>Math.cos(this.skill.gunCone)){a.burst=0.7;a.gunCool=this.skill.gunRest;}}
+          }
+          if(a.state==='ENGAGE'&&a.pursuit!=='LAG'&&dot(norm(d),n.F)>0.85&&a.cooldown<0&&!v.grounded) { this.launchNpc(a,victim); a.cooldown=this.skill.fire; }
         } else { a.state='PATROL';dest=[a.home[0]+Math.sin(a.age*0.06)*800,a.home[1],a.home[2]+Math.cos(a.age*0.06)*800]; }
       }
       const d=sub(dest,n.p),yaw=Math.atan2(d[0],-d[2]);
-      let cmd={turn:clamp(wrapA(yaw-n.yaw)*2,-turnLimit,turnLimit),climb:clamp(d[1]/180,-0.6,0.6)};
+      const gain=a.team==='enemy'&&a.pursuit==='LEAD'&&vlen(d)<1200?7:2.5;   // tight tracking while pulling lead for a gun shot
+      let cmd={turn:clamp(wrapA(yaw-n.yaw)*gain,-turnLimit,turnLimit),climb:clamp(Math.atan2(d[1],Math.hypot(d[0],d[2]))/n.cfg.pitchMax,-0.9,0.9)};   // point the nose at the aim point's real elevation
       if(n.p[0]<1000||n.p[0]>15300||n.p[2]<1000||n.p[2]>15300)cmd.turn=clamp(wrapA(Math.atan2(8000-n.p[0],n.p[2]-8000)-n.yaw)*2,-1,1);
       n.update(dt,cmd,false,g.world);
+      if(a.salvo?.left>0)this._salvo(n,a,a.salvo,dt);
+      if(a.team==='enemy'){a.gunCool=(a.gunCool||0)-dt;a.burst=Math.max(0,(a.burst||0)-dt);g.guns.trigger(n,'enemy',a.burst>0&&n.health>0,dt,Infinity,this.skill.spread);}
       if(n.health<40 && Math.random()<dt*12)g.particles.spawn(...n.p,0,3,0,3,1,8,RAMP.DARK);
     }
-    this.updateCannon(dt,g);
+    const fired=g.guns.trigger(j,'player',g.controls.cannon&&j.engine&&j.health>0,dt,this.ammo);
+    if(fired){this.ammo-=fired;this.shots++;}
     if(j.health<40&&j.health>0&&Math.random()<dt*15)g.particles.spawn(...j.p,0,3,0,3,1,8,RAMP.DARK);
     this.incoming=g.missiles.flying.some(m=>m.owner==='enemy'&&m.track===j);
     if(this.incoming && Math.floor(g.time*2)!==Math.floor((g.time-dt)*2))g.audio.blip(400,0.08);
@@ -4585,12 +4842,7 @@ class CombatSystem extends GameSystem {
       else for(const p of aircraftParts(g.lib,a.jet.def.id,a.jet.model(),a.jet))f.meshes.push({...p,livery:a.jet.livery});
       if(!a.ground)f.plumes.push({model:M4.model(a.jet.toWorld([0,0,-7]),a.jet.R,a.jet.U,a.jet.F),scale:[0.4,0.4,2]});
     }
-    for(const b of this.bullets)if(b.age>0)f.lines.seg(b.tail,b.p,[1,.86,.38],1);
-    if(this.muzzleFlash>0){
-      const j=g.jet,p=j.toWorld(j.def.weapons.cannonPos),tip=madd(p,j.F,1.8);
-      f.lines.seg(p,tip,[1,.97,.72],1);
-      f.lines.seg(madd(tip,j.U,.25),p,[1,.6,.18],1);f.lines.seg(madd(tip,j.U,-.25),p,[1,.6,.18],1);
-    }
+    this.guns.collect(f,g);
   }
 }
 // =====================================================================
@@ -4665,6 +4917,8 @@ class CraterSystem extends GameSystem {
   }
 }
 // Arcade airfield workflow. L is optional taxi/recovery guidance; manual flight remains available.
+// Runway 09: threshold at x0, touchdown aim point 1,000 ft (about 300 m) past it, a 3 degree glide slope.
+const RWY09 = { x0: 2850, x1: 5850, z: 8300, aim: 3150, gs: Math.tan(3 * DEG) };
 class FlightOperations extends GameSystem {
   constructor(g) { super();this.g=g;this.guide=false;this.route=[];this.index=0;this.recovered=false;this.phase='AIRBORNE'; }
   reset(start) {
@@ -4681,8 +4935,10 @@ class FlightOperations extends GameSystem {
     this.guide=!this.guide;this.index=0;
     if(!this.guide){this.g.combat.message('GUIDANCE OFF');return;}
     const j=this.g.jet;
-    if(j.grounded&&!j.landed) { this.route=[[j.p[0],8490],[3000,8490],[3000,8300],[3400,8300]];this.phase='TAXI';if(j.onRunway()){this.route=[[j.p[0],8300],[j.p[0],8300],[j.p[0],8300],[j.p[0]+500,8300]];this.index=3;} }
-    else { this.route=[[1700,180,8300],[2600,40,8300],[3100,10,8300]];this.phase='RETURN'; }
+    // taxi: along the taxiway, up the first link to the runway edge, then line up on the centre line
+    if(j.grounded&&!j.landed) { this.route=[[j.p[0],8490],[3000,8490],[3000,8326],[3400,RWY09.z]];this.phase='TAXI';if(j.onRunway()){this.route=[[j.p[0],RWY09.z],[j.p[0],RWY09.z],[j.p[0],RWY09.z],[j.p[0]+500,RWY09.z]];this.index=3;} }
+    // recovery: an intercept point, the final approach fix on the 3 degree glide slope, then the ILS-style final
+    else { const h=this.g.world.surface(RWY09.aim,RWY09.z);this.route=[[1000,h+190,RWY09.z],[1700,h+(RWY09.aim-1700)*RWY09.gs,RWY09.z],[RWY09.aim,h,RWY09.z]];this.phase='RETURN'; }
     this.g.combat.message(this.phase==='TAXI'?'TAXI GUIDE - '+this.g.key('engine')+' START ENGINE':'RECOVERY GUIDE - RUNWAY 09');
     this.g.auto=false;this.g.ui.autopilot(false);
   }
@@ -4693,10 +4949,14 @@ class FlightOperations extends GameSystem {
     if(!this.guide)return cmd;
     if(j.grounded && !j.landed) {
       const q=this.route[Math.min(this.index,this.route.length-1)],d=[q[0]-j.p[0],0,q[1]-j.p[2]];
-      if(vlen(d)<12 && this.index<this.route.length-1)this.index++;
-      j.throttle=this.index>=3 && Math.abs(wrapA(j.yaw-Math.PI/2))<0.08 && Math.abs(j.p[2]-8300)<16 ? 1 : 0.08;
-      const yaw=this.index>=3?Math.PI/2:Math.atan2(d[0],-d[2]);
-      return {turn:clamp(wrapA(yaw-j.yaw)*3,-1,1),climb:this.index>=3?0.6:0};
+      if(vlen(d)<8 && this.index<this.route.length-1)this.index++;
+      if(this.index>=3){   // on the runway: track a point 90 m ahead on the centre line, roll only once lined up
+        const yaw=Math.atan2(50,-(RWY09.z-j.p[2])),off=Math.abs(j.p[2]-RWY09.z);
+        j.throttle=Math.abs(wrapA(j.yaw-Math.PI/2))<0.06&&off<3.5?1:0.08;
+        return {turn:clamp(wrapA(yaw-j.yaw)*3,-1,1),climb:j.speed>j.cfg.takeoff?0.6:0};
+      }
+      j.throttle=0.08;
+      return {turn:clamp(wrapA(Math.atan2(d[0],-d[2])-j.yaw)*3,-1,1),climb:0};
     }
     if(this.phase==='TAXI') {this.guide=false;this.phase='AIRBORNE';j.gearTarget=0;j.throttle=0.72;g.combat.message('AIRBORNE - YOU HAVE CONTROL');return {turn:0,climb:0.5};}
     if(j.grounded && j.landed) {
@@ -4710,14 +4970,30 @@ class FlightOperations extends GameSystem {
     }
     const q=this.route[Math.min(this.index,2)], d=sub(q,j.p),dist=Math.hypot(d[0],d[2]);
     if(dist<170 && this.index<2)this.index++;
-    const aligned=Math.abs(j.p[2]-8300)<50 && Math.abs(wrapA(j.yaw-Math.PI/2))<0.12;
+    const aligned=Math.abs(j.p[2]-RWY09.z)<50 && Math.abs(wrapA(j.yaw-Math.PI/2))<0.12;
     if(this.index>=1&&!aligned && j.p[0]>2600){this.index=0;this.phase='GO AROUND';}
-    const yaw=this.index===2?Math.PI/2:Math.atan2(d[0],-d[2]);
     j.gearTarget=this.index>0?1:0;j.throttle=this.index===0?0.65:0.38;
-    let pitch=Math.atan2(d[1],Math.max(dist,120));
-    if(this.index===2){pitch=clamp((g.world.surface(j.p[0],8300)+j.wheelHeight()-j.p[1])/600,-0.09,-0.015);this.phase='FINAL';}
-    return {turn:clamp(wrapA(yaw-j.yaw)*2.2,-0.9,0.9),climb:clamp(pitch/j.cfg.pitchMax,-0.5,0.5)};
+    if(this.index<2){const pitch=Math.atan2(d[1],Math.max(dist,120));return {turn:clamp(wrapA(Math.atan2(d[0],-d[2])-j.yaw)*2.2,-0.9,0.9),climb:clamp(pitch/j.cfg.pitchMax,-0.5,0.5)};}
+    // final: localizer (steer onto the centre line) and glide slope to the aim point, then a flare
+    this.phase='FINAL';
+    const ground=g.world.surface(j.p[0],RWY09.z)+j.wheelHeight(),agl=j.p[1]-ground;
+    const gsAlt=ground+Math.max(0,RWY09.aim-j.p[0])*RWY09.gs;
+    let vs=-j.speed*RWY09.gs+(gsAlt-j.p[1])*0.6;
+    if(agl<9)vs=Math.max(vs,-0.35*agl-0.6);   // flare: arrest the sink rate over the last few metres
+    const yaw=Math.PI/2-clamp((j.p[2]-RWY09.z)*0.006,-0.3,0.3);
+    return {turn:clamp(wrapA(yaw-j.yaw)*2.6,-0.9,0.9),climb:clamp(Math.atan2(vs,j.speed)/j.cfg.pitchMax,-0.5,0.5)};
   }
+  // ILS deviations for runway 09 in dots (2 dots = full scale), or null away from the approach:
+  // localizer full scale 2.5 deg about the far end, glide slope 0.7 deg about the 3 degree path to the aim point
+  static ils(j, w) {
+    const toLoc = RWY09.x1 + 300 - j.p[0], toAim = RWY09.aim - j.p[0];
+    if (!j.gearTarget || j.grounded || toLoc < 0 || Math.abs(wrapA(j.yaw - Math.PI / 2)) > 0.9 || Math.abs(j.p[2] - RWY09.z) > 2500) return null;
+    const loc = Math.atan2(j.p[2] - RWY09.z, toLoc) / DEG / 1.25;
+    const agl = j.p[1] - w.surface(RWY09.aim, RWY09.z);
+    const gs = toAim > 30 ? (Math.atan2(agl, toAim) / DEG - 3) / 0.35 : 0;
+    return { loc: clamp(loc, -2.5, 2.5), gs: clamp(gs, -2.5, 2.5) };
+  }
+  shift(dx,dz) { for(const p of [...this.route,...(this.parkRoute||[])]){p[0]+=dx;p[p.length-1]+=dz;} }
   update(dt,g) {
     const j=g.jet;
     this.recovered=j.landed&&j.grounded&&j.speed<2&&j.p[0]>3850&&j.p[0]<5050&&j.p[2]>8520&&j.p[2]<8770;
@@ -4788,8 +5064,8 @@ const MISSIONS = [
   {id:'defence',title:'Airbase Defence',area:'Military Airbase Zone',brief:'A hostile flight is approaching the western airbase. Scramble with your wingman and intercept all three aggressors before the defence timer expires. Recover at the base.',enemies:3,point:[6500,900,6000],friends:1,start:'runway',limit:660},
   {id:'mountain',title:'Mountain Interception',area:'Mountain Training Zone',brief:'Track two aggressors over the eastern ridgeline. Terrain clearance is essential. Intercept the designated aircraft and return to Seohan.',enemies:2,point:[13200,1800,6500],route:[[12400,1600,7300]],start:'runway',limit:1080},
   {id:'coast',title:'Coastal Patrol',area:'Coastal Patrol Zone',brief:'Rendezvous with COAST-1, keep within 900 m for 35 seconds, and identify an unknown contact near the harbour. Keep your escort alive and return to base.',escort:true,identify:true,point:[9000,550,12600],route:[[8200,600,12300]],start:'airborne',limit:900},
-  {id:'recon',title:'Metropolitan Reconnaissance Patrol',area:'City / Mountain / Coast',brief:'Inspect three observation points above the stadium, mountain ridge and coastal port. Identify the marked unknown contact, then return to base. No weapons are required.',route:[[11300,750,9750],[13000,1700,7400],[10000,650,13000]],identify:true,start:'runway',limit:1200},
-  {id:'range',title:'Training Range Strike',area:'Northern Military Training Range',brief:'Destroy three orange practice targets inside the marked uninhabited range. Select a marked target; aim until LOCK, then fire. Only marked range targets count. Return to base.',range:true,point:[7000,700,2900],start:'runway',limit:900},
+  {id:'recon',title:'Metropolitan Reconnaissance Patrol',area:'City / Mountain / Coast',brief:'Inspect three observation points above the stadium, mountain ridge and coastal port. Identify the marked unknown contact, then return to base. No weapons are required.',route:[[11509,750,8056],[13000,1700,7400],[10000,650,13000]],identify:true,start:'runway',limit:1200},
+  {id:'range',title:'Training Range Strike',area:'Northern Military Training Range',brief:'Destroy three orange practice targets inside the marked uninhabited range. Select a marked target; aim until LOCK, then fire. Only marked range targets count. Return to base.',range:true,point:[5300,700,2900],start:'runway',limit:900},
 ];
 const CAMPAIGN = [
   {id:'m1',mission:'patrol',name:'Initial Air Patrol'},
@@ -4811,7 +5087,7 @@ class MissionSession {
     const count=m?(m.enemies||0)+(this.extra||0):(this.enemies||0);
     const p=m?.point||m?.route?.[0]||[7000,800,6000];
     for(let i=0;i<count;i++)b.spawn('enemy',[p[0]+i*180,p[1]+i*60,p[2]+i*260]);
-    if(m?.range)for(let i=0;i<3;i++){const x=6650+i*420,z=2850+i*100;b.spawnRange([x,g.world.surface(x,z),z]);}
+    if(m?.range)for(let i=0;i<3;i++){const x=4850+i*420,z=2850+i*100;b.spawnRange([x,g.world.surface(x,z),z]);}
     if(m?.identify){this.unknown=b.spawn('neutral',m.point||[11000,900,7200],'f35','unknown');this.unknown.id='UNKNOWN-1';}
     if(m?.escort){this.escort=b.spawn('friendly',[8800,550,12500],'f35','escort');this.escort.id='COAST-1';}
     const friends=this.mode==='formation'?3:(m?.friends||0);
@@ -4861,6 +5137,171 @@ class MissionSession {
     if(this.unknown&&!this.identified)return this.unknown.jet.p;
     if(this.escort&&this.escortTime<35)return this.escort.jet.p;
     return this.app.game.combat.target?.jet.p||null;
+  }
+}
+// =====================================================================
+// 11d. GUNS — rotary cannons for every aircraft, pursuit geometry and the lead-computing gunsight.
+//   GunSystem         rounds from any shooter (player, bandits), fired at the weapon's real rate
+//   Pursuit           lead / pure / lag aim points and which curve a nose is on
+//   GunsightComputer  the player's LCOS pipper and the EEGS-style gun funnel
+// =====================================================================
+const GUN = {
+  simRate: 25,      // simulated rounds per second; each one stands for rate / simRate real rounds
+  muzzle: 1000,     // m/s, added to the shooter's own velocity
+  life: 1.7,        // s of flight before a round is dropped
+  range: 2400,      // m: gunsight solutions beyond this are not shown
+  span: 10,         // m: the reference wingspan the funnel is sized for
+  spinUp: 0.3,      // s for the barrels to reach full rate
+  calibre: { 20: { air: 2.5, ground: 3.7 }, 25: { air: 5, ground: 7.3 } },   // damage per real round
+};
+
+// Pursuit curves: where to put the nose relative to the bandit.
+const Pursuit = {
+  // intercept of a round fired now (it inherits the shooter's velocity) with a target on a straight path
+  solve(sp, sv, tp, tv, speed = GUN.muzzle) {
+    const r = sub(tp, sp), w = sub(tv, sv), a = dot(w, w) - speed * speed, b = 2 * dot(r, w), c = dot(r, r);
+    let t;
+    if (Math.abs(a) < 1e-6) t = b < 0 ? -c / b : -1;
+    else { const disc = b * b - 4 * a * c; if (disc < 0) return null; const s = Math.sqrt(disc); t = Math.min(...[(-b - s) / (2 * a), (-b + s) / (2 * a)].filter(x => x > 0), Infinity); }
+    if (!(t > 0) || !Number.isFinite(t)) return null;
+    const rel = add(add(r, mul(w, t)), [0, 0.5 * 9.81 * t * t, 0]);   // hold the nose above the drop
+    return { t, dir: norm(rel), aim: add(sp, rel), range: vlen(r) };
+  },
+  lead(s, t) { return Pursuit.solve(s.p, s.vel, t.p, t.vel)?.aim || t.p.slice(); },
+  pure(t) { return t.p.slice(); },
+  lag(t, sec = 1.4) { return madd(t.p, t.vel, -sec); },     // a point behind the bandit's tail
+  // LEAD: nose ahead of the bandit (toward the lead point); PURE: on it; LAG: behind it
+  classify(s, t) {
+    const los = norm(sub(t.p, s.p)), sol = Pursuit.solve(s.p, s.vel, t.p, t.vel);
+    if (Math.acos(clamp(dot(s.F, los), -1, 1)) < 1.2 * DEG || !sol) return 'PURE';
+    const toLead = sub(sol.dir, mul(los, dot(sol.dir, los))), toNose = sub(s.F, mul(los, dot(s.F, los)));
+    return dot(toLead, toNose) > 0 ? 'LEAD' : 'LAG';
+  },
+};
+
+class GunSystem extends GameSystem {
+  constructor(g) { super(); this.g = g; this.reset(); }
+  reset() { this.rounds = []; this.mounts = new Map(); this.sight?.reset(); this.sight = this.sight || new GunsightComputer(); }
+  _mount(jet) { let m = this.mounts.get(jet); if (!m) this.mounts.set(jet, m = { spin: 0, acc: 0, flash: 0, held: false }); return m; }
+  // Hold (or release) the trigger of `jet` for dt. Returns the number of real rounds fired.
+  trigger(jet, owner, held, dt, ammo = Infinity, spread = 0) {
+    const m = this._mount(jet), w = jet.def.weapons, rate = w.gunRate || 100, per = rate / GUN.simRate;
+    m.flash = Math.max(0, m.flash - dt);
+    if (!held || ammo <= 0) { m.spin = Math.max(0, m.spin - dt / GUN.spinUp); m.held = false; return 0; }
+    if (!m.held) m.acc = per;                            // the first rounds leave as the trigger closes
+    m.held = true; m.spin = Math.min(1, m.spin + dt / GUN.spinUp);
+    m.acc += dt * rate * (0.35 + 0.65 * m.spin);
+    let fired = 0;
+    while (m.acc >= per && fired < ammo) { m.acc -= per; const n = Math.min(per, ammo - fired); this._fire(jet, owner, n, spread); fired += n; }
+    if (fired) m.flash = 0.045;
+    return fired;
+  }
+  _fire(jet, owner, n, spread) {
+    const w = jet.def.weapons, origin = jet.toWorld(w.cannonPos);
+    let dir = jet.F;
+    if (spread > 0) dir = norm(add(jet.F, add(mul(jet.R, rnd(-spread, spread)), mul(jet.U, rnd(-spread, spread)))));
+    this.rounds.push({ origin: origin.slice(), p: origin.slice(), prev: origin.slice(), tail: origin.slice(), v: madd(jet.vel, dir, GUN.muzzle), age: 0, life: GUN.life, owner, n, cal: w.calibre || 20, jet });
+  }
+  update(dt, g) {
+    const c = g.combat;
+    this.rounds = this.rounds.filter(b => {
+      const from = b.p, np = madd(from, b.v, dt); b.prev = from; b.age += dt; b.life -= dt;
+      const hit = c.traceProjectile(from, np, b.owner === 'enemy' ? 'enemy' : 'player');
+      if (hit && !(hit.type === 'entity' && hit.a.jet === b.jet)) {
+        const dmg = GUN.calibre[b.cal] || GUN.calibre[20];
+        if (hit.type === 'entity') c.gunHit(hit.a, b);
+        else if (hit.type === 'structure') g.structures.damage(hit.b, dmg.ground * b.n, hit.p);
+        const P = g.particles;
+        for (let i = 0; i < 5; i++) P.spawn(...hit.p, rnd(-8, 8), rnd(2, 12), rnd(-8, 8), .18, .6, .1, RAMP.SPARK, SHAPE.STREAK, 1, 8);
+        P.spawn(...hit.p, 0, 1, 0, .16, 1.4, 3, hit.type === 'terrain' ? RAMP.DUST : RAMP.FLASH);
+        if (hit.type === 'terrain' && !g.world.isWater(hit.p[0], hit.p[2])) P.spawn(hit.p[0], hit.p[1] + 0.5, hit.p[2], rnd(-2, 2), rnd(6, 14), rnd(-2, 2), rnd(0.8, 1.4), 1.2, 4, RAMP.SOIL, SHAPE.DISC, 1.2, 4, 0.9);   // strafing kicks up dirt
+        return false;
+      }
+      b.p = np; b.v[1] -= 9.81 * dt;
+      // never draw behind the shot's muzzle: a fixed-length tail would cross the camera
+      b.tail = madd(b.p, norm(sub(b.p, from)), -Math.min(16, vlen(sub(b.p, b.origin))));
+      return b.life > 0;
+    });
+    this.sight.record(g.jet, g.time);
+  }
+  shift(dx, dz) {
+    for (const b of this.rounds) for (const p of [b.p, b.prev, b.tail, b.origin]) { p[0] += dx; p[2] += dz; }
+    this.sight.shift(dx, dz);
+  }
+  collect(f, g) {
+    for (const b of this.rounds) if (b.age > 0) f.lines.seg(b.tail, b.p, b.owner === 'enemy' ? [1, .45, .3] : [1, .86, .38], 1);
+    for (const [jet, m] of this.mounts) {
+      if (m.flash <= 0 || jet.health <= 0 || (jet === g.jet && !f.jetVisible && g.rig.amount('cockpit') < 0.5)) continue;
+      const p = jet.toWorld(jet.def.weapons.cannonPos), tip = madd(p, jet.F, 1.8);
+      f.lines.seg(p, tip, [1, .97, .72], 1);
+      f.lines.seg(madd(tip, jet.U, .25), p, [1, .6, .18], 1); f.lines.seg(madd(tip, jet.U, -.25), p, [1, .6, .18], 1);
+    }
+  }
+}
+
+// The player's gunsight. The LCOS pipper shows where rounds fired now will be when they reach the
+// target's range, drawn relative to the target's motion: put the pipper on the bandit and the rounds meet it.
+// The funnel traces rounds fired over the last second along the jet's real past attitude (so it bends
+// away from the turn); a bandit whose wingtips touch both rails is at the right range for its size.
+class GunsightComputer {
+  constructor() { this.reset(); }
+  reset() { this.hist = []; }
+  record(jet, time) {
+    this.hist.push({ p: jet.rp.slice(), v: jet.vel.slice(), F: jet.F.slice(), t: time });
+    while (this.hist.length && time - this.hist[0].t > 1.4) this.hist.shift();
+  }
+  shift(dx, dz) { for (const h of this.hist) { h.p[0] += dx; h.p[2] += dz; } }
+  pipper(jet, target) {
+    const t = target.jet || target, sol = Pursuit.solve(jet.rp, jet.vel, t.p, t.vel);
+    if (!sol || sol.range > GUN.range || dot(norm(sub(t.p, jet.rp)), jet.F) < 0.5) return null;
+    const T = sol.t, bullet = add(add(jet.rp, mul(add(jet.vel, mul(jet.F, GUN.muzzle)), T)), [0, -0.5 * 9.81 * T * T, 0]);
+    const p = sub(bullet, mul(t.vel, T));                 // in the target's frame
+    const miss = vlen(sub(p, t.p));
+    return { p, range: sol.range, tof: T, miss, onTarget: miss < GUN.span * 0.6, mode: Pursuit.classify({ p: jet.rp, vel: jet.vel, F: jet.F }, t) };
+  }
+  // funnel centre points (world, now) for rounds fired 0.1..1.3 s ago, with each one's range
+  funnel(jet, time) {
+    const out = [];
+    for (let k = this.hist.length - 1; k >= 0; k -= 2) {
+      const h = this.hist[k], tau = time - h.t;
+      if (tau < 0.08) continue;
+      const q = add(add(h.p, mul(add(h.v, mul(h.F, GUN.muzzle)), tau)), [0, -0.5 * 9.81 * tau * tau, 0]);
+      out.push({ p: q, range: vlen(sub(q, jet.rp)) });
+    }
+    return out;
+  }
+}
+
+// Draws the gunsight for any camera: pipper with range bar, pursuit cue, shoot cue and funnel.
+class GunsightDisplay {
+  draw(pc, c, H, showFunnel) {
+    const g = c.game, j = g.jet, cam = c.cam, sight = g.guns.sight, target = g.combat.target;
+    if (showFunnel) {
+      const pts = sight.funnel(j, g.time).map(f => ({ s: cam.project(f.p), range: f.range })).filter(f => f.s && f.range > 150);
+      for (const side of [-1, 1]) {
+        let prev = null;
+        for (const f of pts) {
+          const half = Math.atan(GUN.span / 2 / f.range) / cam.pix;   // pixels for half a wingspan
+          const q = [f.s[0] + side * Math.max(2, half), f.s[1]];
+          if (prev) pc.line(prev[0], prev[1], q[0], q[1], H);
+          pc.pset(Math.round(q[0]) + side, Math.round(q[1]), H);
+          prev = q;
+        }
+      }
+    }
+    if (!target || target.health <= 0) return;
+    const pip = sight.pipper(j, target);
+    if (!pip) return;
+    const s = cam.project(pip.p);
+    if (!s) return;
+    const [x, y] = [Math.round(s[0]), Math.round(s[1])];
+    pc.circle(x, y, 9, H); pc.pset(x, y, H); pc.pset(x + 1, y, H);
+    // range bar: an arc that unwinds from 12 o'clock as the range closes (full circle = gun range)
+    const frac = clamp(pip.range / GUN.range, 0, 1);
+    for (let a = 0; a < frac * TAU; a += 0.12) pc.pset(Math.round(x + Math.sin(a) * 12), Math.round(y - Math.cos(a) * 12), H);
+    pc.text(pip.mode, x + 16, y - 3, H);
+    pc.text(Math.round(pip.range * M2FT / 100) / 10 + 'K', x + 16, y + 5, H);
+    if (pip.onTarget && pip.range < 1200 && (c.time * 4) % 1 < 0.6) pc.text('SHOOT', x, y + 16, H, 1);
   }
 }
 // Bounded background traffic and parked aircraft. These are scenery, never combat targets.
@@ -5338,6 +5779,7 @@ class DigitalCockpitPanel {
 }
 
 class CombatHud {
+  constructor() { this.sight = new GunsightDisplay(); }
   draw(pc,c) {
     const g=c.game;if(!g?.session)return;
     const b=g.combat,j=g.jet,W=pc.w,H=pc.h,co=C32(j.def.hud.color),top=Math.max(27,Math.ceil(64*H/innerHeight));
@@ -5352,6 +5794,8 @@ class CombatHud {
     if(j.hard>0.4&&c.cockpit<0.5)text('HIGH-G TURN',W/2-24,c.cam.project(madd(j.p,j.F,1500))?.[1]+14||H/2+20,PAL.amber);
     const center=c.cam.project(madd(j.p,j.F,1500));
     if(center&&c.cockpit<0.5){pc.circle(center[0],center[1],5,co);pc.hline(center[0]-9,center[0]+9,center[1],co);}
+    if(c.cockpit<0.5&&!j.grounded)this.sight.draw(pc,c,co,Hud.funnelOn(g));
+    if(center&&c.cockpit<0.5)Hud.ils(pc,Math.round(center[0]),Math.round(center[1]),co,FlightOperations.ils(j,g.world));
     for(const a of b.entities){
       if(a.health<=0)continue;const p=c.cam.project(a.jet.p);if(!p||p[2]>6500||p[0]<5||p[0]>W-5||p[1]<60||p[1]>H-(c.cockpit>0.5?g.PH:25))continue;
       const selected=a===b.target,col=a.team==='enemy'?PAL.red:a.team==='friendly'?PAL.green:PAL.amber;
@@ -5375,16 +5819,295 @@ class CombatHud {
     const P=(wx,wz)=>[x+wx/T*size,y+wz/T*size];
     const L=g.world.layout;
     if(L){const paths=[L.river,...L.roads?.map(r=>r.pts)||[]];for(const points of paths)for(let i=1;i<points.length;i++){const a=P(points[i-1][0],points[i-1][1]),b=P(points[i][0],points[i][1]);pc.line(...a,...b,PAL.frameHi);}}
-    for(const [name,wx,wz]of[['BASE',4200,8300],['CITY',9000,8000],['MTN',13900,6500],['COAST',9000,13500],['RANGE',7000,2900]]){const [a,b]=P(wx,wz);pc.text(name,a,b,PAL.amber,1);}
+    for(const [name,wx,wz]of[['BASE',4200,8300],['JONGNO',8500,6280],['YEOUIDO',6800,8000],['GANGNAM',10300,9070],['JAMSIL',12300,8500],['NAMSAN',8820,7150],['BUKHANSAN',8500,3280],['GWANAKSAN',8000,10980],['COAST',9000,13500],['RANGE',5300,2900]]){const [a,b]=P(wx,wz);pc.text(name,a,b,PAL.amber,1);}
     const route=g.session.route||[];for(let i=0;i<route.length;i++){const [a,b]=P(route[i][0],route[i][2]);pc.circle(Math.round(a),Math.round(b),4,PAL.green);pc.text(i+1,a+5,b,PAL.green);}
     for(const a of g.combat.entities){if(a.health<=0)continue;const p=P(a.jet.p[0],a.jet.p[2]);pc.rect(p[0]-1,p[1]-1,3,3,a.team==='enemy'?PAL.red:a.team==='friendly'?PAL.green:PAL.amber);}
     const p=P(g.jet.p[0],g.jet.p[2]);pc.circle(Math.round(p[0]),Math.round(p[1]),3,PAL.white);pc.text(`${g.key('form')} FORM  ${g.key('engage')} ENGAGE  ${g.key('break')} BREAK`,pc.w/2,y+size+10,PAL.white,1);
   }
 }
 // =====================================================================
+// 13c. GLASS COCKPITS — each aircraft's instrument panel laid out after the real one.
+//   F-16C   UFC with the green DED, two MFDs (FCR radar, HSD / stores), RWR scope, standby gauges, eyebrow lights
+//   F-22A   two up-front displays around the ICP, the large primary display (tactical situation) and three secondaries
+//   F-35A   no HUD: one panoramic display split into portals (TSD, engine, stores, flight) and a small standby
+// Display pages are strategies (MfdPage subclasses); DisplayUnit is the bezel with its option buttons.
+// Add a page by subclassing MfdPage; add an aircraft by registering a panel in COCKPIT_PANELS.
+// =====================================================================
+const MFD = { green: C32('#7dffa0'), dim: C32('#2c6a40'), cyan: C32('#8ff0ff'), white: C32('#eef2f4'), red: C32('#ff5a48'), amber: C32('#ffbd5a'), yellow: C32('#ffe66a'), blue: C32('#5aa8ff') };
+const textLines = (pc, x, y, lines, col, gap = 7) => lines.forEach((l, i) => l && pc.text(Array.isArray(l) ? l[0] : l, x, y + i * gap, Array.isArray(l) ? l[1] : col));
+
+// world offset -> heading-up display coordinates (right, forward) in metres
+const headingUp = (jet, p) => { const dx = p[0] - jet.p[0], dz = p[2] - jet.p[2], s = Math.sin(jet.yaw), c = Math.cos(jet.yaw); return [dx * c + dz * s, dx * s - dz * c]; };
+
+class MfdPage {
+  constructor(title) { this.title = title; }
+  draw(pc, b, c) {}
+}
+
+// Tactical / horizontal situation display: ownship at the bottom centre, heading up, tracks and the route.
+class TsdPage extends MfdPage {
+  constructor(title = 'TSD', range = 12000) { super(title); this.range = range; }
+  draw(pc, b, c) {
+    const g = c.game, j = c.jet, ox = b.x + b.w / 2, oy = b.y + b.h * 0.72, k = (b.h * 0.66) / this.range;
+    for (const f of [0.5, 1]) { const r = Math.round(this.range * f * k); for (let a = -80; a <= 80; a += 6) pc.pset(Math.round(ox + Math.sin(a * DEG) * r), Math.round(oy - Math.cos(a * DEG) * r), b.dim); }
+    pc.text(Math.round(this.range / 1852) + '', b.x + 3, b.y + 3, b.col);
+    const P = p => { const [r, f] = headingUp(j, p); return [ox + r * k, oy - f * k]; };
+    const route = g?.session?.route || [];
+    for (let i = 1; i < route.length; i++) { const a = P(route[i - 1]), q = P(route[i]); pc.line(a[0], a[1], q[0], q[1], b.dim, 2); }
+    const nav = g?.session?.nav?.();
+    if (nav) { const [x, y] = P(nav); pc.circle(Math.round(x), Math.round(y), 2, b.col); }
+    for (const a of g?.combat.entities || []) {
+      if (a.health <= 0) continue;
+      const [x, y] = P(a.jet.p);
+      if (x < b.x + 2 || x > b.x + b.w - 3 || y < b.y + 2 || y > b.y + b.h - 3) continue;
+      const col = a.team === 'enemy' ? MFD.red : a.team === 'friendly' ? MFD.green : MFD.yellow, X = Math.round(x), Y = Math.round(y);
+      if (a.team === 'enemy') { pc.line(X - 2, Y, X, Y - 2, col); pc.line(X, Y - 2, X + 2, Y, col); pc.line(X - 2, Y, X, Y + 2, col); pc.line(X, Y + 2, X + 2, Y, col); }
+      else pc.circle(X, Y, 2, col);
+      const [vr, vf] = headingUp(j, add(a.jet.p, mul(a.jet.vel, 6)));
+      pc.line(X, Y, ox + vr * k, oy - vf * k, col);
+      if (a === g.combat.target) pc.rect(X - 4, Y - 4, 9, 9, MFD.white);
+    }
+    for (const m of g?.missiles.flying || []) { const [x, y] = P(m.p); if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) pc.pset(Math.round(x), Math.round(y), m.owner === 'enemy' ? MFD.red : MFD.white); }
+    pc.line(ox, oy - 4, ox - 3, oy + 3, b.col); pc.line(ox, oy - 4, ox + 3, oy + 3, b.col); pc.hline(ox - 3, ox + 3, oy + 3, b.col);
+  }
+}
+
+// Fire-control radar B-scope: azimuth across, range up; bricks for contacts, the track box when locked.
+class FcrPage extends MfdPage {
+  constructor(range = 18520) { super('FCR'); this.range = range; }
+  draw(pc, b, c) {
+    const g = c.game, j = c.jet, cb = g?.combat, az = 60 * DEG, x0 = b.x + 4, w = b.w - 8, y0 = b.y + 10, h = b.h - 20;
+    for (const f of [0.25, 0.5, 0.75]) for (let x = 0; x < w; x += 3) pc.pset(x0 + x, Math.round(y0 + h * f), b.dim);
+    for (const f of [-0.5, 0, 0.5]) for (let y = 0; y < h; y += 3) pc.pset(Math.round(x0 + w * (0.5 + f / 2)), y0 + y, b.dim);
+    pc.text(cb?.lock >= 1 ? 'STT' : 'RWS', b.x + 3, b.y + 2, b.col); pc.text('10', b.x + b.w - 3, b.y + 2, b.col, 2);
+    for (const a of cb?.entities || []) {
+      if (a.health <= 0 || a.team === 'friendly') continue;
+      const [r, f] = headingUp(j, a.jet.p), ang = Math.atan2(r, f), d = Math.hypot(r, f);
+      if (Math.abs(ang) > az || d > this.range) continue;
+      const X = Math.round(x0 + w * (0.5 + ang / (2 * az))), Y = Math.round(y0 + h * (1 - d / this.range));
+      pc.frect(X - 2, Y - 1, 5, 3, a.team === 'enemy' ? b.col : MFD.yellow);
+      if (a === cb.target) { pc.rect(X - 4, Y - 3, 9, 7, cb.lock >= 1 ? MFD.amber : MFD.white); if (cb.lock >= 1) pc.text(Math.round(a.jet.p[1] * M2FT / 1000) + '', X + 6, Y - 2, b.col); }
+    }
+    pc.text('A' + Math.round(c.tel.altFt / 1000), b.x + 3, b.y + b.h - 8, b.col);
+  }
+}
+
+// Stores page: the gun with its published round count and the missile stations.
+class SmsPage extends MfdPage {
+  constructor() { super('SMS'); }
+  draw(pc, b, c) {
+    const g = c.game, w = c.jet.def.weapons, firing = g?.controls.cannon;
+    pc.text(firing ? 'GUN' : 'AAM', b.x + b.w / 2, b.y + 3, b.col, 1);
+    pc.text(w.gun || 'GUN', b.x + 4, b.y + 14, firing ? MFD.white : b.col);
+    pc.text(String(g?.combat.ammo ?? w.cannon), b.x + b.w - 4, b.y + 14, (g?.combat.ammo ?? 1) <= 0 ? MFD.red : b.col, 2);
+    const ready = c.missiles || [], n = ready.length, sw = Math.floor((b.w - 8) / Math.max(n, 1));
+    ready.forEach((r, i) => { const x = b.x + 4 + i * sw; pc.rect(x, b.y + 26, sw - 3, 9, b.dim); if (r) pc.frect(x + 2, b.y + 28, sw - 7, 5, b.col); if (b.h >= 58) pc.text(String(i + 1), x + (sw - 3) / 2, b.y + 37, b.dim, 1); });
+    pc.text('FLR ' + (g?.combat.flares ?? 0), b.x + 4, b.y + b.h - 10, b.col);
+    pc.text(w.internal ? 'INT BAY' : 'PYLON', b.x + b.w - 4, b.y + b.h - 10, b.dim, 2);
+  }
+}
+
+// Engine page: one column per engine, from the jet's own telemetry (RPM, turbine temperature, nozzle, fuel flow).
+class EnginePage extends MfdPage {
+  constructor(engines) { super('ENG'); this.engines = engines; }
+  draw(pc, b, c) {
+    const t = c.tel, n = this.engines, cw = (b.w - 8) / n, rows = b.h >= 62 ? 3 : 2, gap = Math.min(9, Math.floor((b.h - 30) / rows));   // fit the bars above the two text lines
+    for (let i = 0; i < n; i++) {
+      const x = b.x + 4 + i * cw, bar = (v, row, label) => { pc.text(label, x, b.y + row, b.dim); pc.rect(x + 16, b.y + row, cw - 20, 5, b.dim); pc.frect(x + 17, b.y + row + 1, Math.round((cw - 22) * clamp(v, 0, 1)), 3, v > 0.98 ? MFD.amber : b.col); };
+      pc.text(n > 1 ? (i ? 'R' : 'L') : 'ENG', x + cw / 2 - 4, b.y + 3, b.col, 1);
+      bar(t.rpm[i] ?? t.rpm[0], 11, 'RPM'); bar((t.egt[i] ?? t.egt[0]), 11 + gap, 'TIT'); if (rows > 2) bar(t.noz, 11 + gap * 2, 'NOZ');
+    }
+    pc.text('FF ' + Math.round(t.ff * 1000) + ' PPH', b.x + 4, b.y + b.h - 17, b.col);
+    pc.text('THR ' + Math.round(c.jet.throttle * 100) + '%' + (t.boost ? ' AB' : ''), b.x + 4, b.y + b.h - 9, t.boost ? MFD.amber : b.col);
+  }
+}
+
+// Flight page: attitude ball plus air data, for the F-22's left secondary and the F-35's flight portal.
+class FlightPage extends MfdPage {
+  constructor() { super('FLT'); this.adi = null; }
+  draw(pc, b, c) {
+    const r = Math.min(b.w, b.h) / 2 - 8;
+    if (!this.adi || this.adi.r !== Math.round(r)) this.adi = new AttitudeIndicator(Math.round(b.x + r + 5), Math.round(b.y + b.h / 2), Math.round(r));
+    this.adi.draw(pc, c);
+    const t = c.tel, x = b.x + 2 * r + 12;
+    textLines(pc, x, b.y + 6, [Math.round(t.kt) + ' KT', Math.round(t.altFt) + ' FT', (t.vsFpm >= 0 ? '+' : '') + Math.round(t.vsFpm / 10) * 10, 'G ' + t.G.toFixed(1), 'HDG ' + String(Math.round(t.hdg) % 360).padStart(3, '0')], b.col, 8);
+  }
+}
+
+// Text page (F-22 up-front displays, F-35 portal headers): communications/navigation or cautions.
+class CniPage extends MfdPage {
+  constructor() { super('CNI'); }
+  draw(pc, b, c) {
+    const g = c.game, nav = g?.session?.nav?.(), d = nav ? vlen(sub(nav, c.jet.p)) / 1852 : 0, now = new Date();
+    textLines(pc, b.x + 3, b.y + 3, ['UHF 251.00', 'TCN 72X', nav ? 'STPT ' + d.toFixed(1) + ' NM' : 'STPT --', [now.toTimeString().slice(0, 8), b.dim]], b.col, 7);
+  }
+}
+class IcawPage extends MfdPage {
+  constructor() { super('ICAW'); }
+  draw(pc, b, c) {
+    const t = c.tel, j = c.jet, g = c.game, list = [];
+    if (t.pullUp) list.push(['PULL UP', MFD.red]);
+    if (g?.combat.incoming) list.push(['MSL LAUNCH', MFD.red]);
+    if (j.health < 35) list.push(['ENG FIRE', MFD.red]); else if (j.health < 70) list.push(['HYD PRESS', MFD.amber]);
+    if (t.overG) list.push(['OVER G', MFD.amber]);
+    if (!j.engine) list.push(['ENGINE OFF', MFD.amber]);
+    if (t.lowAlt && !j.grounded) list.push(['LOW ALT', MFD.amber]);
+    if (j.gear > 0.9 && !j.grounded) list.push(['GEAR DOWN', MFD.green]);
+    if (!list.length) list.push(['NO WARNINGS', b.dim]);
+    textLines(pc, b.x + 3, b.y + 3, list.slice(0, 4), b.col, 7);
+  }
+}
+
+// A display with its bezel and option-select buttons; shows page `pick(c)` from its list.
+class DisplayUnit extends Instrument {
+  constructor(x, y, w, h, pages, opts = {}) { super(x, y); Object.assign(this, { w, h, pages, osb: opts.osb ?? true, col: opts.col ?? MFD.green, dim: opts.dim ?? MFD.dim, pick: opts.pick || (() => 0) }); }
+  bake(pc) {
+    const { x, y, w, h } = this;
+    pc.frect(x - 4, y - 4, w + 8, h + 8, PAL.bezel); pc.rect(x - 4, y - 4, w + 8, h + 8, PAL.bezelHi);
+    if (this.osb) for (let i = 0; i < 5; i++) {
+      const fx = Math.round(x + (i + 0.5) * w / 5) - 2, fy = Math.round(y + (i + 0.5) * h / 5) - 1;
+      pc.frect(fx, y - 4, 4, 2, PAL.plateHi); pc.frect(fx, y + h + 2, 4, 2, PAL.plateHi);
+      pc.frect(x - 4, fy, 2, 3, PAL.plateHi); pc.frect(x + w + 2, fy, 2, 3, PAL.plateHi);
+    }
+    pc.frect(x, y, w, h, PAL.black);
+  }
+  draw(pc, c) {
+    const page = this.pages[this.pick(c) % this.pages.length], b = { x: this.x, y: this.y, w: this.w, h: this.h, col: this.col, dim: this.dim };
+    pc.setClip(this.x + pc.ox, this.y + pc.oy, this.x + this.w + pc.ox, this.y + this.h + pc.oy);
+    page.draw(pc, b, c);
+    pc.text(page.title, this.x + this.w - 2, this.y + this.h - 7, this.dim, 2);
+    pc.resetClip();
+  }
+}
+
+// F-16 data entry display in the up-front controls (green text over the keypad); the F-22's ICP uses it too.
+class DedDisplay extends Instrument {
+  constructor(x, y, w, lines = 5, keys = 3) { super(x, y); this.w = w; this.lines = lines; this.keys = keys; }
+  bake(pc) {
+    const { x, y, w } = this, sh = this.lines * 7 + 2, kh = this.keys * 9;
+    pc.frect(x - 6, y - 5, w + 12, sh + kh + 10, PAL.bezel); pc.rect(x - 6, y - 5, w + 12, sh + kh + 10, PAL.bezelHi);
+    pc.frect(x, y, w, sh, PAL.black);
+    const kw = Math.floor((w - 8) / 6);
+    for (let r = 0; r < this.keys; r++) for (let k = 0; k < 6; k++) { const bx = x + 4 + k * kw; pc.frect(bx, y + sh + 4 + r * 9, kw - 3, 6, PAL.plateHi); pc.pset(bx + 2, y + sh + 6 + r * 9, PAL.label); }
+  }
+  draw(pc, c) {
+    const g = c.game, t = c.tel, now = new Date(), nav = g?.session?.nav?.(), d = nav ? vlen(sub(nav, c.jet.p)) / 1852 : 0;
+    textLines(pc, this.x + 3, this.y + 2, [
+      'UHF 251.00  STPT ' + (nav ? '1' : '-'),
+      'VHF  1    ' + now.toTimeString().slice(0, 8),
+      'M3 1200  ' + (nav ? d.toFixed(1) + 'NM' : '--'),
+      'GUN ' + (g?.combat.ammo ?? 0) + '  FLR ' + (g?.combat.flares ?? 0),
+      'G ' + t.G.toFixed(1) + '  M' + (t.kt / 661).toFixed(2),
+    ].slice(0, this.lines), MFD.green, 7);
+  }
+}
+
+// Radar warning receiver: threats around the ownship by bearing, nearer ones closer to the centre.
+class RwrScope extends Instrument {
+  constructor(x, y, r) { super(x, y); this.r = r; }
+  bake(pc) { const { x, y, r } = this; pc.fcircle(x, y, r + 3, PAL.bezel); pc.circle(x, y, r + 2, PAL.bezelHi); pc.fcircle(x, y, r, PAL.black); pc.circle(x, y, Math.round(r / 2), MFD.dim); pc.text('RWR', x, y + r + 5, PAL.label, 1); }
+  draw(pc, c) {
+    const { x, y, r } = this, g = c.game, j = c.jet, blink = (c.time * 4) % 1 < 0.6;
+    pc.pset(x, y, MFD.green); pc.hline(x - 1, x + 1, y + 1, MFD.green);
+    const put = (p, ch, col) => { const [rr, f] = headingUp(j, p), d = Math.hypot(rr, f), k = clamp(d / 9000, 0.3, 0.92) * r; pc.text(ch, Math.round(x + rr / (d || 1) * k), Math.round(y - f / (d || 1) * k) - 2, col, 1); };
+    for (const a of g?.combat.enemies || []) put(a.jet.p, 'K', MFD.green);
+    for (const m of g?.missiles.flying || []) if (m.owner === 'enemy' && m.track === j && blink) put(m.p, 'M', MFD.red);
+  }
+}
+
+// The F-16's eyebrow warning lights above the MFDs.
+class EyebrowLights extends Instrument {
+  constructor(x, y) { super(x, y); this.lamps = [['ENG FIRE', c => c.jet.health < 35, MFD.red], ['ENGINE', c => !c.jet.engine, MFD.amber], ['HYD/OIL', c => c.jet.health < 70, MFD.amber], ['TF FAIL', c => c.tel.pullUp, MFD.amber]]; }
+  bake(pc) { this.lamps.forEach((l, i) => { pc.frect(this.x + i * 34, this.y, 31, 8, PAL.face); pc.rect(this.x + i * 34, this.y, 31, 8, PAL.bezelHi); }); }
+  draw(pc, c) { this.lamps.forEach(([label, on, col], i) => { const lit = on(c); if (lit) pc.frect(this.x + i * 34 + 1, this.y + 1, 29, 6, col === MFD.red ? PAL.redDim : PAL.amberDim); pc.text(label, this.x + i * 34 + 15, this.y + 2, lit ? col : PAL.lampText, 1); }); }
+}
+
+// Shared panel: a baked plate with every instrument's static parts, redrawn instruments on top.
+class GlassCockpitPanel extends CockpitPanel {
+  build(cx, PH, S) { return []; }
+  layout(W, PH) {
+    const cx = W >> 1, k = Math.min(1, cx / 320), S = v => Math.round(v * k);
+    this.H = PH; this.instruments = this.build(cx, PH, S);
+    const pc = new PixelCanvas(W, PH);
+    for (let y = 0; y < PH; y++) for (let x = 0; x < W; x++) {
+      const edge = Math.round(8 * Math.pow((x - cx) / (W / 2), 2));
+      if (y < edge) continue;
+      pc.pset(x, y, y < edge + 8 ? PAL.glare : y === edge + 8 ? PAL.glareHi : (x * 7 + y * 13) % 29 === 0 ? PAL.plateDot : PAL.plate);
+    }
+    for (const inst of this.instruments) inst.bake(pc);
+    this.static = pc;
+  }
+}
+
+// Layouts are drawn for a 640-pixel-wide view and squeezed on narrower ones: S() scales a distance from the centre.
+class F16Panel extends GlassCockpitPanel {
+  build(cx, PH, S) {
+    const shows = c => (c.game?.controls.cannon || Hud.funnelOn(c.game)) ? 1 : 0, m = S(92);
+    return [
+      new ThrottleQuadrant(cx - S(300), 22, 80),
+      new EyebrowLights(cx - 68, 12),
+      new DisplayUnit(cx - S(160) - m, 26, m, 84, [new FcrPage()]),
+      new DedDisplay(cx - 58, 26, 116),
+      new DisplayUnit(cx + S(160), 26, m, 84, [new TsdPage('HSD', 18520), new SmsPage()], { pick: shows }),
+      new AirspeedGauge(cx - S(112), 58, 14), new AttitudeIndicator(cx - S(112), 96, 14),
+      new Altimeter(cx + S(112), 58, 14), new HeadingIndicator(cx + S(112), 96, 14),
+      new RwrScope(cx + S(284), 40, 19),
+      new RpmGauge(cx + S(272), 94, 11, 0), new ClockGauge(cx + S(300), 94, 10),
+    ];
+  }
+}
+
+class F22Panel extends GlassCockpitPanel {
+  build(cx, PH, S) {
+    const amber = { col: MFD.amber, dim: C32('#6a4a20'), osb: false }, shows = c => (c.game?.controls.cannon || Hud.funnelOn(c.game)) ? 1 : 0;
+    const y = 54, h = PH - y - 8, side = S(90), pw = S(150);
+    return [
+      new ThrottleQuadrant(cx - S(304), 22, 80),
+      new DisplayUnit(cx - S(66) - S(84), 12, S(84), 30, [new CniPage()], amber),        // up-front displays either side of the ICP
+      new DisplayUnit(cx + S(66), 12, S(84), 30, [new IcawPage()], amber),
+      new DedDisplay(cx - S(52), 12, S(104), 3, 0),
+      new DisplayUnit(cx - pw / 2 - S(12) - side, y, side, h, [new FlightPage()]),        // left secondary
+      new DisplayUnit(cx - pw / 2, y, pw, h, [new TsdPage('PMFD', 22000)], { col: MFD.cyan }),   // primary: tactical situation
+      new DisplayUnit(cx + pw / 2 + S(12), y, side, h, [new EnginePage(2), new SmsPage()], { pick: shows }),   // right secondary
+      new DisplayUnit(cx + pw / 2 + S(24) + side, y, S(300) - pw / 2 - S(24) - side, h, [new FcrPage()], { osb: false }),
+    ];
+  }
+}
+
+class F35Panel extends GlassCockpitPanel {
+  build(cx, PH, S) {
+    const half = S(262), top = 14, h = PH - top - 10, h1 = Math.floor(h / 2) - 3, h2 = h - h1 - 6, mid = S(62);
+    const cyan = { col: MFD.cyan, dim: C32('#245a66'), osb: false }, white = { col: MFD.white, dim: C32('#5a6470'), osb: false };
+    const rw = half - 4, rw1 = Math.floor(rw / 2) - 3;
+    return [
+      new ThrottleQuadrant(cx - S(304), 22, 80),
+      new DisplayUnit(cx - half, top, half - mid - 4, h, [new TsdPage('TSD', 24000)], cyan),     // left portal: the big tactical map
+      new DisplayUnit(cx - mid, top, mid - 2, h1, [new CniPage()], white),
+      new DisplayUnit(cx - mid, top + h1 + 6, mid - 2, h2, [new IcawPage()], white),
+      new DisplayUnit(cx + 4, top, rw, h1, [new FlightPage()], cyan),
+      new DisplayUnit(cx + 4, top + h1 + 6, rw1, h2, [new EnginePage(1)], cyan),
+      new DisplayUnit(cx + 10 + rw1, top + h1 + 6, rw - rw1 - 6, h2, [new SmsPage()], cyan),
+    ];
+  }
+}
+
+const COCKPIT_PANELS = { f16: () => new F16Panel(), f22: () => new F22Panel(), f35: () => new F35Panel() };
+// =====================================================================
 // 14. HUD — pitch ladder projected with the real camera, so it sits on the horizon
 // =====================================================================
 class Hud {
+  constructor() { this.sight = new GunsightDisplay(); }
+  // gun funnel while the trigger is held or a bandit is inside gun range
+  static funnelOn(g) { const t = g?.combat?.target; return !!g && (g.controls.cannon || (t?.health > 0 && vlen(sub((t.jet || t).p, g.jet.p)) < GUN.range)); }
+  // ILS needles around the boresight: the localizer bar sits where the runway centre line is (left or right),
+  // the glide-slope bar where the 3 degree path is (above or below); centred bars mean on the beam.
+  static ils(pc, x, y, H, d) {
+    if (!d) return;
+    const k = 12, lx = Math.round(x - d.loc * k), gy = Math.round(y - d.gs * k);
+    for (let i = -2; i <= 2; i++) { if (i) { pc.pset(x + i * k, y + 30, H); pc.pset(x - 30, y + i * k, H); } }
+    pc.vline(lx, y - 24, y + 24, H); pc.hline(x - 24, x + 24, gy, H);
+    pc.text('ILS 09', x - 30, y + 36, H);
+  }
   draw(pc, c) {
     // draw twice: a dark 1px shadow pass, then the green symbology on top
     const keep = { ox: pc.ox, oy: pc.oy };
@@ -5395,9 +6118,11 @@ class Hud {
   }
   _draw(pc, c, H) {
     const { cam, tel, W } = c, cx = W >> 1, bottom = Math.min(c.panelTop - 2, Math.round(c.centerY) + 104), top = Math.max(3, bottom - 200);
-    const hw = Math.min(112, Math.floor(W * 0.3));
+    const hw = Math.min(112, Math.floor(W * 0.3)), hmd = c.jet.def.hud.ladder === 'hmd';
     const P = d => cam.project(add(cam.p, mul(d, 1000)));
-    pc.setClip(cx - hw + pc.ox, top + 26 + pc.oy, cx + hw + 1 + pc.ox, bottom + pc.oy);
+    // F-35: no HUD glass; the helmet display draws across the whole view and turns with the head
+    if (hmd) pc.setClip(pc.ox, pc.oy, W + pc.ox, c.panelTop + pc.oy);
+    else pc.setClip(cx - hw + pc.ox, top + 26 + pc.oy, cx + hw + 1 + pc.ox, bottom + pc.oy);
     // pitch ladder
     const az = Math.atan2(cam.F[0], -cam.F[2]);
     const dirAt = (a, el) => [Math.sin(a) * Math.cos(el), Math.sin(el), -Math.cos(a) * Math.cos(el)];
@@ -5427,7 +6152,10 @@ class Hud {
       const [x, y] = v;
       pc.circle(x, y, 3, H); pc.hline(x - 8, x - 4, y, H); pc.hline(x + 4, x + 8, y, H); pc.vline(x, y - 6, y - 4, H);
     }
-    pc.setClip(cx - hw + pc.ox, top + pc.oy, cx + hw + 1 + pc.ox, bottom + pc.oy);
+    if (c.game) this.sight.draw(pc, c, H, Hud.funnelOn(c.game));
+    if (b) Hud.ils(pc, b[0], b[1], H, FlightOperations.ils(c.jet, c.world));
+    if (hmd) pc.setClip(pc.ox, pc.oy, W + pc.ox, c.panelTop + pc.oy);
+    if (!hmd) pc.setClip(cx - hw + pc.ox, top + pc.oy, cx + hw + 1 + pc.ox, bottom + pc.oy);
     // heading tape
     const ty = top + 3;
     for (let d = Math.ceil(tel.hdg - 26); d <= tel.hdg + 26; d++) {
@@ -5468,10 +6196,10 @@ class CanopyFrame {
     const W = c.W, cx = W >> 1, pt = c.panelTop, hw = Math.min(112, Math.floor(W * 0.3));
     for (const s of [-1, 1]) {
       const x0 = cx + s * (hw + 30), x1 = cx + s * (hw + 110);
-      for (let t = 0; t < 6; t++) pc.line(x0 + s * t, pt, x1 + s * t, 0, PAL.frame);
-      pc.line(x0 - s, pt, x1 - s, 0, PAL.frameHi);
-      pc.line(x0 + s * 6, pt, x1 + s * 6, 0, PAL.plateLo);
-      pc.vline(cx + s * (hw + 2), Math.max(3, Math.min(pt - 2, Math.round(c.centerY) + 104) - 170), pt, PAL.frameHi);   // HUD combiner edges
+      // one-piece bubble canopies (F-16, F-22, F-35): no bow in front, only the canopy rails low at the sides
+      for (let t = 0; t < 3; t++) pc.line(x0 + s * (t + 40), pt, x0 + s * (t + 120), pt - 34, PAL.frame);
+      pc.line(x0 + s * 39, pt, x0 + s * 119, pt - 34, PAL.frameHi);
+      if (c.jet.def.hud.ladder !== 'hmd') pc.vline(cx + s * (hw + 2), Math.max(3, Math.min(pt - 2, Math.round(c.centerY) + 104) - 170), pt, PAL.frameHi);   // HUD combiner edges (none on the F-35)
     }
   }
 }
@@ -5509,15 +6237,18 @@ class Overlay {
     if(s.game?.ejection.active){
       const e=s.game.ejection;pc.frect(this.W/2-90,30,180,26,PAL.face);pc.text(e.phase,this.W/2,35,PAL.amber,1);pc.text('AIRCRAFT LOST / PILOT EJECTED',this.W/2,46,PAL.white,1);this.ctx.putImageData(this.img,0,0);return;
     }
-    if(this.aircraftId!==s.jet.def.id){this.aircraftId=s.jet.def.id;this.panel=this.aircraftId==='f16'?new CockpitPanel():new DigitalCockpitPanel(this.aircraftId);this.panel.layout(this.W,this.PH);}
+    if(this.aircraftId!==s.jet.def.id){this.aircraftId=s.jet.def.id;this.panel=(COCKPIT_PANELS[this.aircraftId]||(()=>new CockpitPanel()))();this.panel.layout(this.W,this.PH);}
     const k = s.cockpit;
     if (k > 0.001) {
       const e = smoother(k), top = Math.round(this.H - this.PH * e);
       const ctx = { ...s, W: this.W, H: this.H, panelTop: top };
-      pc.alpha = e; this.frame.draw(pc, ctx);
-      if (k > 0.85) { pc.alpha = (k - 0.85) / 0.15; this.hud.draw(pc, ctx); }
+      // padlocking: the canopy frame and panel slide out of view; a HUD stays on the nose, an HMD stays with the head
+      const away = s.away || 0, hmd = s.jet.def.hud.ladder === 'hmd';
+      pc.alpha = e * (1 - away); if (pc.alpha > 0.02) this.frame.draw(pc, ctx);
+      if (k > 0.85) { pc.alpha = (k - 0.85) / 0.15 * (hmd ? 1 : 1 - away); if (pc.alpha > 0.02) this.hud.draw(pc, ctx); }
+      pc.alpha = 1 - away;
+      if (pc.alpha > 0.02) this.panel.draw(pc, ctx, top);
       pc.alpha = 1;
-      this.panel.draw(pc, ctx, top);
     }
     if(s.game?.state==='play')this.combatHud.draw(pc,s);
     this.cursor.draw(pc, s.cursor);
@@ -5643,6 +6374,7 @@ class AudioEngine {
     bus.on('roll', () => this.swish());
     bus.on('hardturn', () => this._burst(0.7, 380, 1300, 0.1));
     bus.on('flyby', e => this.flyby(e.dist));
+    bus.on('flare', e => this.flarePop(e.dist ?? 0));
     bus.on('missile:armed', () => this.blip(880, 0.05));
     bus.on('missile:empty', () => this.blip(220, 0.08));
   }
@@ -5744,6 +6476,8 @@ class AudioEngine {
   }
   // an aircraft passing close by: the roar sweeps down in pitch (Doppler)
   flyby(dist) { const k = clamp(1 - dist / 220, 0.15, 1); this._burst(1.4, 2600, 260, 0.35 * k, 'bandpass'); this._thump(110, 45, 1.1, 0.25 * k); }
+  // a flare cartridge firing: a sharp pop and the hiss of the pellet lighting
+  flarePop(dist) { const k = 1 / (1 + dist / 120); this._thump(620, 180, 0.07, 0.35 * k); this._burst(0.35, 4200, 1600, 0.16 * k, 'highpass'); }
   swish() { this._burst(0.9, 500, 1900, 0.12); }
   blip(f, d) { if (!this.ctx || !this.on) return; this._thump(f, f * 0.98, d, 0.05); }
 }
@@ -5997,7 +6731,7 @@ function registerCoreScreens(menu, app) {
       const fields=active==='display'?[
         field('Pixel style','visualStyle',[['clean','Clean pixels'],['classic','Classic dither']],'Clean pixels reduces stippling, water shimmer and impact flashes.'),
         field('Graphics quality','quality',[['low','Low'],['medium','Medium'],['high','High']],'Lower quality reduces the distance at which scenery is drawn.'),
-        field('Internal resolution','res',[['auto','Automatic'],['fine','Fine'],['standard','Standard'],['coarse','Coarse']],'Adjusts the game view. Menus remain sharp.'),
+        field('Internal resolution','res',[['auto','Automatic'],['fine','Fine'],['standard','Standard'],['coarse','Coarse']],'Automatic and Fine render at the fine resolution and step down only while the frame rate drops below 50 fps, then return. Menus remain sharp.'),
         h('section',{class:'setting-field'},h('p',{class:'mlabel'},'Fullscreen'),h('button',{type:'button',class:'mbtn',onclick:()=>app.toggleFullscreen()},'TOGGLE FULLSCREEN'),h('p',{class:'hint'},app.input.label('fullscreen')+' also toggles fullscreen during flight.')),
         h('section',{class:'setting-field'},h('p',{class:'mlabel'},'Input & key bindings'),h('button',{type:'button',class:'mbtn',onclick:()=>menu.show('controls',()=>menu.show('settings',back))},'CONTROLS & KEY BINDINGS'),h('p',{class:'hint'},'Choose a mouse, trackpad or keyboard preset.'))
       ]:active==='audio'?[
@@ -6122,7 +6856,7 @@ function registerControlScreen(menu,app) {
         h('p',{class:'hint binding-instructions'},'Select a key, then press its replacement. Duplicate keys are rejected. Esc cancels. Letter keys use their physical positions, including with a Korean layout.'),
         h('div',{class:'binding-columns'},
           bindingGroup('Flight & camera',['left','right','climb','dive','boost','hardTurn','roll','center','view']),
-          bindingGroup('Weapons & wingmen',['fire','cannon','flare','target','tactical','form','engage','break']),
+          bindingGroup('Weapons & wingmen',['fire','cannon','look','flare','target','tactical','form','engage','break']),
           bindingGroup('Aircraft & system',['engine','throttleUp','throttleDown','brakes','gear','approach','assist','sound','fullscreen'])));
       else body.replaceChildren(h('div',{class:'guide-grid'},
         ...[
@@ -6149,14 +6883,14 @@ class PerfGovernor {
     if (this.locked || document.hidden) return;
     if (this.cool > 0) { this.cool -= dt; return; }
     this.acc += dt; this.n++;
-    if (this.acc < 1.5) return;
+    if (this.acc < CFG.perf.window) return;
     const avg = this.acc / this.n;
     this.acc = 0; this.n = 0;
     const p = CFG.perf;
     if (avg > p.slow && this.level < p.maxLevel) { this.level++; this.good = 0; this.cool = 2.5; this.onChange(this.level); }
     else if (avg < p.fast) {
-      this.good += 1.5;
-      if (this.good > 20 && this.level > 0) { this.level--; this.good = 0; this.cool = 2.5; this.onChange(this.level); }
+      this.good += CFG.perf.window;
+      if (this.good > CFG.perf.recover && this.level > 0) { this.level--; this.good = 0; this.cool = 2.5; this.onChange(this.level); }
     } else this.good = 0;
   }
 }
@@ -6218,7 +6952,8 @@ class Game {
     this.ui.missiles(this.missiles.ready);
   }
   key(action) {return this.input?.label(action)||keyLabel(DEFAULT_BINDINGS[action]);}
-  setSize(W, H, PH) { this.W = W; this.H = H; this.PH = PH; this.controls.cursor = [W / 2, H / 2]; }
+  // W x H: HUD, cockpit and steering units; GW x GH: the 3D view's pixels
+  setSize(W, H, PH, GW = W, GH = H) { this.W = W; this.H = H; this.PH = PH; this.GW = GW; this.GH = GH; this.controls.cursor = [W / 2, H / 2]; }
   get centerY() { const c = this.rig.cam; return this.H * (0.5 - (c ? c.shift : 0) / 2); }
   start() { if (this.state !== 'play') { this.state = 'play'; this.ui.start(); this.ui.autopilot(this.auto); } }
   cycleView() {
@@ -6265,6 +7000,7 @@ class Game {
       this.ejection.update(dt,this);this.flash=Math.max(0,this.flash-dt*5);this.shake=Math.max(0,this.shake-dt*1.6);this._shocks(dt);this.audio.update(this.jet,false,0);return;
     }
     const ctx = { controls: this.controls, W: this.W, H: this.H, centerY: this.centerY, jetScreen: this.jetScreen, time: this.time, cockpitShift: this.PH / this.H };
+    ctx.look = this.controls.look && this.combat.target?.health > 0 ? (this.combat.target.jet || this.combat.target).p : null;
     this._protection();
     this.jet.update(dt, this.ops.command(dt, this.boundaryCommand(this.controls.keyboardSteering ? {turn:this.controls.turn*(this.controls.keyboardSens||0.8),climb:this.controls.climb*(this.controls.keyboardSens||0.8)} : this.pilot().command(this.jet, ctx))), this.controls.boost && this.state === 'play', this.world);
     if(this.state==='play'&&this.jet.health<=0)this.ejection.start(this.jet.crash?.reason||'AIRCRAFT DESTROYED');
@@ -6299,7 +7035,10 @@ class Game {
 
   frame() {
     const raw = this.rig.cam, sh = this.shake * this.shake;
-    const cam = cameraView(sh > 0 ? { ...raw, p: add(raw.p, [rnd(-1, 1) * sh * 0.8, rnd(-1, 1) * sh * 0.8, rnd(-1, 1) * sh * 0.8]) } : raw, this.W, this.H);
+    const view = sh > 0 ? { ...raw, p: add(raw.p, [rnd(-1, 1) * sh * 0.8, rnd(-1, 1) * sh * 0.8, rnd(-1, 1) * sh * 0.8]) } : raw;
+    // the 3D view may render finer than the HUD/cockpit layer: one camera per resolution
+    const cam = cameraView(view, this.W, this.H);
+    this.ovCam = cam;
     const inside = this.rig.amount('cockpit');
     const jetVisible = inside < 0.6 && !this.ejection.active;
     const j = this.jet;
@@ -6310,11 +7049,11 @@ class Game {
     this.scorchBuf.fill(-1); this.foamBuf.fill(-1);
     this.lines.clear();
     const f = {
-      cam, time: this.time, jetVisible, glow: j.ab * 0.75 + 0.25, ab: j.ab, flash: this.flash, sunScr,
+      cam: this.GW ? cameraView(view, this.GW, this.GH) : cam, time: this.time, jetVisible, glow: j.ab * 0.75 + 0.25, ab: j.ab, flash: this.flash, sunScr,
       cloudOff: [(this.time * 2.2) % CFG.world.CTILE, (this.time * 0.9) % CFG.world.CTILE],
       jetInv: j.inverseModel(), meshes: [], plumes: [], particles: this.particles, lines: this.lines,
       scorch: this.scorchBuf, foam: this.foamBuf, blastLight: [0, 0, 0, 0], drawDist: CFG.world.drawDist,
-      jetPos: j.rp, shadowCaster: this.ejection.active?[]:[{ mesh: this.lib.get(this.aircraftId).body, model: j.model() }],
+      jetPos: j.rp, shadowCaster: this.ejection.active?[]:aircraftParts(this.lib, this.aircraftId, j.model(), j),   // body, lowered gear and open bay doors
     };
     if (jetVisible) {
       for (const part of aircraftParts(this.lib, this.aircraftId, j.model(), j)) { part.livery = j.livery; f.meshes.push(part); }
@@ -6337,7 +7076,7 @@ class Game {
     tel.auto = this.auto;
     const mode = this.rig.blend < 1 ? '' : this.rig.mode;
     return {
-      game: this, cockpit: this.rig.amount('cockpit'), cam, tel, jet: this.jet, world: this.world, time: this.time, dt: this._dt || 0.016,
+      game: this, cockpit: this.rig.amount('cockpit'), away: this.cockpitCam.away, cam, tel, jet: this.jet, world: this.world, time: this.time, dt: this._dt || 0.016,
       missiles: this.missiles.ready, centerY: this.centerY,
       cursor: { show: this.state === 'play' && this.controls.cursorActive, x: this.controls.cursor[0], y: this.controls.cursor[1],
         mode, auto: this.auto, cx: Math.round(this.W / 2), cy: Math.round(this.centerY) },
@@ -6348,7 +7087,7 @@ class Game {
     this._dt = dt;
     const f = this.frame();
     this.renderer.render(f);
-    this.overlay.draw(this.overlayState(f.cam));
+    this.overlay.draw(this.overlayState(this.ovCam || f.cam));
   }
 }
 
@@ -6382,7 +7121,8 @@ class App {
         plume: new Mesh(gl, WeaponModels.buildPlume(), [[0, 3], [1, 2]]),
       };
       this.worldPass = new WorldPass(data, this.env);
-      for (const pass of [new JetShadowPass(), this.worldPass, new CityPass(data.inst, this.env), new LightPass(data.lights, this.env),
+      const cityPass = new CityPass(data.inst, this.env);
+      for (const pass of [new JetShadowPass(), new SunShadowPass(cityPass), this.worldPass, cityPass, new LightPass(data.lights, this.env),
         new MeshPass(this.env), new PlumePass(meshes.plume), new ParticlePass(), new LinePass(), new CompositePass()]) this.renderer.add(pass);
       this.world = new World(data, CFG.world);
       this.overlay = new Overlay(this.ovCanvas);
@@ -6432,19 +7172,25 @@ class App {
   resize() {
     const dpr = this.dpr = window.devicePixelRatio || 1;
     const dw = Math.max(1, Math.round(innerWidth * dpr)), dh = Math.max(1, Math.round(innerHeight * dpr));
-    let s = Math.max(1, Math.ceil(dh / CFG.render.targetHeight)) + this.perf.level;
-    if (Math.ceil(dw / s) < CFG.render.minWidth) s = Math.max(1, Math.floor(dw / CFG.render.minWidth)) + this.perf.level;
-    s = Math.min(s, Math.max(1, Math.floor(dw / Math.min(CFG.render.minWidth, dw))));
-    const W = Math.ceil(dw / s), H = Math.ceil(dh / s);
-    this.scale = s;
-    for (const c of [this.glCanvas, this.ovCanvas]) { c.style.width = (W * s / dpr) + 'px'; c.style.height = (H * s / dpr) + 'px'; }
-    if (W === this.W && H === this.H) return;
-    this.W = W; this.H = H;
-    this.glCanvas.width = W; this.glCanvas.height = H;
+    // two integer pixel scales: the HUD / cockpit layer keeps its size, the 3D view renders as fine as the setting
+    // allows and the frame-rate governor coarsens only the 3D view
+    const fit = (target, level) => {
+      let s = Math.max(1, Math.ceil(dh / target)) + level;
+      if (Math.ceil(dw / s) < CFG.render.minWidth) s = Math.max(1, Math.floor(dw / CFG.render.minWidth)) + level;
+      return Math.min(s, Math.max(1, Math.floor(dw / Math.min(CFG.render.minWidth, dw))));
+    };
+    const s = fit(CFG.render.uiHeight, 0), gs = Math.min(fit(CFG.render.targetHeight, this.perf.level), s + CFG.perf.maxLevel);
+    const W = Math.ceil(dw / s), H = Math.ceil(dh / s), GW = Math.ceil(dw / gs), GH = Math.ceil(dh / gs);
+    this.scale = s; this.glScale = gs;
+    this.ovCanvas.style.width = (W * s / dpr) + 'px'; this.ovCanvas.style.height = (H * s / dpr) + 'px';
+    this.glCanvas.style.width = (GW * gs / dpr) + 'px'; this.glCanvas.style.height = (GH * gs / dpr) + 'px';
+    if (W === this.W && H === this.H && GW === this.GW && GH === this.GH) return;
+    this.W = W; this.H = H; this.GW = GW; this.GH = GH;
+    this.glCanvas.width = GW; this.glCanvas.height = GH;
     const PH = clamp(Math.round(H * 0.36), 116, 132);
-    this.renderer.resize(W, H);
+    this.renderer.resize(GW, GH);
     this.overlay.resize(W, H, PH);
-    this.game.setSize(W, H, PH);
+    this.game.setSize(W, H, PH, GW, GH);
   }
   loop(now) {
     requestAnimationFrame(t => this.loop(t));
@@ -6493,7 +7239,8 @@ class App {
     this.ui.controlHints(this.input);
     g.traffic.enabled=s.traffic;g.controls.sens=s.sens;g.controls.invertY=s.invertY;this.audio.settings=s;
     CFG.render.dither=s.visualStyle==='classic'?1:0;
-    CFG.render.targetHeight={fine:900,standard:540,coarse:360}[s.res]||540;
+    // Automatic starts at the fine resolution; PerfGovernor steps it down only while frames are slow
+    CFG.render.targetHeight={auto:900,fine:900,standard:540,coarse:360}[s.res]||900;
     CFG.world.drawDist={low:5500,medium:7500,high:9000}[s.quality]||9000;
     this.resize();
     if(this.env.timeId!==s.time||this.env.weatherId!==s.weather)this.setEnvironment(s.time,s.weather).catch(e=>this.game.combat.message(e.message));
@@ -6558,7 +7305,7 @@ class App {
         const j = g.jet;
         return { minClearance: minAlt, maxG, particles: g.particles.n, pos: j.p.map(v => Math.round(v)), nan: j.p.some(v => !Number.isFinite(v)) };
       },
-      state: () => ({ W: app.W, H: app.H, scale: app.scale, level: app.perf.level, mode: g.rig.mode, pos: g.jet.p, alt: g.jet.p[1], ralt: g.jet.ralt, speed: g.jet.speed, G: g.jet.G, missiles: g.missiles.readyCount, flying: g.missiles.flying.length, blasts: g.impacts.blasts.length, particles: g.particles.n, blastAt: g.impacts.blasts.length ? cameraView(g.rig.cam, app.W, app.H).project(g.impacts.blasts[g.impacts.blasts.length - 1].p) : null }),
+      state: () => ({ W: app.W, H: app.H, GW: app.GW, GH: app.GH, scale: app.scale, glScale: app.glScale, level: app.perf.level, mode: g.rig.mode, pos: g.jet.p, alt: g.jet.p[1], ralt: g.jet.ralt, speed: g.jet.speed, G: g.jet.G, missiles: g.missiles.readyCount, flying: g.missiles.flying.length, blasts: g.impacts.blasts.length, particles: g.particles.n, blastAt: g.impacts.blasts.length ? cameraView(g.rig.cam, app.W, app.H).project(g.impacts.blasts[g.impacts.blasts.length - 1].p) : null }),
     };
   }
 }
