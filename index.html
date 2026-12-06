@@ -289,7 +289,6 @@ function sstep(a, b, x) { var t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 :
 function mixf(a, b, t) { return a + (b - a) * t; }
 function rectMask(x, z, x0, x1, z0, z1, soft) { return sstep(x0 - soft, x0, x) * sstep(x1 + soft, x1, x) * sstep(z0 - soft, z0, z) * sstep(z1 + soft, z1, z); }
 function rng(seed) { var s = seed >>> 0; return function () { s = (s + 0x6D2B79F5) >>> 0; var t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-
 // ---- zones (shared with the shaders and the game) ----
 var Z = { WATER: 0, NATURE: 1, FARM: 2, AIRBASE: 3, DOWNTOWN: 4, APART: 5, RESID: 6, COMM: 7, IND: 8, PORT: 9, PARK: 10, TIDAL: 11, RANGE: 12, TOWN: 13, RIVERPARK: 14, STADIUM: 15, BASE: 16 };
 // street grid per zone: [spacing m, street width m]
@@ -299,7 +298,6 @@ var S = { APART: 1, GLASS: 2, HOUSE: 3, SHOP: 4, FACTORY: 5, WAREHOUSE: 6, CONTA
   CRANE: 15, DECK: 16, PIER: 17, RADAR: 18, PYLON: 19, LANDMARK: 20, STAND: 21, STATION: 22, COTTAGE: 23, WALL: 24, HULL: 25, ROOF: 26, TARGET: 27, TRUCK: 28, PORTAL: 29, OFFICE: 30, STEEL: 32, MILVEH: 33, HELIPAD: 34, RUNWAY: 35, WARSHIP: 36 };
 // meshes for instanced props
 var MESH = { BOX: 0, ARCH: 1, DOME: 2, CYL: 3, PYLON: 4, HULL: 5, TRUSS: 6 };
-
 // ---- layout ----
 // a polyline with extra points so no segment is longer than `step`
 function densify(pts, step) {
@@ -324,8 +322,6 @@ function catmull(ctrl, step) {
   out.push(ctrl[ctrl.length - 1].slice());
   return out;
 }
-var LAY = null;
-function lay() { return LAY || (LAY = buildLayout()); }
 // Seoul, projected from latitude / longitude: 1 km on the ground is 360 m east-west and 324 m north-south here
 // (heights stay true), with Yongsan by the Han River near (8400, 8150). x east, z south.
 function geo(lat, lon) { return [8400 + (lon - 126.975) * 31752, 8150 - (lat - 37.522) * 36000]; }
@@ -347,7 +343,6 @@ var YEOUIDO = [[37.53458, 126.90978], [37.52648, 126.91214], [37.51979, 126.9170
   [37.51771, 126.94131], [37.51946, 126.94431], [37.52083, 126.94357], [37.52844, 126.93453], [37.53148, 126.92961], [37.53393, 126.92266],
   [37.53598, 126.91187], [37.53523, 126.91027]];
 var YEOUIDO_SOUTH = 8;   // YEOUIDO[0..7] is the south shore, west tip to east tip
-
 // Seoul landmarks: shapes simplified; positions and heights from public figures.
 // [name, lat, lon, parts [[mesh, style, dx, dy, dz, yaw, w, h, d, color]], footprint [w, d, yaw] | null, light height, where]
 // dx / dz / yaw are in the landmark's own frame (turned by the footprint yaw). Every landmark stands on dry land and
@@ -408,7 +403,6 @@ var SEOUL_LANDMARKS = [
   ['Magic Island (Lotte World)', 37.5096, 127.1000, [[MESH.CYL, S.WALL, 0, -4, 0, 0, 40, 6.5, 40, 0], [MESH.BOX, S.COTTAGE, 0, 2.5, 0, 0, 22, 12, 16, 3],
     [MESH.CYL, S.LANDMARK, 0, 2.5, 0, 0, 10, 44, 10, 0], [MESH.CYL, S.LANDMARK, -10, 2.5, 8, 0, 7, 30, 7, 0], [MESH.CYL, S.LANDMARK, 10, 2.5, -8, 0, 7, 32, 7, 0]], null, 47, { lake: 0, u: -0.4, v: 0.1 }],
 ];
-
 // Major military installations in and around Seoul, all services. Where they are and how big comes from
 // OpenStreetMap (landuse=military, aeroway; © OpenStreetMap contributors, ODbL): the fence is scaled to this map like
 // everything else and turned to the real compound's long axis. What stands inside is a generic plan for the kind of
@@ -438,92 +432,6 @@ var SEOUL_BASES = [
   // Army Special Warfare Command and the 707th Special Mission Group: Icheon, south-east of this map
   ['ROK Army Special Warfare Command (stand-in)', 'SWC', 37.27515, 127.36502, 'sf', 260, 200, 0.6, 1028258141, { branch: 'sof', at: [13950, 11050], offmap: 'Icheon' }],
 ];
-// What stands inside each kind of compound, in its own frame: x along the long side w, z across it, the gate in
-// the middle of the +z fence. Parts are [mesh, style, dx, dy, dz, yaw, w, h, d, color] as for the landmarks.
-function basePlan(kind, w, d, b) {
-  var P = [], hw = w / 2, hd = d / 2, gate = 16, side = (w - gate) / 2;
-  var box = function (st, x, z, bw, bh, bd, col, dy) { P.push([MESH.BOX, st, x, dy || 0, z, 0, bw, bh, bd, col || 0]); };
-  var slab = function (st, x, z, bw, bd, top) { P.push([MESH.BOX, st, x, (top || 0.25) - 0.5, z, 0, bw, 1.5, bd, 0]); };   // flat paving, its top `top` m up
-  var barracks = function (n, x, z0, dz) { for (var i = 0; i < n; i++) box(S.BASE, x, z0 + i * dz, Math.min(48, w * 0.24), 12, 13, 0); };
-  var motorPool = function (n, x, z0, dz) {   // vehicle sheds, each with a row of vehicles parked in front
-    for (var i = 0; i < n; i++) {
-      var sz = z0 + i * dz, sw = Math.min(64, w * 0.26);
-      box(S.WAREHOUSE, x, sz, sw, 7, 16, 1);
-      for (var v = 0; v < Math.floor(sw / 9); v++) box(S.MILVEH, x - sw / 2 + 4.5 + v * 9, sz + 14, 3.4, 2.6, 7, 0, 1);
-    }
-  };
-  var helipad = function (x, z) { slab(S.HELIPAD, x, z, 22, 22, 0.35); };
-  var dome = function (x, z) { box(S.BASE, x, z, 12, 5, 12); P.push([MESH.DOME, S.RADAR, x, 4, z, 0, 12, 12, 12, 0]); };
-  // fence, gate pillars, guard post, the drive in and the flagpole
-  P.push([MESH.BOX, S.WALL, 0, 0, -hd, 0, w, 3, 1.2, 0], [MESH.BOX, S.WALL, -hw, 0, 0, 0, 1.2, 3, d, 0], [MESH.BOX, S.WALL, hw, 0, 0, 0, 1.2, 3, d, 0],
-    [MESH.CYL, S.PYLON, -gate / 2 - 9, 0, hd - 9, 0, 0.5, 18, 0.5, 0]);
-  if (kind !== 'naval') {   // the gate side (a fleet base is open to its piers there)
-    P.push([MESH.BOX, S.WALL, -(gate + side) / 2, 0, hd, 0, side, 3, 1.2, 0], [MESH.BOX, S.WALL, (gate + side) / 2, 0, hd, 0, side, 3, 1.2, 0],
-      [MESH.BOX, S.WALL, -gate / 2 - 1.2, 0, hd, 0, 2.4, 5, 2.4, 0], [MESH.BOX, S.WALL, gate / 2 + 1.2, 0, hd, 0, 2.4, 5, 2.4, 0]);
-    box(S.BASE, gate / 2 + 6, hd - 6, 6, 4, 5);
-  }
-  if (kind !== 'airbase') slab(S.WALL, 0, hd * 0.55, 12, hd * 0.9);
-  if (kind === 'hq') {                 // a command headquarters
-    box(S.OFFICE, 0, -hd + 45, 80, 24, 32, 4); box(S.BASE, -72, -hd + 45, 40, 14, 22); box(S.BASE, 72, -hd + 45, 40, 14, 22);
-    slab(S.WALL, 0, 5, 120, 70); box(S.BASE, 0, -38, 28, 4, 6);
-    barracks(5, -hw + 50, -hd + 100, 34); motorPool(3, hw - 55, -hd + 100, 40);
-    helipad(hw - 30, -hd + 30); dome(-hw + 24, -hd + 24);
-  } else if (kind === 'ministry') {    // the defence ministry and the joint staff: two office blocks, an annex, a pad
-    box(S.OFFICE, 35, -12, 60, 46, 28, 0); box(S.OFFICE, -45, -14, 50, 40, 26, 5); box(S.BASE, -62, 32, 40, 10, 16);
-    helipad(hw - 22, hd - 24);
-  } else if (kind === 'academy') {     // a military academy: parade field with its stand, cadet halls, classrooms
-    box(S.OFFICE, 0, -hd + 40, 64, 20, 26, 0); box(S.STAND, 0, -33, 60, 8, 10);
-    for (var i = 0; i < 4; i++) box(S.BASE, -hw + 70, -hd + 60 + i * 40, 70, 20, 16);
-    for (var i = 0; i < 3; i++) box(S.OFFICE, hw - 70, -hd + 60 + i * 50, 70, 18, 22, 1);
-    box(S.WAREHOUSE, -hw + 70, hd - 50, 50, 14, 36, 1); box(S.COTTAGE, hw - 70, hd - 45, 40, 10, 24, 3);
-    helipad(-hw + 150, hd - 40);
-  } else if (kind === 'guard') {       // a guard unit: HQ and two barracks
-    box(S.BASE, 0, -hd + 14, 34, 12, 14); box(S.BASE, -22, 6, 28, 10, 11); box(S.BASE, 22, 6, 28, 10, 11);
-  } else if (kind === 'sf') {          // airborne special forces: barracks, a jump tower, pads
-    box(S.BASE, 0, -hd + 30, w > 240 ? 70 : 50, w > 240 ? 20 : 14, 20); barracks(4, -hw + 40, -hd + 70, 30);
-    P.push([MESH.BOX, S.PYLON, hw - 40, 0, 0, 0, 8, 34, 8, 0], [MESH.BOX, S.STEEL, hw - 40, 34, 0, 0, 12, 1, 12, 0]);
-    helipad(hw - 28, -hd + 28); helipad(hw - 28, -hd + 56); motorPool(1, 20, 30, 0);
-  } else if (kind === 'aviation') {    // army aviation: apron with a row of pads, hangars, tower, fuel
-    slab(S.WALL, -15, 18, w - 70, 70);
-    for (var i = 0; i < 4; i++) helipad(-80 + i * 40, 32);
-    for (var i = 0; i < 3; i++) P.push([MESH.ARCH, S.HANGAR, -70 + i * 50, -0.5, -hd + 30, 0, 40, 14, 34, 0]);
-    box(S.TOWER, hw - 25, -hd + 25, 6, 18, 6); P.push([MESH.BOX, S.CAB, hw - 25, 18, -hd + 25, 0, 9, 4, 9, 0]);
-    box(S.BASE, hw - 28, 10, 30, 10, 14);
-    for (var i = 0; i < 2; i++) P.push([MESH.CYL, S.TANK, hw - 40 + i * 14, 0, hd - 30, 0, 9, 7, 9, 0]);
-  } else if (kind === 'sam') {         // a surface-to-air battery: launchers, the multifunction radar, fire control
-    box(S.BASE, 0, -hd + 18, 30, 10, 12); box(S.BASE, -hw + 30, -hd + 18, 26, 8, 11);
-    for (var i = 0; i < 4; i++) { var lx = -hw + 34 + i * 26; box(S.MILVEH, lx, -6, 3.4, 3, 12, 0, 1); box(S.MILVEH, lx, -7, 3, 2.4, 8, 0, 3.6); }   // launcher trucks and their canisters
-    box(S.MILVEH, hw - 34, -14, 3.4, 3, 10, 0, 1); P.push([MESH.BOX, S.RADAR, hw - 34, 3.8, -18, 0, 6, 6, 1, 0]);   // the radar array, standing up
-    box(S.MILVEH, hw - 34, 16, 3.4, 3, 9, 0, 1); dome(-hw + 22, hd - 26);
-  } else if (kind === 'navy') {        // a navy shore unit: its hall, HQ and quarters
-    box(S.OFFICE, -hw * 0.4, -hd + 22, 40, 26, 28, 1); box(S.BASE, hw * 0.35, -hd + 16, 30, 10, 14); box(S.BASE, hw * 0.35, 6, 30, 10, 11);
-  } else if (kind === 'naval') {       // a fleet base on the quay: piers, two destroyers and a frigate, HQ and stores
-    box(S.OFFICE, 0, -hd + 70, 80, 20, 28, 0); box(S.BASE, -hw + 90, -hd + 70, 60, 12, 16); box(S.BASE, hw - 90, -hd + 70, 60, 12, 16);
-    for (var i = 0; i < 2; i++) box(S.WAREHOUSE, -150 + i * 300, 60, 90, 12, 40, 1);
-    for (var i = 0; i < 3; i++) P.push([MESH.CYL, S.TANK, hw - 70 + i * 22, 0, -40, 0, 16, 12, 16, 0]);
-    helipad(-hw + 60, 40);
-    [-150, 150].forEach(function (px) { P.push([MESH.BOX, S.PIER, px, -5, hd + 98, 0, 16, 6, 196, 0]); });
-    var ship = function (x, z, yaw, len, beam, house) {   // hull, deckhouse and mast (bow toward +z)
-      P.push([MESH.HULL, S.WARSHIP, x, -7, z, yaw, beam, 13, len, 0]);
-      var fx = Math.sin(yaw), fz = Math.cos(yaw);
-      P.push([MESH.BOX, S.WARSHIP, x - fx * len * 0.06, 5, z - fz * len * 0.06, yaw, beam * 0.62, house, len * 0.24, 0]);
-      P.push([MESH.BOX, S.PYLON, x - fx * len * 0.02, 5 + house, z - fz * len * 0.02, yaw, 3, 14, 3, 0]);
-    };
-    ship(-150 + 8 + 14, hd + 105, 0, 166, 21, 12);   // KDX-III (Sejong the Great class)
-    ship(150 - 8 - 11, hd + 100, 0, 154, 17, 10);    // KDX-II (Chungmugong Yi Sun-sin class)
-    ship(0, hd + 12, Math.PI / 2, 122, 14, 8);       // FFX-II (Daegu class) along the quay
-  } else if (kind === 'marine') {      // a marine division: HQ, barracks, amphibious vehicle park, parade ground, pad
-    box(S.BASE, 0, -hd + 30, 50, 14, 20, 0); slab(S.WALL, 0, 5, 90, 55);
-    barracks(4, -hw + 42, -hd + 70, 30); motorPool(3, hw - 48, -hd + 45, 42);
-    helipad(hw - 26, hd - 30);
-  } else if (kind === 'airbase') {     // an airfield: built from its runways (see airfieldParts)
-  } else {                             // an infantry division: HQ, parade ground, barracks, motor pool
-    box(S.BASE, 0, -hd + 30, 46, 14, 18); slab(S.WALL, 0, 0, 80, 50);
-    barracks(4, -hw + 40, -hd + 70, 30); motorPool(3, hw - 45, -hd + 40, 42);
-    helipad(hw - 25, hd - 30);
-  }
-  return P;
-}
 // Seoul's expressways and trunk roads, its main avenues and the bridges over the Han, from OpenStreetMap
 // (highway = motorway / trunk / primary; © OpenStreetMap contributors, ODbL): each named road's carriageways merged
 // into one line, tunnels left out, simplified to 5 m and put through the same projection as everything else, in
@@ -1183,6 +1091,92 @@ var SEOUL_ROADS = [
   [1, "경춘로", [13836,5223,13755,5261,13729,5284]],
   [1, "경춘로", [13380,5317,13623,5326,13660,5317,13710,5293]]
 ];
+// What stands inside each kind of compound, in its own frame: x along the long side w, z across it, the gate in
+// the middle of the +z fence. Parts are [mesh, style, dx, dy, dz, yaw, w, h, d, color] as for the landmarks.
+function basePlan(kind, w, d, b) {
+  var P = [], hw = w / 2, hd = d / 2, gate = 16, side = (w - gate) / 2;
+  var box = function (st, x, z, bw, bh, bd, col, dy) { P.push([MESH.BOX, st, x, dy || 0, z, 0, bw, bh, bd, col || 0]); };
+  var slab = function (st, x, z, bw, bd, top) { P.push([MESH.BOX, st, x, (top || 0.25) - 0.5, z, 0, bw, 1.5, bd, 0]); };   // flat paving, its top `top` m up
+  var barracks = function (n, x, z0, dz) { for (var i = 0; i < n; i++) box(S.BASE, x, z0 + i * dz, Math.min(48, w * 0.24), 12, 13, 0); };
+  var motorPool = function (n, x, z0, dz) {   // vehicle sheds, each with a row of vehicles parked in front
+    for (var i = 0; i < n; i++) {
+      var sz = z0 + i * dz, sw = Math.min(64, w * 0.26);
+      box(S.WAREHOUSE, x, sz, sw, 7, 16, 1);
+      for (var v = 0; v < Math.floor(sw / 9); v++) box(S.MILVEH, x - sw / 2 + 4.5 + v * 9, sz + 14, 3.4, 2.6, 7, 0, 1);
+    }
+  };
+  var helipad = function (x, z) { slab(S.HELIPAD, x, z, 22, 22, 0.35); };
+  var dome = function (x, z) { box(S.BASE, x, z, 12, 5, 12); P.push([MESH.DOME, S.RADAR, x, 4, z, 0, 12, 12, 12, 0]); };
+  // fence, gate pillars, guard post, the drive in and the flagpole
+  P.push([MESH.BOX, S.WALL, 0, 0, -hd, 0, w, 3, 1.2, 0], [MESH.BOX, S.WALL, -hw, 0, 0, 0, 1.2, 3, d, 0], [MESH.BOX, S.WALL, hw, 0, 0, 0, 1.2, 3, d, 0],
+    [MESH.CYL, S.PYLON, -gate / 2 - 9, 0, hd - 9, 0, 0.5, 18, 0.5, 0]);
+  if (kind !== 'naval') {   // the gate side (a fleet base is open to its piers there)
+    P.push([MESH.BOX, S.WALL, -(gate + side) / 2, 0, hd, 0, side, 3, 1.2, 0], [MESH.BOX, S.WALL, (gate + side) / 2, 0, hd, 0, side, 3, 1.2, 0],
+      [MESH.BOX, S.WALL, -gate / 2 - 1.2, 0, hd, 0, 2.4, 5, 2.4, 0], [MESH.BOX, S.WALL, gate / 2 + 1.2, 0, hd, 0, 2.4, 5, 2.4, 0]);
+    box(S.BASE, gate / 2 + 6, hd - 6, 6, 4, 5);
+  }
+  if (kind !== 'airbase') slab(S.WALL, 0, hd * 0.55, 12, hd * 0.9);
+  if (kind === 'hq') {                 // a command headquarters
+    box(S.OFFICE, 0, -hd + 45, 80, 24, 32, 4); box(S.BASE, -72, -hd + 45, 40, 14, 22); box(S.BASE, 72, -hd + 45, 40, 14, 22);
+    slab(S.WALL, 0, 5, 120, 70); box(S.BASE, 0, -38, 28, 4, 6);
+    barracks(5, -hw + 50, -hd + 100, 34); motorPool(3, hw - 55, -hd + 100, 40);
+    helipad(hw - 30, -hd + 30); dome(-hw + 24, -hd + 24);
+  } else if (kind === 'ministry') {    // the defence ministry and the joint staff: two office blocks, an annex, a pad
+    box(S.OFFICE, 35, -12, 60, 46, 28, 0); box(S.OFFICE, -45, -14, 50, 40, 26, 5); box(S.BASE, -62, 32, 40, 10, 16);
+    helipad(hw - 22, hd - 24);
+  } else if (kind === 'academy') {     // a military academy: parade field with its stand, cadet halls, classrooms
+    box(S.OFFICE, 0, -hd + 40, 64, 20, 26, 0); box(S.STAND, 0, -33, 60, 8, 10);
+    for (var i = 0; i < 4; i++) box(S.BASE, -hw + 70, -hd + 60 + i * 40, 70, 20, 16);
+    for (var i = 0; i < 3; i++) box(S.OFFICE, hw - 70, -hd + 60 + i * 50, 70, 18, 22, 1);
+    box(S.WAREHOUSE, -hw + 70, hd - 50, 50, 14, 36, 1); box(S.COTTAGE, hw - 70, hd - 45, 40, 10, 24, 3);
+    helipad(-hw + 150, hd - 40);
+  } else if (kind === 'guard') {       // a guard unit: HQ and two barracks
+    box(S.BASE, 0, -hd + 14, 34, 12, 14); box(S.BASE, -22, 6, 28, 10, 11); box(S.BASE, 22, 6, 28, 10, 11);
+  } else if (kind === 'sf') {          // airborne special forces: barracks, a jump tower, pads
+    box(S.BASE, 0, -hd + 30, w > 240 ? 70 : 50, w > 240 ? 20 : 14, 20); barracks(4, -hw + 40, -hd + 70, 30);
+    P.push([MESH.BOX, S.PYLON, hw - 40, 0, 0, 0, 8, 34, 8, 0], [MESH.BOX, S.STEEL, hw - 40, 34, 0, 0, 12, 1, 12, 0]);
+    helipad(hw - 28, -hd + 28); helipad(hw - 28, -hd + 56); motorPool(1, 20, 30, 0);
+  } else if (kind === 'aviation') {    // army aviation: apron with a row of pads, hangars, tower, fuel
+    slab(S.WALL, -15, 18, w - 70, 70);
+    for (var i = 0; i < 4; i++) helipad(-80 + i * 40, 32);
+    for (var i = 0; i < 3; i++) P.push([MESH.ARCH, S.HANGAR, -70 + i * 50, -0.5, -hd + 30, 0, 40, 14, 34, 0]);
+    box(S.TOWER, hw - 25, -hd + 25, 6, 18, 6); P.push([MESH.BOX, S.CAB, hw - 25, 18, -hd + 25, 0, 9, 4, 9, 0]);
+    box(S.BASE, hw - 28, 10, 30, 10, 14);
+    for (var i = 0; i < 2; i++) P.push([MESH.CYL, S.TANK, hw - 40 + i * 14, 0, hd - 30, 0, 9, 7, 9, 0]);
+  } else if (kind === 'sam') {         // a surface-to-air battery: launchers, the multifunction radar, fire control
+    box(S.BASE, 0, -hd + 18, 30, 10, 12); box(S.BASE, -hw + 30, -hd + 18, 26, 8, 11);
+    for (var i = 0; i < 4; i++) { var lx = -hw + 34 + i * 26; box(S.MILVEH, lx, -6, 3.4, 3, 12, 0, 1); box(S.MILVEH, lx, -7, 3, 2.4, 8, 0, 3.6); }   // launcher trucks and their canisters
+    box(S.MILVEH, hw - 34, -14, 3.4, 3, 10, 0, 1); P.push([MESH.BOX, S.RADAR, hw - 34, 3.8, -18, 0, 6, 6, 1, 0]);   // the radar array, standing up
+    box(S.MILVEH, hw - 34, 16, 3.4, 3, 9, 0, 1); dome(-hw + 22, hd - 26);
+  } else if (kind === 'navy') {        // a navy shore unit: its hall, HQ and quarters
+    box(S.OFFICE, -hw * 0.4, -hd + 22, 40, 26, 28, 1); box(S.BASE, hw * 0.35, -hd + 16, 30, 10, 14); box(S.BASE, hw * 0.35, 6, 30, 10, 11);
+  } else if (kind === 'naval') {       // a fleet base on the quay: piers, two destroyers and a frigate, HQ and stores
+    box(S.OFFICE, 0, -hd + 70, 80, 20, 28, 0); box(S.BASE, -hw + 90, -hd + 70, 60, 12, 16); box(S.BASE, hw - 90, -hd + 70, 60, 12, 16);
+    for (var i = 0; i < 2; i++) box(S.WAREHOUSE, -150 + i * 300, 60, 90, 12, 40, 1);
+    for (var i = 0; i < 3; i++) P.push([MESH.CYL, S.TANK, hw - 70 + i * 22, 0, -40, 0, 16, 12, 16, 0]);
+    helipad(-hw + 60, 40);
+    [-150, 150].forEach(function (px) { P.push([MESH.BOX, S.PIER, px, -5, hd + 98, 0, 16, 6, 196, 0]); });
+    var ship = function (x, z, yaw, len, beam, house) {   // hull, deckhouse and mast (bow toward +z)
+      P.push([MESH.HULL, S.WARSHIP, x, -7, z, yaw, beam, 13, len, 0]);
+      var fx = Math.sin(yaw), fz = Math.cos(yaw);
+      P.push([MESH.BOX, S.WARSHIP, x - fx * len * 0.06, 5, z - fz * len * 0.06, yaw, beam * 0.62, house, len * 0.24, 0]);
+      P.push([MESH.BOX, S.PYLON, x - fx * len * 0.02, 5 + house, z - fz * len * 0.02, yaw, 3, 14, 3, 0]);
+    };
+    ship(-150 + 8 + 14, hd + 105, 0, 166, 21, 12);   // KDX-III (Sejong the Great class)
+    ship(150 - 8 - 11, hd + 100, 0, 154, 17, 10);    // KDX-II (Chungmugong Yi Sun-sin class)
+    ship(0, hd + 12, Math.PI / 2, 122, 14, 8);       // FFX-II (Daegu class) along the quay
+  } else if (kind === 'marine') {      // a marine division: HQ, barracks, amphibious vehicle park, parade ground, pad
+    box(S.BASE, 0, -hd + 30, 50, 14, 20, 0); slab(S.WALL, 0, 5, 90, 55);
+    barracks(4, -hw + 42, -hd + 70, 30); motorPool(3, hw - 48, -hd + 45, 42);
+    helipad(hw - 26, hd - 30);
+  } else if (kind === 'airbase') {     // an airfield: built from its runways (see airfieldParts)
+  } else {                             // an infantry division: HQ, parade ground, barracks, motor pool
+    box(S.BASE, 0, -hd + 30, 46, 14, 18); slab(S.WALL, 0, 0, 80, 50);
+    barracks(4, -hw + 40, -hd + 70, 30); motorPool(3, hw - 45, -hd + 40, 42);
+    helipad(hw - 25, hd - 30);
+  }
+  return P;
+}
 
 // An airfield at its true size: runways from their ends, a parallel taxiway and the apron west of the western
 // runway's north half, with the wing's buildings behind it. Fills b.rwys and b.parts (world-placed parts
@@ -1233,6 +1227,9 @@ function airfieldLayout(b, o, L) {
   var mx = (lo[0] + hi[0]) / 2, mz = (lo[1] + hi[1]) / 2;
   b.x += mx * c + mz * s; b.z += -mx * s + mz * c; b.w = hi[0] - lo[0] + 80; b.d = hi[1] - lo[1] + 80;
 }
+// the layout is built once per worker (or page) on first use
+var LAY = null;
+function lay() { return LAY || (LAY = buildLayout()); }
 function buildLayout() {
   var L = {};
   L.coast = { cx: 8600, cz: 7300, hx: 6100, hz: 6500, r: 1600 };   // land reaches north to Dobongsan
@@ -1457,7 +1454,6 @@ function districtId(x, z) {
   }
   return id;
 }
-
 // ---- height, forest, hue and zone at one point ----
 function terrainAt(x, z, o) {
   var L = lay(), u = x / TILE, v = z / TILE, c = L.coast;
@@ -1607,7 +1603,6 @@ function sampleH(H, N, x, z) {   // x, z in texel units, bilinear, wrapping
   var a = H[z0 * N + x0], b = H[z0 * N + x1], c = H[z1 * N + x0], d = H[z1 * N + x1];
   return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
 }
-
 // ---- features: roads, rails, bridges, buildings, props, lights, occluders ----
 function genFeatures(H, Zn, N, prog) {
   var L = lay(), cell = TILE / N, NN = N * N;
@@ -2078,7 +2073,6 @@ function genFeatures(H, Zn, N, prog) {
   if (prog) prog(1);
   return { LU: LU, Occ: Occ, M: M, inst: new Float32Array(inst), lights: new Float32Array(lights), lines: new Float32Array(lines), targets: targets, radars: radars, named: named, parked: parked };
 }
-
 // sun horizon height per cell: a point at height y in the cell is sunlit when y is above it.
 // lx, lz: horizontal unit direction toward the sun; tanE: tan(sun elevation)
 function genShadow(O, M, cell, y0, y1, lx, lz, tanE, omax, prog) {
@@ -2146,7 +2140,6 @@ function genCloud(CN) {
   }
   return C;
 }
-
 if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typeof window === 'undefined') {
   self.onmessage = function (e) {
     var m = e.data, p = function (n) { self.postMessage({ type: 'p', n: n }); };
@@ -2171,7 +2164,7 @@ if (typeof module !== 'undefined') module.exports = { genHeight: genHeight, genF
 (() => {
 'use strict';
 // =====================================================================
-// 0. CONFIG — every tunable number lives here
+// CONFIG — every tunable number lives here
 // =====================================================================
 const DEG = Math.PI / 180, TAU = Math.PI * 2;
 const CFG = {
@@ -2200,7 +2193,7 @@ const SUN = sunDir(CFG.sun.az, CFG.sun.el);
 const MPS2KT = 1.94384, M2FT = 3.28084;
 
 // =====================================================================
-// 0b. ENVIRONMENT — time of day and weather, packed into shader uniforms.
+// ENVIRONMENT — time of day and weather, packed into shader uniforms.
 //     Add a new look by adding an entry here; every shader reads it through Environment.uniforms().
 // =====================================================================
 const TIMES_OF_DAY = {
@@ -2262,7 +2255,7 @@ class Environment {
   }
 }
 // =====================================================================
-// 1. MATH
+// MATH
 // =====================================================================
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -2380,7 +2373,7 @@ const LBF = 4.44822;      // newtons per pound-force
 const FT2 = 0.09290304;   // square metres per square foot
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // =====================================================================
-// 2. EVENT BUS — systems talk through events, not through each other
+// EVENT BUS — systems talk through events, not through each other
 // =====================================================================
 class EventBus {
   constructor() { this.handlers = new Map(); }
@@ -2389,7 +2382,7 @@ class EventBus {
 }
 
 // =====================================================================
-// 3. WORLD — generation pipeline (Web Workers with a main-thread fallback) and gameplay queries
+// WORLD — generation pipeline (Web Workers with a main-thread fallback) and gameplay queries
 // =====================================================================
 class WorldGenerator {
   // source: generator script text for the workers; kit: the same functions on this thread
@@ -2539,7 +2532,7 @@ class World {
   }
 }
 // =====================================================================
-// 4. SHADERS — shared GLSL chunks. '#rrggbb' tokens become vec3 literals at compile time (hexToGlsl).
+// SHADERS — shared GLSL chunks. '#rrggbb' tokens become vec3 literals at compile time (hexToGlsl).
 // =====================================================================
 const GLSL_COMMON = `
 uniform float uDither;
@@ -2685,7 +2678,7 @@ function hexToGlsl(src) {
   });
 }
 // =====================================================================
-// 4a. WORLD SHADER — ray-marched height field, land use, water, clouds and sky
+// WORLD SHADER — ray-marched height field, land use, water, clouds and sky
 // =====================================================================
 SH.worldFS = `#version 300 es
 precision highp float;
@@ -3190,7 +3183,7 @@ void main() {
   oM = vec4(0.0);
 }`;
 // =====================================================================
-// 4b. CITY SHADERS — instanced buildings and props, static light points, the aircraft shadow caster
+// CITY SHADERS — instanced buildings and props, static light points, the aircraft shadow caster
 // =====================================================================
 // per vertex: aP (unit-space position), aN (normal); per instance: iA (x, y, z, yaw), iB (w, h, d, style), iC (colour, number, flags, mesh)
 SH.cityVS = `#version 300 es
@@ -3484,7 +3477,7 @@ precision highp float;
 out vec4 o;
 void main() { o = vec4(1.0); }`;
 // =====================================================================
-// 4d. SHADERS — aircraft meshes, plumes, particles, lines and the final composite
+// SHADERS — aircraft meshes, plumes, particles, lines and the final composite
 // =====================================================================
 // ---- flat-shaded meshes (jet, missiles): three tones, splinter camouflage ----
 SH.meshVS = `#version 300 es
@@ -3674,7 +3667,7 @@ void main() {
 }`;
 
 // =====================================================================
-// 4e. HANGAR SHADER — a small ray-traced hangar used behind the aircraft selection turntable
+// HANGAR SHADER — a small ray-traced hangar used behind the aircraft selection turntable
 // =====================================================================
 SH.hangarFS = `#version 300 es
 precision highp float;
@@ -3731,7 +3724,7 @@ void main() {
   oM = vec4(0.0);
 }`;
 // =====================================================================
-// 5. RENDERER — a GL context plus an ordered list of passes.
+// RENDERER — a GL context plus an ordered list of passes.
 //    Every pass implements init(renderer) and draw(renderer, frame).
 // =====================================================================
 class ShaderProgram {
@@ -4325,7 +4318,7 @@ class CompositePass {
 }
 
 // =====================================================================
-// 6. MODELS — mesh building kit, weapon meshes. Aircraft live in 061_aircraft.js.
+// MODELS — mesh building kit, weapon meshes. Aircraft live in 061_aircraft.js.
 // =====================================================================
 // material ids understood by the mesh shader
 const MAT = { PAINT: 0, RADOME: 1, CANOPY: 2, ACCENT: 3, DARK: 4, METAL: 5, GLOW: 6, MSL: 7, SEEKER: 8, GREY: 9,
@@ -4429,7 +4422,65 @@ const WeaponModels = {
 };
 
 // =====================================================================
-// 6b. AIRCRAFT — one definition per type: geometry, flight model, cockpit, HUD, sound, weapons, liveries.
+// TRANSPORTS — parametric models of the transports parked at Seoul Air Base
+// =====================================================================
+// Transports parked at Seoul Air Base (ROKAF 15th Special Missions Wing): the Boeing 747-8i "Code One" and the
+// CN-235. Simple parametric shapes at true size (+z forward, the wheels at y = 0). Sizes are the makers' figures
+// (747-8: 76.3 m long, 68.4 m span; CN-235: 21.4 m long, 25.8 m span); the rest is a likeness.
+const TRANSPORTS = {
+  b747: { name: 'Boeing 747-8i (Code One)', len: 76.3, r: 3.25, span: 68.4, sweep: 37.5, chord: [14, 4], wingZ: 4, high: false, gearH: 2.6, hump: [0.38, 0.86],
+    engines: [[11.6, 2.6], [21.2, -4.5]], er: 1.45, el: 7, fin: 10.5, tail: 22, props: false,
+    livery: { id: 'code1', paint: ['#f1f2f4', '#1e4f9c', '#c9a64a'], pattern: 0 } },
+  cn235: { name: 'CN-235', len: 21.4, r: 1.35, span: 25.8, sweep: 3, chord: [3.0, 1.6], wingZ: 1.2, high: true, gearH: 0.55, hump: null,
+    engines: [[4.0, 1.6]], er: 0.55, el: 4.2, fin: 4.6, tail: 9.0, props: true,
+    livery: { id: 'rokaf', paint: ['#8d939b', '#6e747c', '#c7ccd2'], pattern: 0 } },
+};
+const TransportModels = {
+  build(t) {
+    const mb = new MeshBuilder(), L = t.len, r = t.r, yc = t.gearH + r, N = 14;
+    // fuselage: an upswept tail cone, the barrel and a rounded nose; white above, blue below, a gold cheat line
+    const prof = s => s < 0.2 ? [r * (0.22 + 0.78 * Math.sqrt(s / 0.2)), r * 0.55 * (1 - s / 0.2)] : s > 0.9 ? [r * Math.max(0.12, Math.sqrt(1 - ((s - 0.9) / 0.1) ** 2)), -r * 0.12 * (s - 0.9) / 0.1] : [r, 0];
+    const ring = (s, rad, dy) => Array.from({ length: N }, (_, k) => { const a = k / N * TAU; return [Math.cos(a) * rad, yc + dy + Math.sin(a) * rad, -L / 2 + s * L]; });
+    const S = Array.from({ length: 25 }, (_, i) => i / 24), rings = S.map(s => { const [rad, dy] = prof(s); return ring(s, rad, dy); });
+    mb.loft(rings, (s, k) => {
+      const a = (k + 0.5) / N * TAU, up = Math.sin(a);
+      if (S[s] > 0.9 && up > 0.25 && Math.abs(Math.cos(a)) > 0.2) return MAT.CANOPY;   // flight deck windows
+      return up < -0.15 ? MAT.PAINT2 : Math.abs(up + 0.05) < 0.1 ? MAT.ACCENT : MAT.PAINT;
+    }, s => [0, yc, -L / 2 + S[s] * L]);
+    mb.fan([0, yc + prof(1)[1], L / 2 + 0.3], rings[24], MAT.PAINT, [0, yc, L / 2 - 2]);
+    mb.fan([0, yc + prof(0)[1], -L / 2 - 0.2], rings[0], MAT.PAINT, [0, yc, -L / 2 + 2]);
+    if (t.hump) {   // the 747's upper deck
+      const hs = Array.from({ length: 9 }, (_, i) => t.hump[0] + (t.hump[1] - t.hump[0]) * i / 8);
+      mb.loft(hs.map((s, i) => { const f = Math.sin(Math.PI * i / 8) ** 0.4; return ring(s, r * 0.72 * Math.max(f, 0.05), r * 0.42); }), () => MAT.PAINT, s => [0, yc + r * 0.4, -L / 2 + hs[s] * L]);
+    }
+    // wings (low on the 747, high on the CN-235), tailplane and fin
+    const yw = t.high ? yc + r * 0.95 : yc - r * 0.55, half = t.span / 2, tanS = Math.tan(t.sweep * DEG), [c0, c1] = t.chord;
+    mb.mirrored((m, f) => {
+      const le0 = t.wingZ + c0 / 2, le1 = le0 - tanS * (half - r);
+      m.panel([f([r * 0.8, yw, le0]), f([half, yw + (t.high ? 0 : 1.6), le1]), f([half, yw + (t.high ? 0 : 1.6), le1 - c1]), f([r * 0.8, yw, le0 - c0])], t.high ? 0.35 : 0.7, MAT.GREY, [0, 1, 0]);
+      const th = t.tail / 2, z0 = -L / 2 + (t.high ? 2.8 : 7);
+      m.panel([f([r * 0.25, yc + r * 0.35, z0 + t.tail * 0.32]), f([th, yc + r * 0.45, z0 + 1]), f([th, yc + r * 0.45, z0 - 1.5]), f([r * 0.25, yc + r * 0.35, z0 - 1])], 0.35, MAT.PAINT, [0, 1, 0]);
+      for (const [x, dz] of t.engines) {   // nacelles under (or on) the wing, an intake ring and, on turboprops, the blades
+        const ze = t.wingZ + dz, ye = t.high ? yw - t.er * 0.6 : yw - t.er - 0.4, er = t.er;
+        const nac = [0, 0.15, 0.85, 1].map((u, i) => Array.from({ length: 10 }, (_, k) => { const a = k / 10 * TAU, rr = er * [0.8, 1, 1, 0.55][i]; return f([x + Math.cos(a) * rr, ye + Math.sin(a) * rr, ze + t.el * (0.6 - u)]); }));
+        m.loft(nac, (s) => s === 0 ? MAT.DARK : MAT.METAL, s => f([x, ye, ze]));
+        if (t.props) for (let b = 0; b < 4; b++) { const a = b / 4 * TAU + 0.4; m.panel([f([x, ye, ze + t.el * 0.62]), f([x + Math.cos(a) * 1.65, ye + Math.sin(a) * 1.65, ze + t.el * 0.62]), f([x + Math.cos(a + 0.12) * 1.6, ye + Math.sin(a + 0.12) * 1.6, ze + t.el * 0.62])], 0.06, MAT.DARK, [0, 0, 1]); }
+      }
+      // main gear: legs and wheels
+      const gx = t.high ? r * 0.9 : r * 1.4, gz = t.wingZ - (t.high ? 0.5 : 1);
+      m.box(f([gx - 0.18, 0, 0])[0], f([gx + 0.18, 0, 0])[0], 0.4, yc - r * 0.5, gz - 0.18, gz + 0.18, MAT.GEAR);
+      m.box(Math.min(f([gx - 0.35, 0, 0])[0], f([gx + 0.35, 0, 0])[0]), Math.max(f([gx - 0.35, 0, 0])[0], f([gx + 0.35, 0, 0])[0]), 0, t.gearH * 0.55 + 0.4, gz - 0.6, gz + 0.6, MAT.TIRE);
+    });
+    const z0 = -L / 2 + (t.high ? 2.2 : 6.5), top = yc + r * (t.high ? 0.85 : 0.9);
+    mb.panel([[0, top, z0 + t.fin * 0.95], [0, top + t.fin, z0 + t.fin * 0.2], [0, top + t.fin, z0 - t.fin * 0.18], [0, top, z0 - 1.2]], t.high ? 0.3 : 0.6, MAT.PAINT2, [1, 0, 0]);
+    // nose gear
+    mb.box(-0.15, 0.15, 0.4, yc - r * 0.6, L / 2 - L * 0.12 - 0.15, L / 2 - L * 0.12 + 0.15, MAT.GEAR);
+    mb.box(-0.3, 0.3, 0, 0.75, L / 2 - L * 0.12 - 0.45, L / 2 - L * 0.12 + 0.45, MAT.TIRE);
+    return mb.build();
+  },
+};
+// =====================================================================
+// AIRCRAFT — one definition per type: geometry, flight model, cockpit, HUD, sound, weapons, liveries.
 //     Add a new aircraft by adding an entry to AIRCRAFT with its own build(); nothing else needs to change.
 //     Local frame: +x right wing, +y up, +z nose. Shapes follow published photos and dimensions, simplified.
 // =====================================================================
@@ -4842,6 +4893,12 @@ class AircraftLibrary {
     this.cache.set(id, m);
     return m;
   }
+  // a parked transport (TRANSPORTS): its mesh and livery
+  transport(type) {
+    const key = 'transport:' + type;
+    if (!this.cache.has(key)) this.cache.set(key, { mesh: new Mesh(this.gl, TransportModels.build(TRANSPORTS[type]), [[0, 3], [1, 3], [2, 1]]), livery: TRANSPORTS[type].livery });
+    return this.cache.get(key);
+  }
   // the same airframe with its canopy gone (after an ejection): a dark cockpit opening in its place
   open(id) {
     const key = id + ':open';
@@ -4871,67 +4928,6 @@ function aircraftParts(lib, id, model, state) {
   }
   return out;
 }
-
-// Transports parked at Seoul Air Base (ROKAF 15th Special Missions Wing): the Boeing 747-8i "Code One" and the
-// CN-235. Simple parametric shapes at true size (+z forward, the wheels at y = 0). Sizes are the makers' figures
-// (747-8: 76.3 m long, 68.4 m span; CN-235: 21.4 m long, 25.8 m span); the rest is a likeness.
-const TRANSPORTS = {
-  b747: { name: 'Boeing 747-8i (Code One)', len: 76.3, r: 3.25, span: 68.4, sweep: 37.5, chord: [14, 4], wingZ: 4, high: false, gearH: 2.6, hump: [0.38, 0.86],
-    engines: [[11.6, 2.6], [21.2, -4.5]], er: 1.45, el: 7, fin: 10.5, tail: 22, props: false,
-    livery: { id: 'code1', paint: ['#f1f2f4', '#1e4f9c', '#c9a64a'], pattern: 0 } },
-  cn235: { name: 'CN-235', len: 21.4, r: 1.35, span: 25.8, sweep: 3, chord: [3.0, 1.6], wingZ: 1.2, high: true, gearH: 0.55, hump: null,
-    engines: [[4.0, 1.6]], er: 0.55, el: 4.2, fin: 4.6, tail: 9.0, props: true,
-    livery: { id: 'rokaf', paint: ['#8d939b', '#6e747c', '#c7ccd2'], pattern: 0 } },
-};
-const TransportModels = {
-  build(t) {
-    const mb = new MeshBuilder(), L = t.len, r = t.r, yc = t.gearH + r, N = 14;
-    // fuselage: an upswept tail cone, the barrel and a rounded nose; white above, blue below, a gold cheat line
-    const prof = s => s < 0.2 ? [r * (0.22 + 0.78 * Math.sqrt(s / 0.2)), r * 0.55 * (1 - s / 0.2)] : s > 0.9 ? [r * Math.max(0.12, Math.sqrt(1 - ((s - 0.9) / 0.1) ** 2)), -r * 0.12 * (s - 0.9) / 0.1] : [r, 0];
-    const ring = (s, rad, dy) => Array.from({ length: N }, (_, k) => { const a = k / N * TAU; return [Math.cos(a) * rad, yc + dy + Math.sin(a) * rad, -L / 2 + s * L]; });
-    const S = Array.from({ length: 25 }, (_, i) => i / 24), rings = S.map(s => { const [rad, dy] = prof(s); return ring(s, rad, dy); });
-    mb.loft(rings, (s, k) => {
-      const a = (k + 0.5) / N * TAU, up = Math.sin(a);
-      if (S[s] > 0.9 && up > 0.25 && Math.abs(Math.cos(a)) > 0.2) return MAT.CANOPY;   // flight deck windows
-      return up < -0.15 ? MAT.PAINT2 : Math.abs(up + 0.05) < 0.1 ? MAT.ACCENT : MAT.PAINT;
-    }, s => [0, yc, -L / 2 + S[s] * L]);
-    mb.fan([0, yc + prof(1)[1], L / 2 + 0.3], rings[24], MAT.PAINT, [0, yc, L / 2 - 2]);
-    mb.fan([0, yc + prof(0)[1], -L / 2 - 0.2], rings[0], MAT.PAINT, [0, yc, -L / 2 + 2]);
-    if (t.hump) {   // the 747's upper deck
-      const hs = Array.from({ length: 9 }, (_, i) => t.hump[0] + (t.hump[1] - t.hump[0]) * i / 8);
-      mb.loft(hs.map((s, i) => { const f = Math.sin(Math.PI * i / 8) ** 0.4; return ring(s, r * 0.72 * Math.max(f, 0.05), r * 0.42); }), () => MAT.PAINT, s => [0, yc + r * 0.4, -L / 2 + hs[s] * L]);
-    }
-    // wings (low on the 747, high on the CN-235), tailplane and fin
-    const yw = t.high ? yc + r * 0.95 : yc - r * 0.55, half = t.span / 2, tanS = Math.tan(t.sweep * DEG), [c0, c1] = t.chord;
-    mb.mirrored((m, f) => {
-      const le0 = t.wingZ + c0 / 2, le1 = le0 - tanS * (half - r);
-      m.panel([f([r * 0.8, yw, le0]), f([half, yw + (t.high ? 0 : 1.6), le1]), f([half, yw + (t.high ? 0 : 1.6), le1 - c1]), f([r * 0.8, yw, le0 - c0])], t.high ? 0.35 : 0.7, MAT.GREY, [0, 1, 0]);
-      const th = t.tail / 2, z0 = -L / 2 + (t.high ? 2.8 : 7);
-      m.panel([f([r * 0.25, yc + r * 0.35, z0 + t.tail * 0.32]), f([th, yc + r * 0.45, z0 + 1]), f([th, yc + r * 0.45, z0 - 1.5]), f([r * 0.25, yc + r * 0.35, z0 - 1])], 0.35, MAT.PAINT, [0, 1, 0]);
-      for (const [x, dz] of t.engines) {   // nacelles under (or on) the wing, an intake ring and, on turboprops, the blades
-        const ze = t.wingZ + dz, ye = t.high ? yw - t.er * 0.6 : yw - t.er - 0.4, er = t.er;
-        const nac = [0, 0.15, 0.85, 1].map((u, i) => Array.from({ length: 10 }, (_, k) => { const a = k / 10 * TAU, rr = er * [0.8, 1, 1, 0.55][i]; return f([x + Math.cos(a) * rr, ye + Math.sin(a) * rr, ze + t.el * (0.6 - u)]); }));
-        m.loft(nac, (s) => s === 0 ? MAT.DARK : MAT.METAL, s => f([x, ye, ze]));
-        if (t.props) for (let b = 0; b < 4; b++) { const a = b / 4 * TAU + 0.4; m.panel([f([x, ye, ze + t.el * 0.62]), f([x + Math.cos(a) * 1.65, ye + Math.sin(a) * 1.65, ze + t.el * 0.62]), f([x + Math.cos(a + 0.12) * 1.6, ye + Math.sin(a + 0.12) * 1.6, ze + t.el * 0.62])], 0.06, MAT.DARK, [0, 0, 1]); }
-      }
-      // main gear: legs and wheels
-      const gx = t.high ? r * 0.9 : r * 1.4, gz = t.wingZ - (t.high ? 0.5 : 1);
-      m.box(f([gx - 0.18, 0, 0])[0], f([gx + 0.18, 0, 0])[0], 0.4, yc - r * 0.5, gz - 0.18, gz + 0.18, MAT.GEAR);
-      m.box(Math.min(f([gx - 0.35, 0, 0])[0], f([gx + 0.35, 0, 0])[0]), Math.max(f([gx - 0.35, 0, 0])[0], f([gx + 0.35, 0, 0])[0]), 0, t.gearH * 0.55 + 0.4, gz - 0.6, gz + 0.6, MAT.TIRE);
-    });
-    const z0 = -L / 2 + (t.high ? 2.2 : 6.5), top = yc + r * (t.high ? 0.85 : 0.9);
-    mb.panel([[0, top, z0 + t.fin * 0.95], [0, top + t.fin, z0 + t.fin * 0.2], [0, top + t.fin, z0 - t.fin * 0.18], [0, top, z0 - 1.2]], t.high ? 0.3 : 0.6, MAT.PAINT2, [1, 0, 0]);
-    // nose gear
-    mb.box(-0.15, 0.15, 0.4, yc - r * 0.6, L / 2 - L * 0.12 - 0.15, L / 2 - L * 0.12 + 0.15, MAT.GEAR);
-    mb.box(-0.3, 0.3, 0, 0.75, L / 2 - L * 0.12 - 0.45, L / 2 - L * 0.12 + 0.45, MAT.TIRE);
-    return mb.build();
-  },
-};
-AircraftLibrary.prototype.transport = function (type) {
-  const key = 'transport:' + type;
-  if (!this.cache.has(key)) this.cache.set(key, { mesh: new Mesh(this.gl, TransportModels.build(TRANSPORTS[type]), [[0, 3], [1, 3], [2, 1]]), livery: TRANSPORTS[type].livery });
-  return this.cache.get(key);
-};
 // Physical KeyboardEvent.code bindings stay consistent across Latin/Korean layouts.
 const CONTROL_ACTIONS = [
   ['left','Bank / taxi left','ArrowLeft'],['right','Bank / taxi right','ArrowRight'],
@@ -5042,7 +5038,7 @@ class InputManager {
   }
 }
 // =====================================================================
-// 8. PILOTS — strategies that turn controls into { turn, climb } commands
+// PILOTS — strategies that turn controls into { turn, climb } commands
 // =====================================================================
 const shapeAxis = v => {
   const dz = CFG.input.deadzone, a = Math.abs(v);
@@ -5077,7 +5073,7 @@ class MapPilot {    // top view: fly toward the cursor, hold altitude
 }
 
 // =====================================================================
-// 8b. AERO — point-mass flight dynamics shared by every aircraft (player, wingmen, bandits)
+// AERO — point-mass flight dynamics shared by every aircraft (player, wingmen, bandits)
 //
 // State: airspeed V, flight-path angle γ (Jet.pitch), heading ψ (Jet.yaw), bank μ (Jet.bank), load factor n.
 //   V̇ = (T − D) / m − g sin γ
@@ -5139,7 +5135,7 @@ class AeroModel {
   reheat(ab, h) { return (this.Tab - this.Tmil) * ab * this.lapse(h); }
 }
 // =====================================================================
-// 9. JET — flight (point-mass dynamics from AeroModel), ground handling, assist, telemetry
+// JET — flight (point-mass dynamics from AeroModel), ground handling, assist, telemetry
 // =====================================================================
 // Flight assist levels. SAFE: handling help plus terrain/building protection (never crashes).
 // STANDARD: the same handling help, but a pilot mistake hits the ground or a building for real.
@@ -5420,7 +5416,7 @@ class Jet {
 }
 
 // =====================================================================
-// 10. CAMERAS — each view is a strategy; the rig blends between them
+// CAMERAS — each view is a strategy; the rig blends between them
 // =====================================================================
 class TopCamera {
   constructor() { this.id = 'top'; }
@@ -5533,7 +5529,7 @@ function cameraView(cam, W, H) {
 }
 
 // =====================================================================
-// 10a. BLAST — explosion physics: how big a fireball is, how long it burns, how strong the blast is,
+// BLAST — explosion physics: how big a fireball is, how long it burns, how strong the blast is,
 //      and when its shock and sound reach the listener (the camera).
 //
 // References
@@ -5606,7 +5602,7 @@ class BlastWaves {
   shift(dx, dz) { for (const w of this.list) { w.p[0] += dx; w.p[2] += dz; } }
 }
 // =====================================================================
-// 10b. WEAPONS — air-launched weapons in service with the ROKAF / USAF, their published data and how they fly here.
+// WEAPONS — air-launched weapons in service with the ROKAF / USAF, their published data and how they fly here.
 //   `published` holds only figures stated by the sources listed; everything under `sim` is this game's model:
 //   ranges are scaled to the 16 km map, speeds and g limits are typical of the weapon class.
 //   ccm = an infrared seeker's resistance to flares (imaging seekers high, older reticle seekers low).
@@ -5783,7 +5779,7 @@ class Loadout {
   }
 }
 // =====================================================================
-// 11. EFFECT SYSTEMS — every system is a GameSystem:
+// EFFECT SYSTEMS — every system is a GameSystem:
 //     update(dt, game)   advance the simulation
 //     shift(dx, dz)      move stored world positions when the world wraps
 //     collect(frame, g)  add meshes / lines / uniforms to the frame being rendered
@@ -6918,7 +6914,7 @@ class CombatSystem extends GameSystem {
   }
 }
 // =====================================================================
-// 11c. CRATERS — a ground strike digs a bowl with a raised lip into the height field and paints
+// CRATERS — a ground strike digs a bowl with a raised lip into the height field and paints
 //      soot into the terrain's scorch channel. World.H is shared by physics and the GPU texture,
 //      so aircraft, rounds, vehicles and rubble all meet the new ground. reset() restores every cell.
 // =====================================================================
@@ -7081,7 +7077,7 @@ class FlightOperations extends GameSystem {
   }
 }
 // =====================================================================
-// 11d. MILITARY SITES — what the compounds around Seoul (SEOUL_BASES in the world generator) do in the game
+// MILITARY SITES — what the compounds around Seoul (SEOUL_BASES in the world generator) do in the game
 //  - Air defence: a unit that fields a surface-to-air missile holds a missile engagement zone (MEZ): the weapon's
 //    sim.mez around the site on this map, up to sim.ceiling. An enemy aircraft inside it is engaged, one missile per
 //    site every sim.reload seconds, never two at the same bandit; the player and friendly aircraft are never
@@ -7166,7 +7162,7 @@ class MilitarySites extends GameSystem {
   }
 }
 // =====================================================================
-// 11e. AIRFIELDS — the aircraft parked on the military airfields (the world generator's `parked` list): the fighter
+// AIRFIELDS — the aircraft parked on the military airfields (the world generator's `parked` list): the fighter
 // wing's jets in their shelters, on the flight line and in the alert barns at the home base, and Seoul Air Base's
 // VIP transports. Drawn with the game's own aircraft models (gear down) or the parametric transports, within a few
 // kilometres of the camera.
@@ -7183,16 +7179,21 @@ class ParkedAircraft extends GameSystem {
   collect(f, g) {
     const cam = g.rig.cam?.p || g.jet.p, T = CFG.world.TILE;
     for (const a of this.list) {
-      const x = a.x + T * Math.round((cam[0] - a.x) / T), z = a.z + T * Math.round((cam[2] - a.z) / T);
-      if (Math.hypot(x - cam[0], z - cam[2]) > 6000) continue;
-      const model = M4.model([x, g.world.surface(x, z) + a.wheel, z], a.R, a.U, a.F);
-      if (a.fighter) for (const p of aircraftParts(g.lib, a.type, model, { gear: 1 })) f.meshes.push({ ...p, livery: a.livery });
-      else { const t = g.lib.transport(a.type); f.meshes.push({ mesh: t.mesh, model, livery: t.livery }); }
+      const ox = T * Math.round((cam[0] - a.x) / T), oz = T * Math.round((cam[2] - a.z) / T);   // the tile copy nearest the camera
+      if (Math.hypot(a.x + ox - cam[0], a.z + oz - cam[2]) > 6000) continue;
+      if (!a.draw || a.ox !== ox || a.oz !== oz) { a.ox = ox; a.oz = oz; a.draw = this._draw(g, a, a.x + ox, a.z + oz); }   // parked: built once per copy
+      for (const p of a.draw) f.meshes.push(p);
     }
+  }
+  _draw(g, a, x, z) {
+    const model = M4.model([x, g.world.surface(x, z) + a.wheel, z], a.R, a.U, a.F);
+    if (a.fighter) return aircraftParts(g.lib, a.type, model, { gear: 1 }).map(p => ({ ...p, livery: a.livery }));
+    const t = g.lib.transport(a.type);
+    return [{ mesh: t.mesh, model, livery: t.livery }];
   }
 }
 // =====================================================================
-// 11e. EJECTION — when the aircraft is lost the pilot ejects. It is a loss sequence: the sortie fails.
+// EJECTION — when the aircraft is lost the pilot ejects. It is a loss sequence: the sortie fails.
 //
 // The sequence follows a modern rocket-assisted seat (ACES II class): the canopy is jettisoned, the catapult
 // drives the seat up its rails, the under-seat rocket motor fires (a long flame and a thick smoke trail),
@@ -7589,7 +7590,7 @@ class MissionSession {
   }
 }
 // =====================================================================
-// 11d. GUNS — rotary cannons for every aircraft, pursuit geometry and the lead-computing gunsight.
+// GUNS — rotary cannons for every aircraft, pursuit geometry and the lead-computing gunsight.
 //   GunSystem         rounds from any shooter (player, bandits), fired at the weapon's real rate
 //   Pursuit           lead / pure / lag aim points and which curve a nose is on
 //   GunsightComputer  the player's LCOS pipper
@@ -7831,7 +7832,7 @@ class TrafficSystem extends GameSystem {
   }
 }
 // =====================================================================
-// 11c. MISSILE SIGHT — air-to-air missile symbology around the boresight, as fighter HUDs draw it
+// MISSILE SIGHT — air-to-air missile symbology around the boresight, as fighter HUDs draw it
 //  - Infrared missiles (AIM-9X, AIM-9M, IRIS-T): the seeker diamond. Caged on the boresight while the seeker
 //    searches (it flashes while it acquires, with the growl), it jumps onto the target and tracks it once the
 //    seeker has locked (the steady tone).
@@ -7889,7 +7890,7 @@ class MissileSight {
   }
 }
 // =====================================================================
-// 12. PIXEL OVERLAY — hand-plotted 2D drawing (no anti-aliasing)
+// PIXEL OVERLAY — hand-plotted 2D drawing (no anti-aliasing)
 // =====================================================================
 const C32 = hex => { const n = parseInt(hex.slice(1), 16); return (0xff000000 | ((n & 0xff) << 16) | (n & 0xff00) | ((n >> 16) & 0xff)) >>> 0; };
 const PAL = Object.fromEntries(Object.entries({
@@ -7929,6 +7930,20 @@ class PixelCanvas {
   vline(x, y0, y1, c) { for (let y = Math.round(Math.min(y0, y1)); y <= Math.round(Math.max(y0, y1)); y++) this.pset(x, y, c); }
   frect(x, y, w, h, c) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.pset(x + i, y + j, c); }
   rect(x, y, w, h, c) { this.hline(x, x + w - 1, y, c); this.hline(x, x + w - 1, y + h - 1, c); this.vline(x, y, y + h - 1, c); this.vline(x + w - 1, y, y + h - 1, c); }
+  // copy another canvas here, its top-left corner at (x, y), skipping its transparent pixels; an opaque source
+  // (src.opaque) that fits inside the clip goes in whole rows at once
+  blit(src, x, y) {
+    const X = Math.round(x) + this.ox, Y = Math.round(y) + this.oy;
+    if (src.opaque && X >= this.cx0 && Y >= this.cy0 && X + src.w <= this.cx1 && Y + src.h <= this.cy1) {
+      for (let j = 0; j < src.h; j++) this.px.set(src.px.subarray(j * src.w, (j + 1) * src.w), (Y + j) * this.w + X);
+      return;
+    }
+    for (let j = 0; j < src.h; j++) {
+      const ty = Y + j;
+      if (ty < this.cy0 || ty >= this.cy1) continue;
+      for (let i = 0; i < src.w; i++) { const tx = X + i, c = src.px[j * src.w + i]; if (c && tx >= this.cx0 && tx < this.cx1) this.px[ty * this.w + tx] = c; }
+    }
+  }
   line(x0, y0, x1, y1, c, dash = 0) {
     // Liang–Barsky clip to the visible area first, so wild projections stay cheap
     const xmin = this.cx0 - this.ox - 1, xmax = this.cx1 - this.ox, ymin = this.cy0 - this.oy - 1, ymax = this.cy1 - this.oy;
@@ -7972,18 +7987,10 @@ class PixelCanvas {
       x += 4;
     }
   }
-  blit(src, dx, dy) {   // copy non-transparent pixels
-    for (let y = 0; y < src.h; y++) {
-      const ty = y + dy;
-      if (ty < 0 || ty >= this.h) continue;
-      const so = y * src.w, to = ty * this.w;
-      for (let x = 0; x < src.w && x < this.w; x++) { const c = src.px[so + x]; if (c) this.px[to + x] = c; }
-    }
-  }
 }
 
 // =====================================================================
-// 13. INSTRUMENTS — each one bakes its static face once and draws live readings.
+// INSTRUMENTS — each one bakes its static face once and draws live readings.
 //     Add a new instrument by subclassing and listing it in CockpitPanel.layout().
 // =====================================================================
 class Instrument {
@@ -8298,6 +8305,85 @@ class CockpitPanel {
   }
 }
 
+// =====================================================================
+// TACTICAL MAP (Tab) — Seoul with its roads, the Han, the runways, the military units and their SAM engagement
+// zones, the route, the aircraft and the player. Everything that does not move is rasterised once into an
+// offscreen layer (rebuilt only when the map's size or key binding changes); a frame copies that layer row by
+// row and draws only the moving symbols on it: O(map pixels) instead of O(road segments x their length).
+// =====================================================================
+const MAP_PLACES = [['CITY HALL', 8470, 6548], ['DDP', 9480, 6548], ['COEX', 11067, 8492], ['RAIL BRIDGE', 7840, 8250], ['SKY DOME', 4977, 9007],
+  ['JONGNO', 8500, 6280], ['YEOUIDO', 6800, 8000], ['GANGNAM', 10300, 9070], ['JAMSIL', 12300, 8500], ['NAMSAN', 8820, 7150],
+  ['BUKHANSAN', 8500, 3280], ['GWANAKSAN', 8000, 10980], ['COAST', 9000, 13500], ['RANGE', 5300, 2900]];
+const HOME_FIELD = ['BASE', 4200, 8300];
+
+// labels that do not overlap: each tries its point, then below, above, right and left, and is left out if none is clear
+class LabelPlacer {
+  constructor(pc) { this.pc = pc; this.taken = []; }
+  reserve(x0, y0, x1, y1) { this.taken.push([x0, y0, x1, y1]); }
+  place(text, x, y, col) {
+    const w = String(text).length * 4 + 2;
+    for (const [dx, dy] of [[0, 0], [0, 7], [0, -7], [w / 2 + 4, -3], [-w / 2 - 4, -3]]) {
+      const r = [x + dx - w / 2, y + dy - 1, x + dx + w / 2, y + dy + 6];
+      if (this.taken.some(t => r[0] < t[2] && t[0] < r[2] && r[1] < t[3] && t[1] < r[3])) continue;
+      this.taken.push(r); this.pc.text(text, x + dx, y + dy, col, 1);
+      return true;
+    }
+    return false;
+  }
+}
+
+class TacticalMap {
+  constructor() { this.layer = null; this.key = ''; }
+  // the map's frame on the overlay
+  frame(pc, g) { const size = Math.min(pc.h - 55, 240); return { size, x: (pc.w - size) / 2, y: 35, T: g.world.TILE }; }
+  draw(pc, g) {
+    const f = this.frame(pc, g), key = `${f.size}|${g.key('tactical')}`;
+    if (this.key !== key) { this.layer = this._static(g, f); this.key = key; }
+    pc.blit(this.layer, f.x - 8, f.y - 12);
+    this._dynamic(pc, g, f);
+  }
+  // world -> map pixels (relative to the layer, whose origin is the frame's corner)
+  static project(f, wx, wz, ox = 8, oy = 12) { return [ox + wx / f.T * f.size, oy + wz / f.T * f.size]; }
+  _static(g, f) {
+    const pc = new PixelCanvas(Math.ceil(f.size + 16), Math.ceil(f.size + 34)), P = (wx, wz) => TacticalMap.project(f, wx, wz), L = g.world.layout;
+    pc.frect(0, 0, pc.w, pc.h, PAL.face); pc.rect(0, 0, pc.w, pc.h, PAL.amber); pc.opaque = true;   // fully painted: blitted in whole rows
+    pc.text('SEOUL TACTICAL / ' + g.key('tactical'), pc.w / 2, 5, PAL.amber, 1);
+    if (L) {
+      for (const rd of L.roads || []) for (let i = 1; i < rd.pts.length; i++) pc.line(...P(rd.pts[i - 1][0], rd.pts[i - 1][1]), ...P(rd.pts[i][0], rd.pts[i][1]), PAL.frameHi);
+      for (let i = 1; i < L.river.length; i++) {   // the Han, at its width
+        const a = P(L.river[i - 1][0], L.river[i - 1][1]), b = P(L.river[i][0], L.river[i][1]), w = Math.max(1, Math.round(L.river[i][2] / f.T * f.size));
+        for (let k = 0; k < w; k++) pc.line(a[0], a[1] + k - (w >> 1), b[0], b[1] + k - (w >> 1), PAL.sky2);
+      }
+      for (const r of L.runways || []) {
+        const ux = Math.sin(r.hdg) * r.len / 2, uz = -Math.cos(r.hdg) * r.len / 2;
+        pc.line(...P(r.x - ux, r.z - uz), ...P(r.x + ux, r.z + uz), PAL.white);
+      }
+    }
+    for (const s of g.sites?.airDefence || []) {   // friendly SAM engagement zones, dashed
+      const [a, c] = P(s.x, s.z), R = s.spec.sim.mez / f.T * f.size;
+      for (let k = 0; k < 24; k++) { const t0 = k / 24 * TAU, t1 = t0 + TAU / 60; pc.line(a + Math.cos(t0) * R, c + Math.sin(t0) * R, a + Math.cos(t1) * R, c + Math.sin(t1) * R, PAL.green); }
+    }
+    // labels: the home airfield, the military units (green, with a marker), then the place names
+    const labels = new LabelPlacer(pc), bases = L?.bases || [];
+    for (const b of bases) { const [a, c] = P(b.x, b.z); pc.rect(Math.round(a) - 1, Math.round(c) - 1, 3, 3, PAL.green); labels.reserve(a - 2, c - 2, a + 2, c + 2); }
+    labels.place(HOME_FIELD[0], ...P(HOME_FIELD[1], HOME_FIELD[2]), PAL.amber);
+    for (const b of bases) { const [a, c] = P(b.x, b.z); labels.place(b.label, a, c + 6, PAL.green); }
+    for (const [name, wx, wz] of MAP_PLACES) labels.place(name, ...P(wx, wz), PAL.amber);
+    return pc;
+  }
+  _dynamic(pc, g, f) {
+    const P = (wx, wz) => TacticalMap.project(f, wx, wz, f.x, f.y), route = g.session.route || [];
+    route.forEach((r, i) => { const [a, b] = P(r[0], r[2]); pc.circle(Math.round(a), Math.round(b), 4, PAL.green); pc.text(i + 1, a + 5, b, PAL.green); });
+    for (const a of g.combat.entities) {
+      if (a.health <= 0) continue;
+      const [x, y] = P(a.jet.p[0], a.jet.p[2]);
+      pc.rect(x - 1, y - 1, 3, 3, a.team === 'enemy' ? PAL.red : a.team === 'friendly' ? PAL.green : PAL.amber);
+    }
+    const [x, y] = P(g.jet.p[0], g.jet.p[2]);
+    pc.circle(Math.round(x), Math.round(y), 3, PAL.white);
+    pc.text(`${g.key('form')} FORM  ${g.key('engage')} ENGAGE  ${g.key('break')} BREAK`, pc.w / 2, f.y + f.size + 10, PAL.white, 1);
+  }
+}
 // Aircraft-specific digital instruments, drawn with the same hand-plotted pixel primitives.
 class DigitalCockpitPanel {
   constructor(id) {this.id=id;}
@@ -8324,65 +8410,98 @@ class DigitalCockpitPanel {
     pc.oy=0;
   }
 }
+// =====================================================================
+// COMBAT HUD — the symbology over the outside view (and the cockpit's upper area): status lines, notices, the nose
+// boresight, the gun and missile sights, ILS needles, target boxes with lock progress, the nav cue, the radar
+// scope and, on Tab, the tactical map.
+// =====================================================================
+const TEAM_COLOR = { enemy: 'red', friendly: 'green' };
+const teamColor = a => PAL[TEAM_COLOR[a.team] || 'amber'];
+
+class RadarScope {
+  constructor(range = 6000) { this.range = range; }
+  draw(pc, g, x, y, r) {
+    pc.frect(x - r - 3, y - r - 3, r * 2 + 6, r * 2 + 6, PAL.face);
+    pc.circle(x, y, r, PAL.greenDim); pc.circle(x, y, Math.round(r / 2), PAL.greenDim);
+    pc.hline(x - r, x + r, y, PAL.greenDim); pc.vline(x, y - r, y + r, PAL.greenDim);
+    pc.text('N', x, y - r + 2, PAL.green, 1); pc.text(this.range / 1000 + ' KM', x, y + r + 5, PAL.green, 1);
+    for (const a of g.combat.entities) {
+      if (a.health <= 0) continue;
+      const d = sub(a.jet.p, g.jet.p), px = d[0] / this.range * r, py = d[2] / this.range * r;
+      if (Math.hypot(px, py) > r) continue;
+      if (a.team === 'enemy') pc.rect(x + px - 1, y + py - 1, 3, 3, teamColor(a)); else pc.circle(Math.round(x + px), Math.round(y + py), 2, teamColor(a));
+    }
+    pc.line(x, y, x + Math.sin(g.jet.yaw) * 6, y - Math.cos(g.jet.yaw) * 6, PAL.white);
+  }
+}
 
 class CombatHud {
-  constructor() { this.sight = new GunsightDisplay(); this.msl = new MissileSight(); }
-  draw(pc,c) {
-    const g=c.game;if(!g?.session)return;
-    const b=g.combat,j=g.jet,W=pc.w,H=pc.h,co=C32(j.def.hud.color),top=Math.max(27,Math.ceil(64*H/innerHeight));
-    const text=(s,x,y,col=co)=>{pc.text(s,x+1,y+1,PAL.black);pc.text(s,x,y,col);};
-    const zone=g.world.airspace(j.p[0],j.p[2]);
-    text(zone?.name||'SEOUL AIRSPACE',10,top);
-    text('HP '+Math.round(j.health)+'  GUN '+b.ammo+'  FLR '+b.flares+'  KILLS '+b.kills,10,top+10,j.health<35?PAL.red:co);
-    text('THR '+Math.round(j.throttle*100)+'%  '+g.ops.phase,10,top+20);
-    if(g.session.def){const next=g.session.objectives().find(o=>!o.done);text(next?.text||'MISSION COMPLETE',10,top+30);text('TIME '+Math.floor(g.session.elapsed/60)+':'+String(Math.floor(g.session.elapsed%60)).padStart(2,'0'),10,top+40);}
-    if(j.grounded)text(`${g.key('engine')} ENGINE  ${g.key('throttleUp')}/${g.key('throttleDown')} THR  ${g.key('brakes')} BRAKE  ${g.key('approach')} GUIDE`,10,H-(c.cockpit>0.5?g.PH+12:34),PAL.amber);
-    if(b.noticeT>0) {const msg=b.notice;pc.frect((W-msg.length*4)/2-4,top+53,msg.length*4+8,11,PAL.black);pc.text(msg,W/2,top+56,PAL.amber,1);}
-    if(j.hard>0.4&&c.cockpit<0.5)text('HIGH-G TURN',W/2-24,c.cam.project(madd(j.p,j.F,1500))?.[1]+14||H/2+20,PAL.amber);
-    const center=c.cam.project(madd(j.p,j.F,1500));
-    if(center&&c.cockpit<0.5){pc.circle(center[0],center[1],5,co);pc.hline(center[0]-9,center[0]+9,center[1],co);}
-    if(c.cockpit<0.5&&!j.grounded){this.sight.draw(pc,c,co);this.msl.draw(pc,c,co,j.p);}
-    if(center&&c.cockpit<0.5)Hud.ils(pc,Math.round(center[0]),Math.round(center[1]),co,FlightOperations.ils(j,g.world));
-    for(const a of b.entities){
-      if(a.health<=0)continue;const p=c.cam.project(a.jet.p);if(!p||p[2]>6500||p[0]<5||p[0]>W-5||p[1]<60||p[1]>H-(c.cockpit>0.5?g.PH:25))continue;
-      const selected=a===b.target,col=a.team==='enemy'?PAL.red:a.team==='friendly'?PAL.green:PAL.amber;
-      pc.rect(p[0]-5,p[1]-5,11,11,col);
-      if(selected){pc.rect(p[0]-8,p[1]-8,17,17,b.lock>=1?PAL.amber:co);text(a.id+' '+(vlen(sub(a.jet.p,j.p))/1000).toFixed(1)+'KM',p[0]+12,p[1]-9,col);text('HP '+a.health+' ALT '+Math.round(a.jet.p[1]*M2FT),p[0]+12,p[1]);pc.frect(p[0]-9,p[1]+12,18*b.lock,2,co);}
+  constructor() { this.sight = new GunsightDisplay(); this.msl = new MissileSight(); this.tacmap = new TacticalMap(); this.scope = new RadarScope(); }
+  draw(pc, c) {
+    const g = c.game;
+    if (!g?.session) return;
+    const j = g.jet, H = pc.h, outside = c.cockpit < 0.5;
+    const ctx = { pc, c, g, j, b: g.combat, W: pc.w, H, co: C32(j.def.hud.color), top: Math.max(27, Math.ceil(64 * H / innerHeight)) };
+    ctx.text = (s, x, y, col = ctx.co) => { pc.text(s, x + 1, y + 1, PAL.black); pc.text(s, x, y, col); };   // with a dark drop shadow
+    this.status(ctx);
+    if (outside) this.sights(ctx);
+    this.targets(ctx);
+    this.nav(ctx);
+    this.scope.draw(pc, g, ctx.W - 53, outside ? H - 75 : ctx.top + 72, 37);
+    if (g.tactical) this.tacmap.draw(pc, g);
+  }
+  // airspace, health and stores, throttle and phase, the mission's next objective, ground keys, notices, warnings
+  status({ pc, c, g, j, b, W, H, top, text }) {
+    text(g.world.airspace(j.p[0], j.p[2])?.name || 'SEOUL AIRSPACE', 10, top);
+    text(`HP ${Math.round(j.health)}  GUN ${b.ammo}  FLR ${b.flares}  KILLS ${b.kills}`, 10, top + 10, j.health < 35 ? PAL.red : undefined);
+    text(`THR ${Math.round(j.throttle * 100)}%  ${g.ops.phase}`, 10, top + 20);
+    if (g.session.def) {
+      const next = g.session.objectives().find(o => !o.done), t = g.session.elapsed;
+      text(next?.text || 'MISSION COMPLETE', 10, top + 30);
+      text(`TIME ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, 10, top + 40);
     }
-    if(b.target){text(b.target.id+' '+(b.lock>=1?'LOCK':'ACQ '+Math.floor(b.lock*100)+'%'),W-110,top+10,b.lock>=1?PAL.amber:co);}
-    if(b.incoming&&Math.floor(g.time*4)%2===0){pc.text('INCOMING MISSILE - '+g.key('flare')+' FLARES',W/2,top+74,PAL.red,1);}
-    const nav=g.session.nav();if(nav){const d=sub(nav,j.p),dist=vlen(d),hdg=(Math.atan2(d[0],-d[2])/DEG+360)%360;text('NAV '+Math.round(hdg)+'  '+(dist/1000).toFixed(1)+'KM',W-110,top+20);const p=c.cam.project(nav);if(p&&p[0]>0&&p[0]<W&&p[1]>70&&p[1]<H-g.PH){pc.circle(p[0],p[1],9,PAL.amber);}}
-    this.radar(pc,g,W-53,c.cockpit>0.5?top+72:H-75,37,false);
-    if(g.tactical)this.map(pc,g);
+    if (j.grounded) text(`${g.key('engine')} ENGINE  ${g.key('throttleUp')}/${g.key('throttleDown')} THR  ${g.key('brakes')} BRAKE  ${g.key('approach')} GUIDE`, 10, H - (c.cockpit > 0.5 ? g.PH + 12 : 34), PAL.amber);
+    if (b.noticeT > 0) { const m = b.notice; pc.frect((W - m.length * 4) / 2 - 4, top + 53, m.length * 4 + 8, 11, PAL.black); pc.text(m, W / 2, top + 56, PAL.amber, 1); }
+    if (b.incoming && Math.floor(g.time * 4) % 2 === 0) pc.text(`INCOMING MISSILE - ${g.key('flare')} FLARES`, W / 2, top + 74, PAL.red, 1);
   }
-  radar(pc,g,x,y,r,map) {
-    pc.frect(x-r-3,y-r-3,r*2+6,r*2+6,PAL.face);pc.circle(x,y,r,PAL.greenDim);pc.circle(x,y,Math.round(r/2),PAL.greenDim);pc.hline(x-r,x+r,y,PAL.greenDim);pc.vline(x,y-r,y+r,PAL.greenDim);pc.text('N',x,y-r+2,PAL.green,1);pc.text('6 KM',x,y+r+5,PAL.green,1);
-    for(const a of g.combat.entities){if(a.health<=0)continue;const d=sub(a.jet.p,g.jet.p),px=d[0]/6000*r,py=d[2]/6000*r;if(Math.hypot(px,py)>r)continue;const col=a.team==='enemy'?PAL.red:a.team==='friendly'?PAL.green:PAL.amber;if(a.team==='enemy')pc.rect(x+px-1,y+py-1,3,3,col);else pc.circle(Math.round(x+px),Math.round(y+py),2,col);}
-    pc.line(x,y,x+Math.sin(g.jet.yaw)*6,y-Math.cos(g.jet.yaw)*6,PAL.white);
+  // the nose boresight (1.5 km ahead), the gun and missile sights and the ILS needles
+  sights({ pc, c, g, j, H, co, text }) {
+    const center = c.cam.project(madd(j.p, j.F, 1500));
+    if (j.hard > 0.4) text('HIGH-G TURN', pc.w / 2 - 24, center ? center[1] + 14 : H / 2 + 20, PAL.amber);
+    if (!center) return;
+    pc.circle(center[0], center[1], 5, co); pc.hline(center[0] - 9, center[0] + 9, center[1], co);
+    if (!j.grounded) { this.sight.draw(pc, c, co); this.msl.draw(pc, c, co, j.p); }
+    Hud.ils(pc, Math.round(center[0]), Math.round(center[1]), co, FlightOperations.ils(j, g.world));
   }
-  map(pc,g) {
-    const size=Math.min(pc.h-55,240),x=(pc.w-size)/2,y=35,T=g.world.TILE;
-    pc.frect(x-8,y-12,size+16,size+34,PAL.face);pc.rect(x-8,y-12,size+16,size+34,PAL.amber);pc.text('SEOUL TACTICAL / '+g.key('tactical'),pc.w/2,y-7,PAL.amber,1);
-    const P=(wx,wz)=>[x+wx/T*size,y+wz/T*size];
-    const L=g.world.layout;
-    if(L){for(const rd of L.roads||[])for(let i=1;i<rd.pts.length;i++){const a=P(rd.pts[i-1][0],rd.pts[i-1][1]),b=P(rd.pts[i][0],rd.pts[i][1]);pc.line(...a,...b,PAL.frameHi);}
-      for(let i=1;i<L.river.length;i++){const a=P(L.river[i-1][0],L.river[i-1][1]),b=P(L.river[i][0],L.river[i][1]),w=Math.max(1,Math.round(L.river[i][2]/T*size));for(let k=0;k<w;k++)pc.line(a[0],a[1]+k-(w>>1),b[0],b[1]+k-(w>>1),PAL.sky2);}}   // the Han, at its width
-    // the home airfield, the military compounds (green, with a marker), then the place names; a label that would overlap one
-    // already drawn tries below, above, right and left of its point and is left out if none is clear
-    const taken=[],label=(name,a,b,col)=>{const w=String(name).length*4+2;for(const [dx,dy]of[[0,0],[0,7],[0,-7],[w/2+4,-3],[-w/2-4,-3]]){const r=[a+dx-w/2,b+dy-1,a+dx+w/2,b+dy+6];if(taken.some(t=>r[0]<t[2]&&t[0]<r[2]&&r[1]<t[3]&&t[1]<r[3]))continue;taken.push(r);pc.text(name,a+dx,b+dy,col,1);return;}};
-    for(const b of L?.bases||[]){const [a,c]=P(b.x,b.z);pc.rect(Math.round(a)-1,Math.round(c)-1,3,3,PAL.green);taken.push([a-2,c-2,a+2,c+2]);}
-    for(const r of L?.runways||[]){const u=[Math.sin(r.hdg)*r.len/2,-Math.cos(r.hdg)*r.len/2],a=P(r.x-u[0],r.z-u[1]),b=P(r.x+u[0],r.z+u[1]);pc.line(...a,...b,PAL.white);}   // runways
-    for(const st of g.sites?.airDefence||[]){const [a,c]=P(st.x,st.z),R=st.spec.sim.mez/T*size;for(let k=0;k<24;k++){const t0=k/24*TAU,t1=t0+TAU/60;pc.line(Math.round(a+Math.cos(t0)*R),Math.round(c+Math.sin(t0)*R),Math.round(a+Math.cos(t1)*R),Math.round(c+Math.sin(t1)*R),PAL.green);}}   // friendly SAM engagement zones (dashed)
-    {const [a,c]=P(4200,8300);label('BASE',a,c,PAL.amber);}   // home airfield first
-    for(const b of L?.bases||[]){const [a,c]=P(b.x,b.z);label(b.label,a,c+6,PAL.green);}
-    for(const [name,wx,wz]of[['CITY HALL',8470,6548],['DDP',9480,6548],['COEX',11067,8492],['RAIL BRIDGE',7840,8250],['SKY DOME',4977,9007],['JONGNO',8500,6280],['YEOUIDO',6800,8000],['GANGNAM',10300,9070],['JAMSIL',12300,8500],['NAMSAN',8820,7150],['BUKHANSAN',8500,3280],['GWANAKSAN',8000,10980],['COAST',9000,13500],['RANGE',5300,2900]]){const [a,b]=P(wx,wz);label(name,a,b,PAL.amber);}
-    const route=g.session.route||[];for(let i=0;i<route.length;i++){const [a,b]=P(route[i][0],route[i][2]);pc.circle(Math.round(a),Math.round(b),4,PAL.green);pc.text(i+1,a+5,b,PAL.green);}
-    for(const a of g.combat.entities){if(a.health<=0)continue;const p=P(a.jet.p[0],a.jet.p[2]);pc.rect(p[0]-1,p[1]-1,3,3,a.team==='enemy'?PAL.red:a.team==='friendly'?PAL.green:PAL.amber);}
-    const p=P(g.jet.p[0],g.jet.p[2]);pc.circle(Math.round(p[0]),Math.round(p[1]),3,PAL.white);pc.text(`${g.key('form')} FORM  ${g.key('engage')} ENGAGE  ${g.key('break')} BREAK`,pc.w/2,y+size+10,PAL.white,1);
+  // a box on every aircraft in view; the selected one gets its id, range, health, altitude and the lock progress
+  targets({ pc, c, g, j, b, W, H, co, top, text }) {
+    const floor = H - (c.cockpit > 0.5 ? g.PH : 25);
+    for (const a of b.entities) {
+      if (a.health <= 0) continue;
+      const p = c.cam.project(a.jet.p);
+      if (!p || p[2] > 6500 || p[0] < 5 || p[0] > W - 5 || p[1] < 60 || p[1] > floor) continue;
+      const col = teamColor(a);
+      pc.rect(p[0] - 5, p[1] - 5, 11, 11, col);
+      if (a !== b.target) continue;
+      pc.rect(p[0] - 8, p[1] - 8, 17, 17, b.lock >= 1 ? PAL.amber : co);
+      text(`${a.id} ${(vlen(sub(a.jet.p, j.p)) / 1000).toFixed(1)}KM`, p[0] + 12, p[1] - 9, col);
+      text(`HP ${a.health} ALT ${Math.round(a.jet.p[1] * M2FT)}`, p[0] + 12, p[1], col);
+      pc.frect(p[0] - 9, p[1] + 12, 18 * b.lock, 2, co);
+    }
+    if (b.target) text(`${b.target.id} ${b.lock >= 1 ? 'LOCK' : 'ACQ ' + Math.floor(b.lock * 100) + '%'}`, W - 110, top + 10, b.lock >= 1 ? PAL.amber : co);
+  }
+  // the mission's next waypoint: bearing and range, and a ring on it when it is in view
+  nav({ pc, c, g, j, W, H, top, text }) {
+    const nav = g.session.nav();
+    if (!nav) return;
+    const d = sub(nav, j.p), hdg = (Math.atan2(d[0], -d[2]) / DEG + 360) % 360;
+    text(`NAV ${Math.round(hdg)}  ${(vlen(d) / 1000).toFixed(1)}KM`, W - 110, top + 20);
+    const p = c.cam.project(nav);
+    if (p && p[0] > 0 && p[0] < W && p[1] > 70 && p[1] < H - g.PH) pc.circle(p[0], p[1], 9, PAL.amber);
   }
 }
 // =====================================================================
-// 13c. GLASS COCKPITS — each aircraft's instrument panel laid out after the real one.
+// GLASS COCKPITS — each aircraft's instrument panel laid out after the real one.
 //   F-16C   UFC with the green DED, two MFDs (FCR radar, HSD / stores), RWR scope, standby gauges, eyebrow lights
 //   F-22A   two up-front displays around the ICP, the large primary display (tactical situation) and three secondaries
 //   F-35A   no HUD: one panoramic display split into portals (TSD, engine, stores, flight) and a small standby
@@ -8702,7 +8821,7 @@ class FA50Panel extends GlassCockpitPanel {
 const COCKPIT_PANELS = { f16: () => new F16Panel(), f22: () => new F22Panel(), f35: () => new F35Panel(),
   f15k: () => new F15KPanel(), kf21: () => new KF21Panel(), fa50: () => new FA50Panel() };
 // =====================================================================
-// 14. HUD — pitch ladder projected with the real camera, so it sits on the horizon
+// HUD — pitch ladder projected with the real camera, so it sits on the horizon
 // =====================================================================
 class Hud {
   constructor() { this.sight = new GunsightDisplay(); this.msl = new MissileSight(); }
@@ -8866,7 +8985,7 @@ class Overlay {
 }
 
 // =====================================================================
-// 15. AUDIO — synthesised with Web Audio, off until the player turns it on.
+// AUDIO — synthesised with Web Audio, off until the player turns it on.
 //     AudioEngine owns the context and the mix; each sound source is its own class:
 //       EngineVoice   one turbofan: combustion rumble, jet-mixing roar, N2 compressor whine,
 //                     supersonic-fan buzz, afterburner crackle and (F135) the intake howl
@@ -9113,7 +9232,7 @@ class AudioEngine {
   blip(f, d) { if (!this.ctx || !this.on) return; this._thump(f, f * 0.98, d, 0.05); }
 }
 // =====================================================================
-// 16. UI — title card, hint strip, missile pips, sound toggle, desktop controls
+// UI — title card, hint strip, missile pips, sound toggle, desktop controls
 // =====================================================================
 class UiController {
   constructor(bus) {
@@ -9151,7 +9270,7 @@ class UiController {
 }
 
 // =====================================================================
-// 16b. SAVE — settings, selections and campaign progress in localStorage (best effort)
+// SAVE — settings, selections and campaign progress in localStorage (best effort)
 // =====================================================================
 const DEFAULT_SAVE = {
   settings: { quality: 'high', res: 'auto', visualStyle: 'clean', sens: 1, invertY: false, sfx: 0.8, engine: 0.6, music: false, sound: false,
@@ -9194,7 +9313,7 @@ class SaveStore {
   unlock(id) { if (id && !this.data.unlocks.includes(id)) { this.data.unlocks.push(id); this.save(); } }
 }
 // =====================================================================
-// 16c. HANGAR SCENE — turntable preview for aircraft selection and inspection
+// HANGAR SCENE — turntable preview for aircraft selection and inspection
 // =====================================================================
 class HangarBackdropPass {
   init(r) { this.prog = r.program(SH.fullVS, SH.hangarFS); }
@@ -9254,7 +9373,7 @@ class HangarScene {
   }
 }
 // =====================================================================
-// 16d. MENUS — DOM screens. Each screen is a builder registered by name; add a screen with menu.register().
+// MENUS — DOM screens. Each screen is a builder registered by name; add a screen with menu.register().
 // =====================================================================
 const h = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -9510,7 +9629,7 @@ function registerControlScreen(menu,app) {
   });
 }
 // =====================================================================
-// 17. PERFORMANCE — drop the internal resolution when frames get slow
+// PERFORMANCE — drop the internal resolution when frames get slow
 // =====================================================================
 class PerfGovernor {
   constructor(onChange) { this.onChange = onChange; this.level = 0; this.acc = 0; this.n = 0; this.good = 0; this.cool = 3; this.locked = false; }
@@ -9531,7 +9650,7 @@ class PerfGovernor {
 }
 
 // =====================================================================
-// 18. GAME — owns the simulation and builds one frame description per tick
+// GAME — owns the simulation and builds one frame description per tick
 // =====================================================================
 class Game {
   constructor({ world, renderer, overlay, ui, audio, bus, meshes, env }) {
@@ -9751,7 +9870,7 @@ class Game {
 }
 
 // =====================================================================
-// 19. APP — bootstrap, sizing and the main loop
+// APP — bootstrap, sizing and the main loop
 // =====================================================================
 class App {
   constructor() {
@@ -9865,6 +9984,10 @@ class App {
     if (this.hangar?.active) { this.audio.update({...this.game.jet,rpm:[0,0],ab:0,speed:0,rolling:false},false); this.hangar.render(dt); this.overlay.ctx.clearRect(0,0,this.W,this.H); return; }
     this.input.update();
     if(['play','ejecting'].includes(this.game.state)||this.preview)this.game.step(dt);
+    // a paused frame does not change: redraw it twice a second (window resizes, settings) instead of every frame,
+    // which leaves the CPU and GPU to the pause menu
+    if(this.game.state==='paused'){this.pausedFor=(this.pausedFor||0)+dt;if(this.pausedDrawn&&this.pausedFor<0.5)return;this.pausedFor=0;this.pausedDrawn=true;}
+    else this.pausedDrawn=false;
     this.game.render(dt);
   }
   enterHangar() { this.hangar.active=true;this.hangar.focusX=0.06;this.preview=false;this.game.state='menu';document.body.classList.remove('play'); }
