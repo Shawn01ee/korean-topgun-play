@@ -217,6 +217,18 @@
   #flight-assist[data-level="standard"] { color:#9ee8ff;border-color:#4f7a8a; }
   #flight-assist[data-level="off"] { color:#ffbd82;border-color:#b28156; }
   body.ejecting #strip { display:none; }
+  #radio-card { position:absolute; left:50%; transform:translateX(-50%); top:58px; width:min(420px,calc(100vw - 32px)); z-index:6; padding:10px 12px 8px;
+    background:#191423ee; border:1px solid #ffb56b; color:var(--ink); font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:.02em; }
+  body:not(.play) #radio-card, body.menu #radio-card, body.ejecting #radio-card { display:none; }
+  #radio-card .rc-head { display:flex; justify-content:space-between; color:#ffb56b; }
+  #radio-card .rc-tag { color:#d3b3a8; }
+  #radio-card .rc-title { font-family:'Silkscreen',monospace; font-size:15px; margin:4px 0 2px; color:#fff1e2; }
+  #radio-card .rc-meta { color:#d3b3a8; margin-top:2px; }
+  #radio-card .rc-actions { display:flex; gap:8px; margin-top:8px; }
+  #radio-card .rc-actions .chip { flex:1; min-height:40px; }
+  #radio-card kbd { font:inherit; font-weight:bold; }
+  #radio-card .rc-timer { height:2px; margin-top:7px; background:#ffffff18; }
+  #radio-card .rc-timer i { display:block; height:100%; width:100%; background:#ffb56b; }
 </style>
 </head>
 <body>
@@ -1091,6 +1103,41 @@ var SEOUL_ROADS = [
   [1, "경춘로", [13836,5223,13755,5261,13729,5284]],
   [1, "경춘로", [13380,5317,13623,5326,13660,5317,13710,5293]]
 ];
+// The Han River bridges: [Korean name, English name, structure, lat0, lon0, lat1, lon1, deck width (m)]. Each span
+// runs from abutment to abutment as mapped in OpenStreetMap (man_made=bridge outlines, or the bridge ways where no
+// outline exists; Hangang Bridge from its span over Nodeulseom). Map data (c) OpenStreetMap contributors, ODbL.
+// structure: girder (box/plate girders on piers), truss (Seongsu: steel Gerber truss), arch (steel arches over the
+// main spans), archbelow (Seongsan: half-moon arches under the deck), double (a second deck under the road), low (Jamsu: a deck just above the water), pylons (Olympic: the
+// 88 m four-legged tower), cable (cable-stayed main span), rail (railway), rail4 (four railway spans side by side)
+var HAN_BRIDGES = [
+  ["행주대교", "Haengju", "cable", 37.592805, 126.804907, 37.600159, 126.811745, 28],
+  ["방화대교", "Banghwa", "arch", 37.582175, 126.815729, 37.596108, 126.835548, 31],
+  ["마곡대교", "Magok", "girder", 37.576029, 126.83557, 37.590604, 126.848355, 32],
+  ["가양대교", "Gayang", "girder", 37.562253, 126.855753, 37.576237, 126.866297, 29],
+  ["월드컵대교", "World Cup", "cable", 37.549065, 126.881773, 37.562723, 126.888736, 31],
+  ["성산대교", "Seongsan", "archbelow", 37.54632, 126.887689, 37.558061, 126.894696, 27],
+  ["양화대교", "Yanghwa", "arch", 37.537557, 126.898601, 37.547675, 126.909074, 25],
+  ["당산철교", "Dangsan Railway", "rail", 37.535623, 126.903414, 37.546756, 126.912484, 12],
+  ["서강대교", "Seogang", "arch", 37.532476, 126.922055, 37.546608, 126.931267, 29],
+  ["마포대교", "Mapo", "girder", 37.529571, 126.929934, 37.537387, 126.942637, 25],
+  ["원효대교", "Wonhyo", "girder", 37.521699, 126.935695, 37.532597, 126.956092, 20],
+  ["한강철교", "Hangang Railway", "rail4", 37.516027, 126.948229, 37.523606, 126.956551, 10],
+  ["한강대교", "Hangang", "arch", 37.51385, 126.95625, 37.52195, 126.9615, 27],
+  ["동작대교", "Dongjak", "arch", 37.502055, 126.980276, 37.519598, 126.983623, 40],
+  ["반포대교", "Banpo", "double", 37.522592, 126.992917, 37.509256, 126.998953, 25],
+  ["한남대교", "Hannam", "girder", 37.530276, 127.010043, 37.523226, 127.016706, 35],
+  ["동호대교", "Dongho", "arch", 37.540776, 127.017902, 37.53076, 127.024906, 32],
+  ["성수대교", "Seongsu", "truss", 37.532117, 127.034265, 37.542561, 127.035931, 24],
+  ["영동대교", "Yeongdong", "girder", 37.526153, 127.054958, 37.533933, 127.059269, 27],
+  ["청담대교", "Cheongdam", "double", 37.520928, 127.062555, 37.53883, 127.068756, 27],
+  ["잠실대교", "Jamsil", "girder", 37.528777, 127.088269, 37.518796, 127.095829, 25],
+  ["잠실철교", "Jamsil Railway", "rail", 37.53428, 127.095238, 37.522553, 127.102792, 26],
+  ["올림픽대교", "Olympic", "pylons", 37.538096, 127.099536, 37.529275, 127.108824, 30],
+  ["천호대교", "Cheonho", "girder", 37.544424, 127.107007, 37.540867, 127.119227, 26],
+  ["광진교", "Gwangjin", "girder", 37.546388, 127.108848, 37.542824, 127.120469, 27],
+  ["구리암사대교", "Guri-Amsa", "arch", 37.573271, 127.128212, 37.564883, 127.135546, 31],
+  ["잠수교", "Jamsu", "low", 37.510938, 126.998305, 37.518966, 126.994384, 18]
+];
 // What stands inside each kind of compound, in its own frame: x along the long side w, z across it, the gate in
 // the middle of the +z fence. Parts are [mesh, style, dx, dy, dz, yaw, w, h, d, color] as for the landmarks.
 function basePlan(kind, w, d, b) {
@@ -1302,25 +1349,28 @@ function buildLayout() {
   var R = [];
   var road = function (type, ctrl, opt) { var rd = { type: type, w: [28, 18, 9][type], pts: catmull(ctrl, 40) }; for (var k in opt || {}) rd[k] = opt[k]; R.push(rd); };
   // riverside expressways on both banks (Gangbyeon-buk-ro and Olympic-daero)
-  var north = [], south = [];
+  // The mapped width jumps from one river point to the next; offsetting by it point by point made the roads wiggle.
+  // They follow a smoothed upper envelope of the half-width instead, along a smoothed direction, in long even curves.
+  var north = [], south = [], at = function (i) { return riv[Math.max(0, Math.min(riv.length - 1, i))]; };
+  var halfW = riv.map(function (_, i) { var m = 0; for (var k = -4; k <= 4; k++) m = Math.max(m, at(i + k)[2] / 2); return m; });
   for (var i = 0; i < riv.length; i++) {
     var p = riv[i]; if (p[0] < 4500 || p[0] > 13400) continue;
-    var q = riv[Math.min(riv.length - 1, i + 1)], o = riv[Math.max(0, i - 1)];
-    var tx = q[0] - o[0], tz = q[1] - o[1], tl = Math.hypot(tx, tz) || 1, nx = -tz / tl, nz = tx / tl, off = p[2] / 2 + 45;   // just behind the riverside parks, as on Yeouido
-    north.push([p[0] - nx * off, p[1] - nz * off]); south.push([p[0] + nx * off, p[1] + nz * off]);
+    var cx = 0, cz = 0, hw = 0, n = 0;
+    for (var k = -3; k <= 3; k++) { var a = at(i + k); cx += a[0]; cz += a[1]; hw += halfW[Math.max(0, Math.min(riv.length - 1, i + k))]; n++; }
+    cx /= n; cz /= n; hw /= n;
+    var q = at(i + 4), o = at(i - 4), tx = q[0] - o[0], tz = q[1] - o[1], tl = Math.hypot(tx, tz) || 1, nx = -tz / tl, nz = tx / tl, off = hw + 45;   // just behind the riverside parks, as on Yeouido
+    north.push([cx - nx * off, cz - nz * off]); south.push([cx + nx * off, cz + nz * off]);
   }
   R.push({ type: 0, w: 28, pts: catmull(north, 40) }, { type: 0, w: 28, pts: catmull(south, 40) });
   var groad = function (type, list) { road(type, geoPts(list)); };
   road(0, [[5850, 8640], [6400, 8700], [7000, 8640], [7600, 8520], [8200, 8420]]);                       // airbase to the city
   // Seoul's expressways, trunk roads, main avenues and the Han bridges at their real courses (SEOUL_ROADS, from
-  // OpenStreetMap); the riverside expressways above follow the river line instead, so they always hug its banks
-  var BRIDGE_KIND = { '성수대교': { truss: 1 }, '반포대교': { double: true }, '올림픽대교': { pylons: true } };   // Seongsu steel truss, Banpo over the Jamsu Bridge, the Olympic Bridge's tower
+  // OpenStreetMap); the riverside expressways above follow the river line instead, so they always hug its banks.
+  // The bridges themselves are built from HAN_BRIDGES (below), not from where a road happens to cross water.
   SEOUL_ROADS.forEach(function (r) {
     var flat = r[2], pts = [];
     for (var k = 0; k < flat.length; k += 2) pts.push([flat[k], flat[k + 1]]);
-    var rd = { type: r[0], w: [28, 18, 9][r[0]], name: r[1], pts: densify(pts, 40) }, o = BRIDGE_KIND[r[1]];
-    for (var key in o || {}) rd[key] = o[key];
-    R.push(rd);
+    R.push({ type: r[0], w: [28, 18, 9][r[0]], name: r[1], pts: densify(pts, 40) });
   });
   // the coastal road along the port
   road(1, [[4800, 12300], [6200, 12650], [7300, 12420], [9000, 12380], [10700, 12420], [12200, 12650], [13500, 12150], [14000, 11300]]);
@@ -1331,9 +1381,11 @@ function buildLayout() {
   road(2, [[11800, 11200], [12600, 11000], [13400, 10600], [14000, 10000]]);
   road(1, [[5000, 9250], [5100, 9600], [5400, 10000], [6000, 10250]]);
   L.roads = R;
+  // the Han bridges, abutment to abutment as mapped (HAN_BRIDGES): a, b are the ends, w the deck width
+  L.bridges = HAN_BRIDGES.map(function (b) { return { name: b[0], en: b[1], kind: b[2], a: geo(b[3], b[4]), b: geo(b[5], b[6]), w: b[7] }; });
   // rail: the Gyeongbu line through Seoul and Yongsan stations, and the Line 2 circle
-  var line2 = geoPts([[37.557, 126.925], [37.555, 126.937], [37.5657, 126.977], [37.5657, 127.008], [37.561, 127.037], [37.5446, 127.056], [37.535, 127.067],
-    [37.520, 127.080], [37.513, 127.100], [37.509, 127.063], [37.4979, 127.0276], [37.4767, 126.9816], [37.484, 126.929], [37.509, 126.891], [37.534, 126.903], [37.549, 126.914], [37.557, 126.925]]);
+  var line2 = geoPts([[37.557, 126.925], [37.555, 126.937], [37.5657, 126.977], [37.5657, 127.008], [37.561, 127.037], [37.5446, 127.056], [37.5404, 127.0692],
+    [37.5370, 127.0857], [37.5351, 127.0948], [37.5209, 127.1035], [37.513, 127.100], [37.509, 127.063], [37.4979, 127.0276], [37.4767, 126.9816], [37.484, 126.929], [37.509, 126.891], [37.534, 126.903], [37.549, 126.914], [37.557, 126.925]]);
   L.rails = [
     // the Gyeongbu line crosses the Han on the Hangang Railway Bridge: four parallel steel through-truss bridges
     { truss: 4, pts: catmull(geoPts([[37.600, 126.965], [37.5547, 126.9707], [37.5298, 126.9648], [37.521, 126.957], [37.5133, 126.9425], [37.5155, 126.9076], [37.503, 126.882]]).concat([[4900, 9380]]), 40),
@@ -1609,6 +1661,9 @@ function genFeatures(H, Zn, N, prog) {
   var groundAt = function (x, z) { return sampleH(H, N, x / cell - 0.5, z / cell - 0.5); };
   var zoneAt = function (x, z) { var i = Math.floor(z / cell), j = Math.floor(x / cell); if (i < 0 || j < 0 || i >= N || j >= N) return 0; return Zn[i * N + j]; };
   var roadD = new Float32Array(NN).fill(1e4), roadC = new Uint8Array(NN), railD = new Float32Array(NN).fill(1e4);
+  // RS: the nearest road's signed offset from its centre line (m * 4 + 128; 255 = no road near). Unlike the edge
+  // distance it is linear across the road, so filtering it gives straight lane lines and medians instead of wobbly ones
+  var RS = new Uint8Array(NN).fill(255);
   var inst = [], lights = [], lines = [], tunnels = [], bridges = [];
   var add = function (mesh, style, x, y, z, yaw, w, h, d, color, number, flags) { inst.push(x, y, z, yaw, w, h, d, style, color || 0, number || 0, flags || 0, mesh); };
   // roads with bridges over water and tunnels through ridges
@@ -1621,15 +1676,19 @@ function genFeatures(H, Zn, N, prog) {
       var wet = gh[i] < 0.6 || gh[i + 1] < 0.6, tun = rd.type === 2 && gh[i] > grade[i] + 22 && gh[i + 1] > grade[i + 1] + 22;
       if (tun) { if (tunnels.length < 40 && (i === 0 || !(gh[i - 1] > grade[i - 1] + 22))) tunnels.push([pts[i][0], grade[i], pts[i][1], Math.atan2(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]), rd.w]); continue; }
       if (wet) { if (run < 0) run = i; continue; }
-      if (run >= 0) { bridges.push({ pts: pts.slice(Math.max(0, run - 1), i + 2), w: rd.w, rail: false, truss: rd.truss, double: rd.double, pylons: rd.pylons }); run = -1; }
+      if (run >= 0) { bridges.push({ pts: pts.slice(Math.max(0, run - 1), i + 2), w: rd.w, rail: false }); run = -1; }
       var x0 = Math.floor((Math.min(pts[i][0], pts[i + 1][0]) - half - 24) / cell), x1 = Math.ceil((Math.max(pts[i][0], pts[i + 1][0]) + half + 24) / cell);
       var z0 = Math.floor((Math.min(pts[i][1], pts[i + 1][1]) - half - 24) / cell), z1 = Math.ceil((Math.max(pts[i][1], pts[i + 1][1]) + half + 24) / cell);
       for (var zz = Math.max(0, z0); zz <= Math.min(N - 1, z1); zz++) for (var xx = Math.max(0, x0); xx <= Math.min(N - 1, x1); xx++) {
         var dd = segDist((xx + 0.5) * cell, (zz + 0.5) * cell, pts[i], pts[i + 1]) - half, kk = zz * N + xx;
-        if (dd < roadD[kk]) { roadD[kk] = dd; roadC[kk] = rd.type; }
+        if (dd < roadD[kk]) {
+          roadD[kk] = dd; roadC[kk] = rd.type;
+          var side = (pts[i + 1][0] - pts[i][0]) * ((zz + 0.5) * cell - pts[i][1]) - (pts[i + 1][1] - pts[i][1]) * ((xx + 0.5) * cell - pts[i][0]) >= 0 ? 1 : -1;
+          RS[kk] = Math.max(0, Math.min(254, Math.round(side * (dd + half) * 4 + 128)));
+        }
       }
     }
-    if (run >= 0) bridges.push({ pts: pts.slice(Math.max(0, run - 1)), w: rd.w, rail: false, truss: rd.truss, double: rd.double, pylons: rd.pylons });
+    if (run >= 0) bridges.push({ pts: pts.slice(Math.max(0, run - 1)), w: rd.w, rail: false });
   }
   if (prog) prog(0.2);
   for (var li = 0; li < L.rails.length; li++) {
@@ -1652,33 +1711,79 @@ function genFeatures(H, Zn, N, prog) {
       add(MESH.BOX, S.STATION, s[0] + Math.cos(yaw) * 14, g - 1, s[1] - Math.sin(yaw) * 14, yaw, 16, 10, 140, 0, 0, 0);
     });
   }
-  // bridges: decks, piers and edge lights
+  // bridges. The Han bridges come from the map (L.bridges), abutment to abutment; a road or railway crossing that one
+  // of them already carries adds no bridge of its own, and one whose data stops in mid-river (a gap in the map)
+  // ends at the bank rather than as a stub over the water. Every deck ramps up from the ground at its ends to its
+  // clearance over the water (5.5% at most), so it meets the road on both banks.
+  var spans = (L.bridges || []).map(function (hb) {
+    var a = hb.a.slice(), c = hb.b.slice(), len = Math.hypot(c[0] - a[0], c[1] - a[1]), ux = (c[0] - a[0]) / len, uz = (c[1] - a[1]) / len;
+    [[a, -1], [c, 1]].forEach(function (e) { for (var k = 0; k < 45 && groundAt(e[0][0], e[0][1]) < 0.6; k++) { e[0][0] += ux * e[1] * 20; e[0][1] += uz * e[1] * 20; } });   // abutments on dry land
+    return { hb: hb, a: a, b: c };
+  });
+  var generic = bridges; bridges = [];
+  generic.forEach(function (g) {
+    var p = g.pts, wet = p.filter(function (q) { return groundAt(q[0], q[1]) < 0.6; });
+    if (groundAt(p[0][0], p[0][1]) < 0.6 || groundAt(p[p.length - 1][0], p[p.length - 1][1]) < 0.6) return;   // the data stops in the water
+    var near = wet.filter(function (q) { return spans.some(function (s) { return segDist(q[0], q[1], s.a, s.b) < (g.rail ? 130 : 70); }); });
+    if (wet.length && near.length >= wet.length * 0.5) return;                                              // a mapped bridge carries it
+    bridges.push({ pts: g.pts, w: g.w, rail: g.rail, kind: g.rail ? (g.truss > 1 ? 'rail4' : 'rail') : g.truss ? 'truss' : 'girder', clear: 10 });
+  });
+  spans.forEach(function (s) {
+    var n = Math.max(2, Math.ceil(Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) / 16)), pts = [];
+    for (var k = 0; k <= n; k++) pts.push([s.a[0] + (s.b[0] - s.a[0]) * k / n, s.a[1] + (s.b[1] - s.a[1]) * k / n]);
+    bridges.push({ pts: pts, w: s.hb.w, rail: s.hb.kind.indexOf('rail') === 0, kind: s.hb.kind, clear: 12, name: s.hb.en });
+  });
+  var steelRib = function (x, z, yaw, along, y0, y1, w) { add(MESH.BOX, S.STEEL, x, y0, z, yaw, w, Math.max(0.6, y1 - y0), along, 0, 0, 0); };
   bridges.forEach(function (b) {
-    var p = b.pts, ends = [groundAt(p[0][0], p[0][1]), groundAt(p[p.length - 1][0], p[p.length - 1][1])];
-    var deckY = Math.max(9, Math.max(ends[0], ends[1]) + 2);
-    var lanes = b.rail && b.truss > 1 ? b.truss : 1;           // the Hangang Railway Bridge is four bridges side by side
-    for (var i = 0; i < p.length - 1; i++) {
-      var a = p[i], c = p[i + 1], mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, len = Math.hypot(c[0] - a[0], c[1] - a[1]), yaw = Math.atan2(c[0] - a[0], c[1] - a[1]);
-      var px = Math.cos(yaw), pz = -Math.sin(yaw);
+    var p = [];   // 16 m pieces
+    b.pts.forEach(function (q, i) { if (!i) { p.push(q); return; } var o = b.pts[i - 1], m = Math.max(1, Math.round(Math.hypot(q[0] - o[0], q[1] - o[1]) / 16)); for (var k = 1; k <= m; k++) p.push([o[0] + (q[0] - o[0]) * k / m, o[1] + (q[1] - o[1]) * k / m]); });
+    var n = p.length, gr = p.map(function (q) { return groundAt(q[0], q[1]); }), s = [0], G = 0.055;
+    for (var i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+    var L = s[n - 1], hA = gr[0] + 0.4, hB = gr[n - 1] + 0.4, low = b.kind === 'low';
+    var y = s.map(function (si, i) {
+      if (low) return Math.max(3.2, gr[i] + 0.6, hA - si * G, hB - (L - si) * G);   // Jamsu: down to just above the water
+      return Math.max(hA + (hB - hA) * si / L, Math.min(b.clear, hA + si * G, hB + (L - si) * G), gr[i] + 0.6);
+    });
+    var lanes = b.kind === 'rail4' ? 4 : 1, lw = b.kind === 'rail4' ? 10 : b.w, wet = gr.map(function (g) { return g < 0.6; });
+    var seg = function (i) { var a = p[i], c = p[i + 1]; return { a: a, c: c, mx: (a[0] + c[0]) / 2, mz: (a[1] + c[1]) / 2, len: Math.hypot(c[0] - a[0], c[1] - a[1]), yaw: Math.atan2(c[0] - a[0], c[1] - a[1]), y: (y[i] + y[i + 1]) / 2, wet: wet[i] || wet[i + 1], g: Math.min(gr[i], gr[i + 1]) }; };
+    var sinceP = 0;
+    for (var i = 0; i < n - 1; i++) {
+      var q = seg(i), px = Math.cos(q.yaw), pz = -Math.sin(q.yaw);
+      sinceP += q.len;
       for (var k = 0; k < lanes; k++) {
-        var off = (k - (lanes - 1) / 2) * 24, lx = mx + px * off, lz = mz + pz * off;
-        add(MESH.BOX, S.DECK, lx, deckY - 2.5, lz, yaw, b.w + 4, 2.5, len + 1.5, b.rail ? 1 : 0, 0, 0);
-        if (b.truss) add(MESH.TRUSS, S.STEEL, lx, deckY, lz, yaw, b.rail ? b.w : b.w + 2, b.rail ? 10 : 13, len + 0.4, 0, 0, 0);   // a through truss over the deck
-        if (i % 3 === 1) add(MESH.BOX, S.PIER, lx, -10, lz, yaw, b.w * 0.6, deckY + 7.5, 6, 0, 0, 0);
+        var off = (k - (lanes - 1) / 2) * 16, lx = q.mx + px * off, lz = q.mz + pz * off;
+        add(MESH.BOX, S.DECK, lx, q.y - 2.5, lz, q.yaw, lw + 4, 2.5, q.len + 1.2, b.rail ? 1 : 0, 0, 0);
+        if (sinceP >= (low ? 20 : 32) && q.y - 2.5 - q.g > 2) { var base = q.g < 0.6 ? -10 : q.g - 1; add(MESH.BOX, S.PIER, lx, base, lz, q.yaw, lw * 0.6, q.y - 2.5 - base, low ? 3 : 6, 0, 0, 0); }
+        if ((b.kind === 'truss' || b.kind === 'rail4') && q.wet && i % 3 === 1) { var t3 = seg(i - 1), t4 = seg(i + 1); add(MESH.TRUSS, S.STEEL, lx, q.y, lz, q.yaw, lw + 1, b.rail ? 10 : 13, t3.len + q.len + t4.len + 0.4, 0, 0, 0); }
       }
-      if (b.double) {                                            // Jamsu Bridge: a low deck just above the water, under Banpo
-        add(MESH.BOX, S.DECK, mx, 3.2, mz, yaw, b.w * 0.7, 1.4, len + 1.5, 0, 0, 0);
-        if (i % 2 === 0) add(MESH.BOX, S.PIER, mx, -10, mz, yaw, b.w * 0.5, 13.2, 3, 0, 0, 0);
-      }
-      if (i % 2 === 0) for (var sgn = -1; sgn <= 1; sgn += 2) lights.push(mx + px * sgn * (b.w * lanes * 0.7 / 2 + 1.5), deckY + 1.5, mz + pz * sgn * (b.w * lanes * 0.7 / 2 + 1.5), 5);
+      if (sinceP >= (low ? 20 : 32)) sinceP = 0;
+      if (b.kind === 'double' && q.wet) add(MESH.BOX, S.DECK, q.mx, q.y - 10.5, q.mz, q.yaw, b.w * 0.55, 2, q.len + 1.2, 1, 0, 0);   // Cheongdam: the subway deck underneath
+      if (i % 2 === 0) for (var sgn = -1; sgn <= 1; sgn += 2) lights.push(q.mx + px * sgn * (lw * lanes / 2 + 1.5 + (lanes - 1) * 8), q.y + 1.5, q.mz + pz * sgn * (lw * lanes / 2 + 1.5 + (lanes - 1) * 8), 5);
     }
-    if (b.pylons) {                                              // Olympic Bridge: four pylons gathered into an 88 m tower with a torch, cables fanning out
-      var m = Math.floor(p.length / 2), q = p[m], q2 = p[Math.min(p.length - 1, m + 1)], by = Math.atan2(q2[0] - q[0], q2[1] - q[1]), fx = Math.sin(by), fz = Math.cos(by);
-      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (s4) { add(MESH.BOX, S.PIER, q[0] + Math.cos(by) * s4[0] * 3 + fx * s4[1] * 3, deckY - 1, q[1] - Math.sin(by) * s4[0] * 3 + fz * s4[1] * 3, by, 2.6, 88, 2.6, 0, 0, 0); });
-      add(MESH.CYL, S.LANDMARK, q[0], deckY + 86, q[1], 0, 9, 9, 9, 0, 0, 0); lights.push(q[0], deckY + 97, q[1], 7);
+    // the over-water stretch [w0, w1] (piece indices) carries the bridge's signature structure
+    var w0 = wet.indexOf(true), w1 = wet.lastIndexOf(true);
+    if (w0 < 0 || n < 4) return;
+    var mid = Math.round((w0 + w1) / 2), side = function (i, sg, d) { var q = seg(Math.min(i, n - 2)); return [q.mx + Math.cos(q.yaw) * sg * d, q.mz - Math.sin(q.yaw) * sg * d, q.yaw, q.y]; };
+    if (b.kind === 'arch' || b.kind === 'archbelow') {
+      var count = Math.max(1, Math.round((w1 - w0) / 6)), per = (w1 - w0) / count;
+      for (var ac = 0; ac < count; ac++) for (var j = 0; j <= Math.floor(per); j++) {
+        var i0 = Math.min(n - 2, Math.round(w0 + ac * per + j)), u = (j + 0.5) / (Math.floor(per) + 1), bump = 4 * u * (1 - u);
+        for (var sg = -1; sg <= 1; sg += 2) {
+          var e = side(i0, sg, b.w / 2 + 0.8);
+          if (b.kind === 'arch') { var top = e[3] + 2 + bump * Math.min(14, per * 16 * 0.16); steelRib(e[0], e[1], e[2], 17, top - 1.4, top, 1.2); if (j % 2) steelRib(e[0], e[1], e[2], 0.6, e[3], top - 1.4, 0.5); }
+          else { var under = e[3] - 2.5, bot = under - (under - 1) * (1 - bump); steelRib(e[0], e[1], e[2], 17, bot, bot + 1.4, 1.2); }   // Seongsan: half-moon arches under the deck
+        }
+      }
+    }
+    if (b.kind === 'pylons' || b.kind === 'cable') {   // Olympic: four pylons gathered into an 88 m tower with a torch; cable-stayed: an A-tower
+      var tq = seg(b.kind === 'pylons' ? mid : Math.round(w0 + (w1 - w0) * 0.4)), fx = Math.sin(tq.yaw), fz = Math.cos(tq.yaw), cx = Math.cos(tq.yaw), cz = -Math.sin(tq.yaw), TH = b.kind === 'pylons' ? 88 : 60;
+      if (b.kind === 'pylons') {
+        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (s4) { add(MESH.BOX, S.PIER, tq.mx + cx * s4[0] * 3 + fx * s4[1] * 3, tq.y - 1, tq.mz + cz * s4[0] * 3 + fz * s4[1] * 3, tq.yaw, 2.6, TH, 2.6, 0, 0, 0); });
+        add(MESH.CYL, S.LANDMARK, tq.mx, tq.y + TH - 2, tq.mz, 0, 9, 9, 9, 0, 0, 0); lights.push(tq.mx, tq.y + TH + 9, tq.mz, 7);
+      } else for (var sg = -1; sg <= 1; sg += 2) add(MESH.BOX, S.PIER, tq.mx + cx * sg * (b.w / 2 + 2), tq.y - 1, tq.mz + cz * sg * (b.w / 2 + 2), tq.yaw, 3, TH, 4, 0, 0, 0);
       for (var dir = -1; dir <= 1; dir += 2) for (var cb = 1; cb <= 7; cb++) {
-        var dd = dir * cb * 22, ex = q[0] + fx * dd, ez = q[1] + fz * dd;
-        for (var sd = -1; sd <= 1; sd += 2) lines.push(q[0], deckY + 82 - cb * 3, q[1], ex + Math.cos(by) * sd * 9, deckY + 1, ez - Math.sin(by) * sd * 9, 0);
+        var dd = dir * cb * (b.kind === 'pylons' ? 22 : 18), ex = tq.mx + fx * dd, ez = tq.mz + fz * dd;
+        for (var sd = -1; sd <= 1; sd += 2) lines.push(tq.mx + (b.kind === 'cable' ? cx * sd * (b.w / 2 + 2) : 0), tq.y + TH - 6 - cb * 3, tq.mz + (b.kind === 'cable' ? cz * sd * (b.w / 2 + 2) : 0), ex + cx * sd * 9, tq.y + 1, ez + cz * sd * 9, 0);
       }
     }
   });
@@ -2071,7 +2176,7 @@ function genFeatures(H, Zn, N, prog) {
     }
   }
   if (prog) prog(1);
-  return { LU: LU, Occ: Occ, M: M, inst: new Float32Array(inst), lights: new Float32Array(lights), lines: new Float32Array(lines), targets: targets, radars: radars, named: named, parked: parked };
+  return { LU: LU, RS: RS, Occ: Occ, M: M, inst: new Float32Array(inst), lights: new Float32Array(lights), lines: new Float32Array(lines), targets: targets, radars: radars, named: named, parked: parked };
 }
 // sun horizon height per cell: a point at height y in the cell is sunlit when y is above it.
 // lx, lz: horizontal unit direction toward the sun; tanE: tan(sun elevation)
@@ -2148,7 +2253,7 @@ if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typ
       self.postMessage({ type: 'done', H: r.H, F: r.F, Hu: r.Hu, Z: r.Z }, [r.H.buffer, r.F.buffer, r.Hu.buffer, r.Z.buffer]);
     } else if (m.cmd === 'features') {
       var f = genFeatures(m.H, m.Z, m.N, function (k) { self.postMessage({ type: 'p', n: Math.round(k * 1000) }); });
-      self.postMessage({ type: 'done', f: f }, [f.LU.buffer, f.Occ.buffer, f.inst.buffer, f.lights.buffer, f.lines.buffer]);
+      self.postMessage({ type: 'done', f: f }, [f.LU.buffer, f.RS.buffer, f.Occ.buffer, f.inst.buffer, f.lights.buffer, f.lines.buffer]);
     } else if (m.cmd === 'shadow') {
       var S2 = genShadow(m.O, m.M, m.cell, m.y0, m.y1, m.lx, m.lz, m.tanE, m.omax, p);
       self.postMessage({ type: 'done', S: S2 }, [S2.buffer]);
@@ -2226,7 +2331,22 @@ class Environment {
   set(time, weather) {
     this.timeId = TIMES_OF_DAY[time] ? time : 'golden';
     this.weatherId = WEATHERS[weather] ? weather : 'light';
-    const t = this.t = TIMES_OF_DAY[this.timeId], w = this.w = WEATHERS[this.weatherId];
+    this.front = null;
+    this._build(WEATHERS[this.weatherId]);
+  }
+  // a passing weather front: the sky drifts from the chosen weather toward `toward` (k = 0..1) without changing
+  // the setting itself; k = 0 (or null) clears it
+  blend(toward, k) {
+    k = clamp(k || 0, 0, 1);
+    if (!WEATHERS[toward] || k === 0) { if (this.front) { this.front = null; this._build(WEATHERS[this.weatherId]); } return; }
+    if (this.front?.id === toward && Math.abs(this.front.k - k) < 0.01) return;
+    const a = WEATHERS[this.weatherId], b = WEATHERS[toward], w = { name: b.name };
+    for (const key of ['cover', 'base', 'overcast', 'rain']) w[key] = lerp(a[key], b[key], k);
+    this.front = { id: toward, k }; this._build(w);
+  }
+  get weatherNow() { return this.front && this.front.k > 0.5 ? this.front.id : this.weatherId; }
+  _build(w) {
+    const t = this.t = TIMES_OF_DAY[this.timeId]; this.w = w;
     const L = sunDir(t.sun[0], t.sun[1]);
     SUN[0] = L[0]; SUN[1] = L[1]; SUN[2] = L[2];
     // shadows are baked from a sun no lower than shadowEl so dusk bakes stay quick
@@ -2378,6 +2498,7 @@ const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); retu
 class EventBus {
   constructor() { this.handlers = new Map(); }
   on(name, fn) { if (!this.handlers.has(name)) this.handlers.set(name, []); this.handlers.get(name).push(fn); return this; }
+  off(name, fn) { const l = this.handlers.get(name); if (l) { const i = l.indexOf(fn); if (i >= 0) l.splice(i, 1); } return this; }
   emit(name, data) { const l = this.handlers.get(name); if (l) for (const fn of l) fn(data); }
 }
 
@@ -2686,6 +2807,7 @@ precision highp int;
 precision highp sampler2D;
 uniform sampler2D uTer;      // r height, g forest, b hue
 uniform sampler2D uLU;       // r zone | road class << 5, g grid angle, b road edge distance, a rail distance
+uniform sampler2D uRS;       // r the nearest road's signed offset from its centre line (lane markings)
 uniform sampler2D uSh;       // sun horizon height (16 m cells): lit when above it
 uniform sampler2D uCld;      // r cloud thickness, g detail, b large-scale cover
 uniform sampler2D uJetSh;    // aircraft silhouette seen from the sun
@@ -3116,8 +3238,7 @@ vec3 shadeGround(vec3 p, vec3 n, vec4 T, bool lit, float shade, float foot, inou
     if (abs(railD - 1.4) < 0.22 || abs(railD - 2.9) < 0.22) c = R4(#4a4656, #8a8698, #b8b4c4, #e0dcec, x);
   }
   if (roadE < 0.0) {
-    float hwid = rclass == 0 ? 14.0 : rclass == 1 ? 9.0 : 4.5;
-    float fromC = hwid + roadE;                      // distance from the centre line
+    float fromC = abs(textureLod(uRS, p.xz / TILE, lod).r * 255.0 - 128.0) / 4.0;   // distance from the centre line
     c = asphalt(x);
     if (roadE > -0.8) c = paint(x - 0.1);
     if (rclass == 0 && fromC < 0.9) c = R4(#5a5662, #8c8896, #b8b4c0, #dcd8e2, x);
@@ -3889,6 +4010,12 @@ class WorldPass {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, d.LU);
     gl.generateMipmap(gl.TEXTURE_2D);
     this._params(gl, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT);
+    // road centre-line offsets (signed), for lane markings
+    this.rs = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.rs);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, N, N, 0, gl.RED, gl.UNSIGNED_BYTE, d.RS || new Uint8Array(N * N).fill(255));
+    gl.generateMipmap(gl.TEXTURE_2D);
+    this._params(gl, gl.LINEAR_MIPMAP_LINEAR, gl.REPEAT);
     // sun horizon heights
     this.sh = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, this.sh);
@@ -3956,9 +4083,9 @@ class WorldPass {
     }
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.ALWAYS); gl.depthMask(true);
     f.shadowTex = this.sh;
-    const tex = [this.ter, this.lu, this.sh, this.cld, f.jetShadowTex, f.near?.tex];
+    const tex = [this.ter, this.lu, this.sh, this.cld, f.jetShadowTex, f.near?.tex, this.rs];
     tex.forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t || null); });
-    const p = this.prog.use().i1('uTer', 0).i1('uLU', 1).i1('uSh', 2).i1('uCld', 3).i1('uJetSh', 4).i1('uNearSh', 5);
+    const p = this.prog.use().i1('uTer', 0).i1('uLU', 1).i1('uSh', 2).i1('uCld', 3).i1('uJetSh', 4).i1('uNearSh', 5).i1('uRS', 6);
     p.m4('uNearVP', f.near?.VP || M4.I()).f1('uNearOn', f.near ? 1 : 0);
     env.bind(p, f.time);
     p.f3('uCam', c.p).f3('uF', c.F).f3('uR', c.R).f3('uU', c.U)
@@ -4960,7 +5087,8 @@ class InputManager {
   constructor(stage,bus,controls,isPlaying,toInternal) {
     Object.assign(this,{stage,bus,controls,isPlaying,toInternal});
     this.settings={bindings:{...DEFAULT_BINDINGS},device:'mouse',boostToggle:false};
-    this.down=new Set();this.lmbAt=-1;this.boostLatched=false;this.moveAcc=0;this.released=false;this.capture=null;
+    this.down=new Set();this.lmbAt=-1;this.overrides=[];   // overrides: (code) => true when a context (a radio question) takes the key
+this.boostLatched=false;this.moveAcc=0;this.released=false;this.capture=null;
     this._mouse();this._keys();
     window.addEventListener('blur',()=>{this.clear();this.bus.emit('cmd:blur');});
     document.addEventListener('visibilitychange',()=>{if(document.hidden){this.clear();this.bus.emit('cmd:blur');}});
@@ -5012,6 +5140,7 @@ class InputManager {
       if(e.metaKey||e.ctrlKey||e.altKey||e.isComposing||e.code?.startsWith('Meta')||e.target?.closest?.('input,textarea,select,[contenteditable="true"]')){this.clear();return;}
       if(e.code==='Escape'){if(!e.repeat){e.preventDefault();this.bus.emit('cmd:pause');}return;}
       if(!this.isPlaying())return;
+      if(!e.repeat&&this.overrides.some(f=>f(e.code))){e.preventDefault();return;}
       const action=this._action(e.code);if(!action)return;
       e.preventDefault();if(e.repeat||this.down.has(e.code))return;
       this.down.add(e.code);
@@ -5153,6 +5282,7 @@ class Jet {
     this.def = def; this.livery = livery || def.liveries[0];
     const cfg = this.cfg = { ...CFG.flight, ...def.flight };
     this.grounded = false; this.engine = true; this.throttle = 0.72; this.assist = true; this.protect = true; this.health = 100; this.landed = false;this.crash=null;this.sink=0;
+    this.power = 1; this.reheatOk = true;   // engine limits a radio tasking can impose (a simulated engine caution)
     this.gear = 0; this.gearTarget = 0; this.bay = 0; this.bayT = 0;
     this.p = pos.slice(); this.yaw = yaw; this.pitch = 0; this.bank = 0; this.speed = cfg.cruise; this.ab = 0;
     this.aoa = 0.03; this.rollT = -1; this.rollDir = 1;
@@ -5273,6 +5403,7 @@ class Jet {
     this.n += clamp((nCmd - this.n) * expk(9, dt), -12 * dt, 12 * dt);
     // engines: assist runs an autothrottle that holds the speed the lever sets (as before), up to military
     // power; the afterburner (boost) adds reheat thrust; manual sets thrust straight from the lever.
+    boost = boost && this.reheatOk;
     this.ab += ((boost && this.engine ? 1 : 0) - this.ab) * expk(boost ? 2.5 : 1.5, dt);
     const brake = this.assist && !boost && this.speed > Math.min(c.maxSpeed, c.cruise * this.throttle / 0.72 + 25) ? 1 : 0;   // auto speed brake
     const extra = A.gearCD * this.gear + A.brakeCD * brake, aero = A.drag(V, h, this.n, extra);
@@ -5283,7 +5414,7 @@ class Jet {
         const burner = Math.max(this.ab, this.speed < c.minSpeed ? 1 : 0);   // assist lights the burner below minimum speed
         Tcmd = (burner > 0.05 ? A.mil(1, h) : clamp(want, A.mil(0, h), A.mil(1, h))) + A.reheat(burner, h);
       } else Tcmd = A.mil(this.throttle, h) + A.reheat(this.ab, h);
-      Tcmd *= 0.65 + this.health * 0.0035;
+      Tcmd *= (0.65 + this.health * 0.0035) * this.power;
     }
     this.thrust += (Tcmd - this.thrust) * expk(1 / A.spool, dt);         // spool-up lag
     // equations of motion in vector form (loops and inverted flight have no singularity):
@@ -6762,7 +6893,7 @@ class CombatSystem extends GameSystem {
   }
   damage(a, amount, credit = false) {
     if (!a || a.health <= 0) return;
-    const j = a.jet || a; a.health = Math.max(0,a.health-amount); j.health=a.health;
+    const j = a.jet || a; if (a !== this.g.jet) amount *= a.armor ?? 1; a.health = Math.max(0,a.health-amount); j.health=a.health;
     if (a.health > 0) return;
     const g=this.g;if(a===g.jet){g.ejection.start('AIRCRAFT DESTROYED');return;} g.bus.emit('impact',{p:j.p.slice(),air:!a.ground,crater:a.ground?1.3:1,...(a.ground?{charge:15}:{fuel:1500}),dist:vlen(sub(j.p,g.jet.p))});
     if(!a.ground)g.impacts.addWreck(j.p,j.vel);   // shot down: the burning wreck falls and craters where it lands
@@ -6790,6 +6921,7 @@ class CombatSystem extends GameSystem {
     const g=this.g;
     if(hit.type==='entity'){
       if(m.owner==='player'||m.owner==='friendly')this.hits++;
+      if(hit.a===g.jet&&m.owner==='enemy')g.bus.emit('player:hit',{by:'missile'});   // counted even while flight assist protects the jet
       const dmg=(m.w||weaponSpec(m.id)).sim.damage;
       if(!(hit.a===g.jet&&g.session?.mode==='free'&&g.assistLevel==='safe'))this.damage(hit.a,m.owner==='enemy'?dmg*(this.skill||SKILLS.normal).damage:dmg,m.owner==='player'||m.owner==='friendly');
       if(m.owner==='sam'&&hit.a.health<=0)g.sites?.splash(m.site,hit.a);   // a ground-based air defence kill
@@ -6817,6 +6949,7 @@ class CombatSystem extends GameSystem {
   // a cannon round struck aircraft `a`: player rounds score, bandit rounds hurt by skill level
   gunHit(a, b) {
     const g = this.g, dmg = (GUN.calibre[b.cal] || GUN.calibre[20]).air * b.n;
+    if (b.owner === 'enemy' && a === g.jet) g.bus.emit('player:hit', { by: 'gun' });
     if (b.owner === 'enemy') { if (!(a === g.jet && g.session?.mode === 'free' && g.assistLevel === 'safe')) this.damage(a, dmg * (this.skill || SKILLS.normal).gunDamage, false); }
     else { this.hits++; this.damage(a, dmg, true); }
   }
@@ -6829,7 +6962,7 @@ class CombatSystem extends GameSystem {
     if (dist < 1100) return 'LEAD';
     return dist < 2200 ? 'PURE' : 'LEAD';
   }
-  shift(dx,dz) { this.guns.shift(dx,dz); }
+  shift(dx,dz) { this.guns.shift(dx,dz); for(const a of this.entities){if(!a.ground)a.jet.shift(dx,dz);else{a.jet.p[0]+=dx;a.jet.p[2]+=dz;}for(const q of [a.home,a.exit])if(q){q[0]+=dx;q[2]+=dz;}} }
   update(dt,g) {
     if(g.state!=='play') return;
     this.guns.update(dt,g);   // move rounds already in the air, then new ones leave the muzzles below
@@ -6848,27 +6981,30 @@ class CombatSystem extends GameSystem {
       if(was<1&&this.lock===1)g.audio.blip(1200,0.13);
     } else this.lock=0;
     for (const a of this.entities) {
-      if(a.health<=0||a.ground)continue;
-      const n=a.jet; a.age+=dt; a.cooldown-=dt; a.flare-=dt;
-      let dest=a.home,turnLimit=this.skill.turn;
-      if(a.team==='neutral') { a.state='CIVIL';dest=[a.home[0]+Math.sin(a.age*0.035)*350,a.home[1],a.home[2]+Math.cos(a.age*0.035)*350]; } else if(a.team==='friendly') {
+      if(a.health<=0||a.ground||a.scripted)continue;   // scripted: flown by a radio tasking (a landing)
+      const n=a.jet,S=a.skill||this.skill; a.age+=dt; a.cooldown-=dt; a.flare-=dt;
+      let dest=a.home,turnLimit=S.turn;
+      if(a.exit) { a.state='EGRESS';dest=a.exit;n.cfg.cruise=Math.max(n.cfg.cruise,160); }
+      else if(a.route) { dest=CombatSystem.leg(a);a.state=a.team==='enemy'?'INBOUND':'ROUTE'; }
+      else if(a.follow) { const L=a.follow.jet;dest=add(L.p,add(mul(L.bR,a.slot[0]),mul(L.bF,a.slot[2])));dest[1]+=a.slot[1]||0;a.state='FORMATION';n.cfg.cruise=clamp(L.speed+dot(sub(dest,n.p),L.bF)*0.25,75,245); }
+      else if(a.team==='neutral') { a.state='CIVIL';dest=[a.home[0]+Math.sin(a.age*0.035)*350,a.home[1],a.home[2]+Math.cos(a.age*0.035)*350]; } else if(a.team==='friendly') {
         a.state=this.command==='break'?'DISENGAGE':'FORMATION';
         if(a.role==='escort') { const route=[[8600,550,12200],[11000,550,13200],[7200,550,13300]]; dest=route[Math.floor(a.age/45)%route.length]; }
-        else if(this.command==='engage' && this.enemies.length) {
-          const foe=this.enemies[0]; dest=foe.jet.p; a.state='ENGAGE';
+        else if((this.command==='engage'||a.engage) && this.enemies.length) {
+          const foe=this.enemies.reduce((b,e)=>vlen(sub(e.jet.p,n.p))<vlen(sub(b.jet.p,n.p))?e:b); dest=foe.jet.p; a.state='ENGAGE';
           const d=sub(dest,n.p);
           if(vlen(d)<2200 && dot(norm(d),n.F)>0.9 && a.cooldown<0) { this.launchNpc(a,foe); a.cooldown=9; }
         } else if(this.command==='break')dest=madd(j.p,basisYPR(j.yaw+(this.entities.indexOf(a)%2?1:-1),0,0).F,900);
         else { const i=this.entities.filter(e=>e.team==='friendly').indexOf(a); dest=add(j.p,add(mul(j.bR,(i%2?1:-1)*(70+35*i)),mul(j.bF,-100-40*i))); }
         n.cfg.cruise=clamp(j.speed+(vlen(sub(dest,n.p))-120)*0.2,75,245);
-      } else {
+      } else if(!a.exit&&!a.route) {
         const candidates=[j,...this.entities.filter(e=>e.team==='friendly'&&e.health>0)];
         const victim=candidates.reduce((best,e)=>vlen(sub((e.jet||e).p,n.p))<vlen(sub((best.jet||best).p,n.p))?e:best,j),v=victim.jet||victim;
         const d=sub(v.p,n.p),dist=vlen(d),threat=g.missiles.flying.some(m=>m.track===a&&vlen(sub(m.p,n.p))<1300);
         if (threat) {
           a.state='EVADE'; dest=madd(n.p,basisYPR(n.yaw+1.5,Math.sin(a.age)*0.2,0).F,1000);
-          if(a.flare<=0) { a.flare=9; a.salvo={left:this.skill===SKILLS.easy?2:4,t:0,side:1}; }
-        } else if(dist<this.skill.detect) {
+          if(a.flare<=0) { a.flare=9; a.salvo={left:S===SKILLS.easy?2:4,t:0,side:1}; }
+        } else if(dist<S.detect) {
           if(a.state==='PATROL'){a.state='DETECT';a.detectUntil=a.age+1;}
           if(a.state==='DETECT'&&a.age<a.detectUntil)dest=v.p;
           else if(dist<380) {a.state='DISENGAGE';dest=madd(n.p,basisYPR(n.yaw+0.8,0.1,0).F,1300);}
@@ -6876,9 +7012,9 @@ class CombatSystem extends GameSystem {
             a.state=dist<2200?'ENGAGE':'PURSUE';a.pursuit=this.pursuitMode(a,v,dist,dt);
             dest=a.pursuit==='LAG'?Pursuit.lag(v):a.pursuit==='LEAD'&&dist<1100?Pursuit.lead(n,v):a.pursuit==='PURE'?Pursuit.pure(v):madd(v.p,v.bF,v.speed*1.2);
             // guns: a burst when the nose sits on the lead solution inside 900 m
-            if(a.pursuit==='LEAD'&&dist<900&&!v.grounded&&(a.gunCool||0)<=0){const sol=Pursuit.solve(n.p,n.vel,v.p,v.vel);if(sol&&dot(sol.dir,n.F)>Math.cos(this.skill.gunCone)){a.burst=0.7;a.gunCool=this.skill.gunRest;}}
+            if(a.pursuit==='LEAD'&&dist<900&&!v.grounded&&(a.gunCool||0)<=0){const sol=Pursuit.solve(n.p,n.vel,v.p,v.vel);if(sol&&dot(sol.dir,n.F)>Math.cos(S.gunCone)){a.burst=0.7;a.gunCool=S.gunRest;}}
           }
-          if(a.state==='ENGAGE'&&a.pursuit!=='LAG'&&dot(norm(d),n.F)>0.85&&a.cooldown<0&&!v.grounded) { this.launchNpc(a,victim); a.cooldown=this.skill.fire; }
+          if(a.state==='ENGAGE'&&a.pursuit!=='LAG'&&dot(norm(d),n.F)>0.85&&a.cooldown<0&&!v.grounded) { this.launchNpc(a,victim); a.cooldown=S.fire; }
         } else { a.state='PATROL';dest=[a.home[0]+Math.sin(a.age*0.06)*800,a.home[1],a.home[2]+Math.cos(a.age*0.06)*800]; }
       }
       const d=sub(dest,n.p),yaw=Math.atan2(d[0],-d[2]);
@@ -6887,7 +7023,7 @@ class CombatSystem extends GameSystem {
       if(n.p[0]<1000||n.p[0]>15300||n.p[2]<1000||n.p[2]>15300)cmd.turn=clamp(wrapA(Math.atan2(8000-n.p[0],n.p[2]-8000)-n.yaw)*2,-1,1);
       n.update(dt,cmd,false,g.world);
       if(a.salvo?.left>0)this._salvo(n,a,a.salvo,dt);
-      if(a.team==='enemy'){a.gunCool=(a.gunCool||0)-dt;a.burst=Math.max(0,(a.burst||0)-dt);g.guns.trigger(n,'enemy',a.burst>0&&n.health>0,dt,Infinity,this.skill.spread);}
+      if(a.team==='enemy'){a.gunCool=(a.gunCool||0)-dt;a.burst=Math.max(0,(a.burst||0)-dt);g.guns.trigger(n,'enemy',a.burst>0&&n.health>0&&!a.exit,dt,Infinity,S.spread);}
       DamageSmoke.emit(g,n,dt);
     }
     const fired=g.guns.trigger(j,'player',g.controls.cannon&&j.engine&&j.health>0,dt,this.ammo);
@@ -6898,6 +7034,13 @@ class CombatSystem extends GameSystem {
     this.incoming=g.missiles.flying.some(m=>m.owner==='enemy'&&m.track===j);
     if(this.incoming && Math.floor(g.time*2)!==Math.floor((g.time-dt)*2))g.audio.blip(400,0.08);
   }
+  // a routed aircraft's next point: legs advance within legR (default 450 m); a loop starts over, the last leg sets arrived
+  static leg(a) {
+    const r=a.route,i=a.leg||0,q=r[i];
+    if(Math.hypot(q[0]-a.jet.p[0],q[2]-a.jet.p[2])<(a.legR||450)){if(i<r.length-1)a.leg=i+1;else if(a.loop)a.leg=0;else a.arrived=true;}
+    if(a.cruise)a.jet.cfg.cruise=a.cruise;
+    return r[a.leg||0];
+  }
   launchNpc(a,target) {
     const j=a.jet,t=target.jet||target,id=a.team==='enemy'?(vlen(sub(t.p,j.p))<3500?'KITE-IR':'KITE-RF'):'AIM-120C';
     this.g.missiles.flying.push({id,w:weaponSpec(id),p:j.toWorld([0,-1,2]),v:mul(j.F,j.speed+30),F:j.F.slice(),age:0,target:t.p.slice(),track:target,owner:a.team==='enemy'?'enemy':'friendly',smoke:0});
@@ -6906,7 +7049,7 @@ class CombatSystem extends GameSystem {
     for(const a of this.entities) {
       if(a.health<=0||vlen(sub(a.jet.p,g.jet.p))>9000)continue;
       if(a.ground)f.meshes.push({mesh:this.rangeMesh,model:M4.T(...a.jet.p),livery:FICTIONAL_BANDIT.liveries[0]});
-      else if(a.team==='enemy')f.meshes.push({mesh:this.mesh,model:a.jet.model(),livery:FICTIONAL_BANDIT.liveries[0]});
+      else if(a.team==='enemy'||a.disguise)f.meshes.push({mesh:this.mesh,model:a.jet.model(),livery:a.livery||FICTIONAL_BANDIT.liveries[0]});
       else for(const p of aircraftParts(g.lib,a.jet.def.id,a.jet.model(),a.jet))f.meshes.push({...p,livery:a.jet.livery});
       if(!a.ground)f.plumes.push({model:M4.model(a.jet.toWorld([0,0,-7]),a.jet.R,a.jet.U,a.jet.F),scale:[0.4,0.4,2]});
     }
@@ -7832,6 +7975,924 @@ class TrafficSystem extends GameSystem {
   }
 }
 // =====================================================================
+// RADIO — the fictional voices of free flight. Transmissions queue up and play one at a time as subtitles with a
+// squelch click before and after, and, when the pilot turns it on, the browser's speech synthesis.
+// =====================================================================
+const RADIO_CAST = {
+  player: { call: 'DUSK 1', color: 'hud' },
+  wingman: { call: 'DUSK 2', color: 'green' },
+  watch: { call: 'WATCHTOWER', color: 'amber' },   // fictional airspace controller
+  base: { call: 'SEOHAN CONTROL', color: 'amber' },   // the home airbase
+  rival: { call: 'PHANTOM', color: 'red' },
+  hanul: { call: 'HANUL 1', color: 'green' },   // a friendly two-ship that invites the player along
+  civil: { call: 'HANBIT 702', color: 'white' },   // a fictional airliner
+  contact: { call: 'UNKNOWN', color: 'white' },
+};
+
+class RadioChannel {
+  constructor(audio) {
+    this.audio = audio; this.queue = []; this.current = null; this.log = []; this.enabled = true; this.voice = false;
+  }
+  reset() { this.queue = []; this.current = null; this.log = []; }
+  // who: a RADIO_CAST key (or a { call, color } object); text: the transmission. important lines play even with
+  // radio chatter switched off (mission offers and results)
+  say(who, text, important = false) {
+    if (!this.enabled && !important) return;
+    const from = typeof who === 'string' ? RADIO_CAST[who] || RADIO_CAST.watch : who;
+    this.queue.push({ from, text, dur: clamp(1.6 + text.length * 0.055, 2.2, 7) });
+    if (this.queue.length > 6) this.queue.shift();
+  }
+  update(dt) {
+    if (this.current) { this.current.t += dt; if (this.current.t < this.current.dur) return; this.audio?.radio?.('out'); this.current = null; this.gap = 0.35; }
+    if ((this.gap = (this.gap || 0) - dt) > 0 || !this.queue.length) return;
+    this.current = { ...this.queue.shift(), t: 0 };
+    this.log.push(this.current); if (this.log.length > 12) this.log.shift();
+    this.audio?.radio?.('in');
+    if (this.voice && this.audio?.on) this._speak(this.current);
+  }
+  _speak(line) {
+    try {
+      if (typeof speechSynthesis === 'undefined') return;
+      const u = new SpeechSynthesisUtterance(`${line.from.call}. ${line.text}`.replace(/\bDUSK\b/g, 'Dusk').replace(/\//g, ' '));
+      u.rate = 1.12; u.pitch = line.from === RADIO_CAST.rival ? 0.8 : 1; u.volume = 0.8; speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) { this.voice = false; }
+  }
+}
+// =====================================================================
+// SORTIES — the radio taskings that can come up during free flight. Each is a RadioTasking subclass: it briefs
+// itself for the offer card, spawns what it needs into the running world (never moving the player), reports its
+// objective, nav point and markers each frame, and cleans up after itself. All of it is fictional: the
+// adversaries are the game's KITE aggressors, the controllers and airline are made up, and combat is arcade.
+// =====================================================================
+const flatDist = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+const bearingDeg = (from, to) => Math.round((Math.atan2(to[0] - from[0], -(to[2] - from[2])) / DEG + 360) % 360);
+const inMap = (p, m = 1600) => { const T = CFG.world.TILE; p[0] = clamp(p[0], m, T - m); p[2] = clamp(p[2], m, T - m); return p; };
+const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// A flight along a polyline of [x, y, z, speed] points, moved by script rather than by the flight model: the
+// airliner, a light aircraft and the last part of an AI landing. The nose eases toward the path and banks into turns.
+class ScriptedFlight {
+  constructor(pts, { loop = false, floor = null, F = null } = {}) {
+    this.pts = pts; this.loop = loop; this.floor = floor; this.i = 0; this.u = 0; this.done = false;
+    this.p = pts[0].slice(0, 3); this.speed = pts[0][3]; this.bank = 0;
+    this.F = F ? norm(F) : norm(sub(pts[1].slice(0, 3), pts[0].slice(0, 3)));
+    this._basis();
+  }
+  update(dt) {
+    if (this.done) return;
+    let move = this.speed * dt;
+    for (let guard = 0; move > 0 && guard < 64; guard++) {
+      const a = this.pts[this.i], b = this.pts[this.i + 1];
+      if (!b) { if (this.loop) { this.i = 0; this.u = 0; continue; } this.done = true; break; }
+      const L = Math.max(1e-3, vlen(sub(b.slice(0, 3), a.slice(0, 3)))), left = (1 - this.u) * L;
+      if (move < left) { this.u += move / L; move = 0; } else { move -= left; this.i++; this.u = 0; }
+    }
+    const a = this.pts[this.i], b = this.pts[this.i + 1] || a;
+    const q = vlerp(a.slice(0, 3), b.slice(0, 3), this.u);
+    this.speed = Math.max(this.done ? 0 : 0.5, lerp(a[3], b[3], this.u));
+    if (this.floor) q[1] = Math.max(q[1], this.floor(q, this.i));
+    const want = b === a ? this.F : norm(sub(b.slice(0, 3), a.slice(0, 3)));
+    const turn = wrapA(Math.atan2(want[0], -want[2]) - Math.atan2(this.F[0], -this.F[2]));
+    this.F = norm(vlerp(this.F, want, expk(1.2, dt)));
+    this.bank += (clamp(turn * 2.2, -0.6, 0.6) * (this.speed > 40 ? 1 : 0) - this.bank) * expk(2, dt);
+    this.vel = mul(this.F, this.speed); this.p = q;
+    this._basis();
+  }
+  _basis() { const b = basisYPR(Math.atan2(this.F[0], -this.F[2]), Math.asin(clamp(this.F[1], -1, 1)), this.bank); this.R = b.R; this.U = b.U; this.Fw = b.F; }
+  model() { return M4.model(this.p, this.R, this.U, this.Fw); }
+  shift(dx, dz) { for (const q of [this.p, ...this.pts]) { q[0] += dx; q[2] += dz; } }
+}
+
+// Runway geometry for recoveries: threshold, the final approach fix on a 3 degree path and the roll-out point,
+// landing in the runway's own heading direction.
+const Airfields = {
+  approach(r, world) {
+    const F = [Math.sin(r.hdg), 0, -Math.cos(r.hdg)], T = madd([r.x, 0, r.z], F, -r.len / 2);
+    let fix = 2500;
+    while (fix > 1200) { const q = madd(T, F, -fix); if (q[0] > 1150 && q[0] < CFG.world.TILE - 1150 && q[2] > 1150 && q[2] < CFG.world.TILE - 1150) break; fix -= 200; }
+    const ground = world.surface(T[0], T[2]);
+    const P = (d, agl) => { const q = madd(T, F, d); q[1] = ground + agl; return q; };
+    const side = [F[2], 0, -F[0]];   // to the right of the landing direction
+    return { r, F, ground, threshold: P(0, 0), fix: P(-fix, fix * Math.tan(3 * DEG) + 10), join: inMap(madd(P(-fix - 700, 420), side, 2000), 1150), rollout: P(r.len * 0.55, 0), name: r.field === 'BASE' ? 'SEOHAN' : r.field };
+  },
+  nearest(p, world) {
+    let best = null;
+    for (const r of Runways.all()) { const a = Airfields.approach(r, world), d = flatDist(p, a.fix); if (!best || d < best.d) best = { ...a, d }; }
+    return best;
+  },
+  // stopped on any military runway
+  landed(j) { return j.grounded && j.landed && j.speed < 3 && !!Runways.at(j.p, 40); },
+};
+
+// Gate courses over real Seoul places. Points: [name in the world's landmark list, fallback x, z, gate height
+// above the ground there (m)]. The Han River run follows the river's own centre line.
+const GATE_COURSES = {
+  river: { name: 'HAN RIVER RUN', note: 'six gates at low level along the Han', difficulty: 2, river: true },
+  landmarks: { name: 'GANGNAM SKYLINE', note: 'over the 63 Building to Lotte World Tower', difficulty: 1,
+    points: [['63 Building', 7297, 8227, 400], ['National Museum of Korea', 8568, 8082, 220], ['Some Sevit (floating islands)', 9032, 8520, 200],
+      ['Gangnam Finance Center', 10354, 8941, 360], ['Trade Tower (COEX)', 11130, 8572, 380], ['Lotte World Tower', 12448, 8488, 700]] },
+  ridges: { name: 'NORTHERN RIDGES', note: 'Ansan to Baegundae, 150 m over each summit', difficulty: 3, unlock: 'course:ridges',
+    points: [['', 7476, 6156, 150], ['', 7863, 5860, 150], ['', 8394, 5576, 150], ['', 7701, 4694, 150], ['', 8387, 4096, 150], ['', 8492, 3232, 160]] },
+};
+
+class RadioTasking {
+  constructor(director, params = {}) {
+    this.d = director; this.g = director.g; this.params = params;
+    this.uid = `${this.constructor.id}-${Date.now().toString(36)}-${Math.floor(director.rng() * 1e9).toString(36)}`;
+    this.t = 0; this.actors = []; this.flights = []; this.objective = ''; this.bonus = [];
+    this.startHealth = this.g.jet.health; this.minHealth = this.startHealth;
+  }
+  get kind() { return this.constructor.id; }
+  get rarity() { return this.constructor.rarity; }
+  brief() { return {}; }
+  start() {}
+  update() {}
+  nav() { return null; }
+  markers() { return []; }
+  status() { return this.objective; }
+  followUp() { return null; }
+  get damage() { return Math.max(0, Math.round(this.startHealth - this.minHealth)); }
+  // what the career sees: experience for the outcome, plus preservation (no damage taken) on success
+  // (failing still earns a fifth for the attempt; abandoning earns nothing)
+  report(outcome) {
+    const b = this.briefing || this.brief(), success = outcome === 'completed', more = this.extra?.(outcome) || {};
+    if (success && this.damage === 0) this.bonus.push(['AIRCRAFT PRESERVED', Math.round(b.xp * 0.2)]);
+    const xp = success ? b.xp + this.bonus.reduce((s, [, v]) => s + v, 0) : outcome === 'failed' ? Math.round(b.xp * 0.2) : 0;
+    return { kind: this.kind, title: b.title, outcome, success, xp, bonus: success ? this.bonus : [], damage: this.damage, friendlyLost: this.friendlyLost || 0, records: [], unlocks: [], ...more };
+  }
+  // helpers
+  tick(dt) { this.t += dt; this.minHealth = Math.min(this.minHealth, this.g.jet.health); for (const f of this.flights) f.update(dt); }
+  spawn(team, p, type, props = {}) { const a = this.g.combat.spawn(team, p, type); a.event = this.uid; Object.assign(a, props); this.actors.push(a); return a; }
+  say(who, text, important) { this.d.radio.say(who, text, important); }
+  // a point `dist` metres from the player at `angle` (rad) off their heading, at altitude alt (default: theirs)
+  around(dist, angle, alt) { const j = this.g.jet, b = basisYPR(j.yaw + angle, 0, 0); const p = inMap(madd(j.p, b.F, dist)); p[1] = alt ?? j.p[1]; return p; }
+  safeAlt(p, agl) { return Math.max(p[1], this.g.world.surface(p[0], p[2]) + agl); }
+  cleanup() { for (const a of this.actors) this.d.retire(a); this.actors = []; }
+  shift(dx, dz) { for (const f of this.flights) f.shift(dx, dz); for (const q of this.points?.() || []) { q[0] += dx; q[2] += dz; } }
+  collect() {}
+}
+
+// ---------------------------------------------------------------- COMMON
+class GateCourse extends RadioTasking {
+  static id = 'course'; static rarity = 'common'; static weight = 1.2;
+  static eligible(ctx) { return ctx.fuel > 0.3 && ctx.weather !== 'rain'; }
+  constructor(d, params) {
+    super(d, params);
+    const open = Object.keys(GATE_COURSES).filter(k => !GATE_COURSES[k].unlock || d.save.unlocked(GATE_COURSES[k].unlock));
+    this.courseId = params.course && GATE_COURSES[params.course] ? params.course : open[Math.floor(d.rng() * open.length)];
+    this.course = GATE_COURSES[this.courseId];
+    this.gates = this._gates(); this.next = 0; this.clock = null;
+    let len = 0; for (let i = 1; i < this.gates.length; i++) len += vlen(sub(this.gates[i], this.gates[i - 1]));
+    this.par = Math.round(len / 190 + 12);
+  }
+  _gates() {
+    const w = this.g.world, j = this.g.jet;
+    let pts;
+    if (this.course.river) {
+      const river = (window.lay?.().river || []).filter(q => q[0] > 4600 && q[0] < 12600);
+      pts = [];
+      for (const q of river) if (!pts.length || Math.hypot(q[0] - pts[pts.length - 1][0], q[1] - pts[pts.length - 1][2]) > 1450) pts.push([q[0], 130, q[1]]);
+      if (pts.length < 4) pts = [[4900, 130, 8650], [6300, 130, 8350], [7700, 130, 8450], [9100, 130, 8550], [10500, 130, 8150], [11900, 130, 8350]];
+      pts = pts.slice(0, 6).map(q => [q[0], w.surface(q[0], q[2]) + q[1], q[2]]);
+    } else {
+      const named = w.data.named || [];
+      pts = this.course.points.map(([name, x, z, agl]) => { const n = named.find(m => m.name === name); const X = n ? n.x : x, Z = n ? n.z : z; return [X, w.surface(X, Z) + agl, Z]; });
+    }
+    if (flatDist(j.p, pts[pts.length - 1]) < flatDist(j.p, pts[0])) pts.reverse();   // start from the nearer end
+    return pts;
+  }
+  points() { return this.gates; }
+  brief() {
+    const first = this.gates[0];
+    return this.briefing ||= { from: 'watch', title: 'GATE COURSE: ' + this.course.name, rarity: 'common',
+      text: `DUSK 1, WATCHTOWER. The ${this.course.name.toLowerCase()} is open: ${this.course.note}. First gate bearing ${bearingDeg(this.g.jet.p, first)}, ${(flatDist(this.g.jet.p, first) / 1000).toFixed(0)} km. Par ${fmtTime(this.par)}.`,
+      difficulty: this.course.difficulty, minutes: Math.ceil((this.par + flatDist(this.g.jet.p, first) / 200) / 60), xp: 120 + this.course.difficulty * 30, support: 'NONE' };
+  }
+  start() { this.say('player', 'WATCHTOWER, DUSK 1, WILCO. Inbound to the first gate.'); }
+  update(dt) {
+    const j = this.g.jet, gate = this.gates[this.next];
+    if (this.clock !== null) this.clock += dt;
+    if (flatDist(j.p, gate) < 120 && Math.abs(j.p[1] - gate[1]) < 85) {
+      this.next++; this.g.audio.blip(1500, 0.06);
+      if (this.next === 1) { this.clock = 0; this.say('watch', 'Clock running. Good luck.'); }
+      if (this.next >= this.gates.length) return { outcome: 'completed', reason: `COURSE TIME ${fmtTime(this.clock)} / PAR ${fmtTime(this.par)}` };
+      this.g.combat.message(`GATE ${this.next}/${this.gates.length}`);
+    }
+    if (this.clock !== null && this.clock > this.par * 2.5) return { outcome: 'failed', reason: 'COURSE TIME LIMIT' };
+    if (flatDist(j.p, this.gates[this.next]) > 14000) return { outcome: 'abandoned', reason: 'LEFT THE COURSE' };
+    this.objective = this.clock === null ? `FLY TO GATE 1  ${(flatDist(j.p, gate) / 1000).toFixed(1)}KM` : `GATE ${this.next + 1}/${this.gates.length}  ${fmtTime(this.clock)}  PAR ${fmtTime(this.par)}`;
+  }
+  nav() { return this.gates[this.next]; }
+  markers() { return this.gates.map((p, i) => ({ p, kind: 'gate', r: 70, next: i === this.next, done: i < this.next, from: this.gates[i - 1] || this.g.jet.p })); }
+  extra(outcome) {
+    if (outcome !== 'completed') return {};
+    if (this.clock <= this.par) this.bonus.push(['UNDER PAR', 60]);
+    return { course: this.courseId, time: this.clock, par: this.par, records: [['course:' + this.courseId, Math.round(this.clock * 10) / 10, 'low']], unlocks: ['course:ridges'] };
+  }
+}
+
+class RoutinePatrol extends RadioTasking {
+  static id = 'patrol'; static rarity = 'common'; static weight = 1;
+  static eligible(ctx) { return ctx.fuel > 0.25; }
+  constructor(d, params) {
+    super(d, params);
+    const j = this.g.jet, w = this.g.world;
+    this.route = [-0.7, 0, 0.7].map((a, i) => { const p = this.around(3600 + i * 1300, a + (d.rng() - 0.5) * 0.4, 0); p[1] = w.surface(p[0], p[2]) + 650; return p; });
+    this.next = 0; this.zone = w.airspace(this.route[1][0], this.route[1][2])?.name || 'SEOUL AIRSPACE';
+  }
+  points() { return this.route; }
+  brief() {
+    return this.briefing ||= { from: 'watch', title: 'ROUTINE PATROL', rarity: 'common',
+      text: `DUSK 1, WATCHTOWER. Request a quick look around the ${this.zone.toLowerCase()}: three points, nothing expected. Report each one.`,
+      difficulty: 1, minutes: 3, xp: 90, support: 'NONE' };
+  }
+  start() { this.say('player', 'DUSK 1, WILCO. Starting the patrol.'); }
+  update() {
+    const p = this.route[this.next];
+    if (flatDist(this.g.jet.p, p) < 650) {
+      this.next++; this.say('player', `Point ${this.next}, nothing seen.`);
+      if (this.next >= this.route.length) return { outcome: 'completed', reason: 'PATROL COMPLETE' };
+    }
+    if (this.t > 420) return { outcome: 'failed', reason: 'PATROL TIME EXPIRED' };
+    this.objective = `PATROL POINT ${this.next + 1}/3  ${(flatDist(this.g.jet.p, this.route[this.next]) / 1000).toFixed(1)}KM`;
+  }
+  nav() { return this.route[this.next]; }
+  markers() { return this.route.map((p, i) => ({ p, kind: 'point', r: 650, next: i === this.next, done: i < this.next })); }
+  followUp(outcome) { return outcome === 'completed' && this.d.rng() < 0.35 ? { id: 'contact', delay: 8, why: 'WATCHTOWER: While you are out there...' } : null; }
+}
+
+class FormationInvite extends RadioTasking {
+  static id = 'formation'; static rarity = 'common'; static weight = 1.1;
+  static eligible(ctx) { return ctx.fuel > 0.3 && ctx.weather !== 'rain' && ctx.nearby < 2; }
+  constructor(d, params) {
+    super(d, params);
+    const id = this.g.aircraftId;
+    this.type = ['f35', 'f16', 'f15k', 'kf21', 'fa50'].includes(id) ? id : 'kf21';
+    this.joined = false; this.slotTime = 0; this.held = 0; this.lost = 0; this.window = 75;
+  }
+  brief() {
+    const n = AIRCRAFT[this.type].designation || this.type.toUpperCase();
+    return this.briefing ||= { from: 'hanul', title: 'FORMATION INVITATION', rarity: 'common',
+      text: `DUSK 1, HANUL 1. Two ${n}s heading up the river for a photo pass. Join on my right wing and hold it for a minute?`,
+      difficulty: 2, minutes: 3, xp: 150, support: `HANUL 1, HANUL 2 (${n})` };
+  }
+  start() {
+    const j = this.g.jet, w = this.g.world, alt = clamp(j.p[1], w.surface(j.p[0], j.p[2]) + 500, 1400);
+    const p = this.around(1600, -0.5, alt), F = basisYPR(j.yaw, 0, 0).F;
+    // a long scenic loop: the river and back past the towers
+    this.route = [madd(p, F, 4000), [9000, 650, 8450], [12200, 800, 8300], [10400, 700, 7200], [7600, 650, 7700], [5600, 650, 8600]].map(q => { const r = inMap(q.slice()); r[1] = this.safeAlt([r[0], q[1], r[2]], 450); return r; });
+    this.lead = this.spawn('friendly', p, this.type, { id: 'HANUL 1', route: this.route, loop: true, legR: 700, cruise: 165 });
+    this.wing = this.spawn('friendly', madd(p, basisYPR(j.yaw, 0, 0).R, -60), this.type, { id: 'HANUL 2', follow: this.lead, slot: [-55, 0, -35] });
+    this.say('hanul', 'Good. We are at your left, ten o\'clock. Slot is my right wing, fifty metres.');
+  }
+  points() { return this.route || []; }
+  slot() { const L = this.lead.jet; return add(L.p, add(mul(L.bR, 55), mul(L.bF, -35))); }
+  update(dt) {
+    const j = this.g.jet, d = vlen(sub(j.p, this.slot()));
+    if (!this.joined) {
+      this.objective = `JOIN HANUL 1 RIGHT WING  ${Math.round(d)}M`;
+      if (d < 140) { this.joined = true; this.say('hanul', 'Nice join, DUSK 1. Hold it there.'); }
+      if (this.t > 150) return { outcome: 'failed', reason: 'DID NOT JOIN UP' };
+      return;
+    }
+    this.slotTime += dt; if (d < 45) this.held += dt;
+    this.lost = d > 3500 ? this.lost + dt : 0;
+    if (this.lost > 25) return { outcome: 'abandoned', reason: 'LEFT THE FORMATION' };
+    this.objective = `HOLD SLOT ${Math.round(this.held)}/${Math.round(this.slotTime)}S  ${d < 45 ? 'IN POSITION' : Math.round(d) + 'M'}`;
+    if (this.slotTime >= this.window) {
+      const k = this.held / this.slotTime;
+      this.say('hanul', k > 0.8 ? 'Tight as it gets. Great pictures, DUSK 1.' : k > 0.45 ? 'Good enough for the brochure. Thanks, DUSK 1.' : 'We will crop you in later. Thanks anyway.');
+      return k > 0.45 ? { outcome: 'completed', reason: `SLOT HELD ${Math.round(k * 100)}%` } : { outcome: 'failed', reason: `SLOT HELD ${Math.round(k * 100)}%` };
+    }
+  }
+  nav() { return this.lead?.jet.p; }
+  markers() { return this.lead ? [{ p: this.slot(), kind: 'slot', r: 45 }] : []; }
+  extra(outcome) {
+    const k = this.slotTime ? this.held / this.slotTime : 0;
+    if (outcome === 'completed') this.bonus.push(['FORMATION', Math.round(k * 100)]);
+    return { slot: k, records: [['formation', Math.round(k * 100), 'high']] };
+  }
+  followUp(outcome) { return outcome === 'completed' && this.g.env.weatherNow !== 'rain' && this.d.rng() < 0.4 ? { id: 'weather', delay: 12, why: 'HANUL 1: Look at that sky to the west...' } : null; }
+}
+
+// ---------------------------------------------------------------- UNCOMMON
+class UnknownContact extends RadioTasking {
+  static id = 'contact'; static rarity = 'uncommon'; static weight = 1.2;
+  static eligible(ctx) { return ctx.enemies === 0; }
+  constructor(d, params) {
+    super(d, params);
+    const r = d.rng(), hostile = d.settings.combatEvents && (params.hostile ?? r < 0.25);
+    this.truth = params.truth || (hostile ? 'hostile' : r < 0.6 ? 'civil' : 'friendly');
+    this.home = this.around(7000 + d.rng() * 2000, (d.rng() - 0.5) * 1.6, 0);
+    this.home[1] = this.safeAlt([this.home[0], 600 + d.rng() * 500, this.home[2]], 400);
+    this.identified = false;
+  }
+  brief() {
+    return this.briefing ||= { from: 'watch', title: 'UNKNOWN CONTACT', rarity: 'uncommon',
+      text: `DUSK 1, WATCHTOWER. Unidentified contact bearing ${bearingDeg(this.g.jet.p, this.home)}, ${(flatDist(this.g.jet.p, this.home) / 1000).toFixed(0)} km, slow, no transponder. Take a look and report?`,
+      difficulty: this.d.settings.combatEvents ? 2 : 1, minutes: 4, xp: 140, support: 'NONE' };
+  }
+  points() { return [this.home, ...(this.orbit || [])]; }
+  start() {
+    const c = this.home, r = 600;
+    this.orbit = Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI * 2; return [c[0] + Math.sin(a) * r, c[1], c[2] - Math.cos(a) * r]; });
+    if (this.truth === 'civil') {
+      this.flight = new ScriptedFlight(this.orbit.map(q => [...q, 55]), { loop: true });
+      this.flights.push(this.flight);
+    } else {
+      this.contact = this.spawn('neutral', c.slice(), this.truth === 'hostile' ? 'f16' : 'fa50', { id: 'UNKNOWN', route: this.orbit, loop: true, legR: 250, cruise: 120, disguise: this.truth === 'hostile' });
+    }
+    this.say('player', 'DUSK 1, WILCO. Turning to intercept.');
+  }
+  where() { return this.flight ? this.flight.p : this.contact?.jet.p; }
+  update() {
+    const p = this.where(), d = p ? vlen(sub(this.g.jet.p, p)) : Infinity;
+    if (!this.identified) {
+      this.objective = `IDENTIFY CONTACT  ${(d / 1000).toFixed(1)}KM`;
+      const range = this.truth === 'hostile' ? 2500 : 900;
+      if (d < range) {
+        this.identified = true;
+        if (this.truth === 'civil') { this.say('player', 'WATCHTOWER, DUSK 1. Light civil aircraft, lost, waving at me.'); this.say('watch', 'Copy, we have him on primary now. We will talk him home. Nice work.', true); return { outcome: 'completed', reason: 'CIVIL TRAFFIC IDENTIFIED' }; }
+        if (this.truth === 'friendly') {
+          this.contact.team = 'friendly'; this.contact.id = 'DUSK 2'; this.contact.route = null; this.contact.follow = null; this.contact.exit = null;
+          this.say('player', 'WATCHTOWER, it is DUSK 2. Radio and transponder out, rocking wings.');
+          this.say('watch', 'Copy. Good find, DUSK 1.', true);
+          this.handoff = this.contact; this.actors = this.actors.filter(a => a !== this.contact);   // the follow-up escort takes him over
+          return { outcome: 'completed', reason: 'FRIENDLY WITH RADIO FAILURE' };
+        }
+        this.contact.team = 'enemy'; this.contact.id = 'BANDIT'; this.contact.route = null; this.contact.home = this.contact.jet.p.slice(); this.contact.cooldown = 6;
+        this.say('player', 'WATCHTOWER, DUSK 1. Contact is hostile, an aggressor KITE.');
+        this.say('watch', 'Copy hostile. DUSK 1, you are cleared to engage.', true);
+        this.g.combat.target = this.contact; this.g.combat.lock = 0;
+      }
+      if (this.t > 300) return { outcome: 'failed', reason: 'CONTACT LOST' };
+      return;
+    }
+    // a hostile contact: destroy it, or it runs after three minutes
+    if (this.contact.health <= 0) { this.bonus.push(['SPLASH', 120]); this.say('watch', 'Splash confirmed. Good shooting, DUSK 1.', true); return { outcome: 'completed', reason: 'HOSTILE DESTROYED' }; }
+    if (this.t > 360) { this.contact.exit = inMap(madd(this.contact.jet.p, this.contact.jet.F, 9000)); this.say('watch', 'Bandit is running north. Let him go, DUSK 1.', true); return { outcome: 'completed', reason: 'HOSTILE DRIVEN OFF' }; }
+    this.objective = `ENGAGE BANDIT  ${(d / 1000).toFixed(1)}KM`;
+  }
+  nav() { return this.where(); }
+  collect(f, g) {
+    if (!this.flight || vlen(sub(this.flight.p, g.jet.p)) > 9000) return;
+    f.meshes.push({ mesh: g.traffic.civilMesh, model: this.flight.model(), livery: g.traffic.civilLivery });
+  }
+  markers() { const p = this.where(); return p && !this.identified ? [{ p, kind: 'contact', r: 0 }] : []; }
+  followUp(outcome) { return outcome === 'completed' && this.truth === 'friendly' ? { id: 'wingman', delay: 4, params: { nordo: true, actor: this.handoff }, why: 'DUSK 2 is pointing at his radio and then at home.' } : null; }
+}
+
+class WeatherFront extends RadioTasking {
+  static id = 'weather'; static rarity = 'uncommon'; static weight = 0.9;
+  static eligible(ctx) { return !['rain', 'heavy'].includes(ctx.weather) && ctx.weatherSetting !== 'rain'; }
+  constructor(d, params) { super(d, params); this.field = Airfields.nearest(this.g.jet.p, this.g.world); this.k = 0; }
+  brief() {
+    return this.briefing ||= { from: 'watch', title: 'WEATHER EMERGENCY', rarity: 'uncommon',
+      text: `All stations, WATCHTOWER. A fast storm cell is building over the city; visibility dropping. DUSK 1, recommend you recover at ${this.field.name} before it closes in.`,
+      difficulty: 2, minutes: 5, xp: 200, support: 'NONE' };
+  }
+  start() { this.say('player', `DUSK 1, WILCO. Recovering at ${this.field.name}.`); }
+  update(dt) {
+    this.k = Math.min(1, this.k + dt / 45); this.g.env.blend('rain', this.k);
+    const j = this.g.jet;
+    if (Airfields.landed(j)) { this.say('base', 'DUSK 1, on the ground. Welcome home, nice landing in that.', true); return { outcome: 'completed', reason: 'LANDED SAFELY IN THE STORM' }; }
+    if (this.t > 600) return { outcome: 'failed', reason: 'THE STORM HAS PASSED' };
+    const f = Airfields.nearest(j.p, this.g.world); this.field = f;
+    this.objective = j.grounded ? 'STOP ON THE RUNWAY' : `RECOVER AT ${f.name}  ${(flatDist(j.p, f.fix) / 1000).toFixed(1)}KM`;
+  }
+  nav() { return this.g.jet.grounded ? null : this.field.fix; }
+  markers() { return [{ p: this.field.fix, kind: 'point', r: 300 }]; }
+  cleanup() { super.cleanup(); this.d.clearWeather(this.k); }
+}
+
+class WingmanEscort extends RadioTasking {
+  static id = 'wingman'; static rarity = 'uncommon'; static weight = 1;
+  static eligible(ctx) { return ctx.fuel > 0.25; }
+  constructor(d, params) { super(d, params); this.field = Airfields.nearest(this.g.jet.p, this.g.world); this.near = 0; }
+  brief() {
+    const t = this.params.nordo ? 'DUSK 2 has no radio. Lead him' : 'DUSK 2, bird strike, losing oil pressure. Request an escort';
+    return this.briefing ||= { from: this.params.nordo ? 'watch' : 'wingman', title: this.params.nordo ? 'FRIENDLY ASSISTANCE' : 'WINGMAN IN DISTRESS', rarity: 'uncommon',
+      text: `${t} to ${this.field.name}${this.params.nordo ? ' and keep him in sight.' : ', DUSK 1?'}`, difficulty: 2, minutes: 4, xp: 180, support: 'DUSK 2 (DAMAGED)' };
+  }
+  start() {
+    const f = this.field, a = this.params.actor?.health > 0 ? this.params.actor : this.spawn('friendly', this.around(1500, 0.9), 'fa50');
+    if (!this.actors.includes(a)) { a.event = this.uid; this.actors.push(a); }
+    Object.assign(a, { id: 'DUSK 2', team: 'friendly', route: [f.join, f.fix], leg: 0, legR: 500, cruise: 125, loop: false, arrived: false, follow: null, exit: null });
+    a.health = a.jet.health = Math.min(a.health, 45);
+    this.wing = a;
+    this.say(this.params.nordo ? 'watch' : 'wingman', this.params.nordo ? 'He has you in sight. Take him home.' : 'Thanks, DUSK 1. Keeping it slow.');
+  }
+  points() { return this.field ? [this.field.join, this.field.fix, this.field.threshold, this.field.rollout] : []; }
+  update(dt) {
+    const w = this.wing, j = this.g.jet;
+    if (!w || w.health <= 0) { this.friendlyLost = 1; return { outcome: 'failed', reason: 'DUSK 2 LOST' }; }
+    const d = vlen(sub(j.p, w.jet.p)); if (d < 1500) this.near += dt;
+    if (w.arrived && !w.scripted) this._land(w);
+    if (this.landing?.done || (this.landing && this.landing.speed < 3)) {
+      this.say('wingman', 'DUSK 2 is down and stopped. Owe you one, DUSK 1.', true);
+      this.bonus.push(['ESCORT', Math.round(80 * this.near / this.t)]);
+      return { outcome: 'completed', reason: 'DUSK 2 LANDED SAFELY' };
+    }
+    if (d > 12000 && this.t > 30) return { outcome: 'abandoned', reason: 'LEFT DUSK 2 BEHIND' };
+    this.objective = `ESCORT DUSK 2 TO ${this.field.name}  ${d < 1500 ? 'CLOSE' : (d / 1000).toFixed(1) + 'KM'}`;
+  }
+  _land(w) {
+    const f = this.field, v = 85;
+    w.scripted = true; w.jet.gear = w.jet.gearTarget = 1;
+    this.landing = new ScriptedFlight([[...w.jet.p, w.jet.speed], [...madd(f.fix, f.F, 600), v], [...f.threshold.map((c, i) => i === 1 ? c + w.jet.wheelHeight() : c), v * 0.9], [...f.rollout.map((c, i) => i === 1 ? c + w.jet.wheelHeight() : c), 0]], { F: w.jet.F });
+    this.flights.push(this.landing);
+    this.say('wingman', `${f.name}, DUSK 2, field in sight, landing.`);
+  }
+  tick(dt) {
+    super.tick(dt);
+    const L = this.landing, w = this.wing;
+    if (!L || !w) return;
+    const j = w.jet; j.p = L.p.slice(); j.rp = L.p.slice(); j.R = j.bR = L.R; j.U = j.bU = L.U; j.F = j.bF = L.Fw; j.speed = L.speed; j.vel = L.vel; j.yaw = Math.atan2(L.F[0], -L.F[2]);
+  }
+  nav() { return this.wing?.jet.p; }
+  markers() { return [{ p: this.field.fix, kind: 'point', r: 300 }]; }
+  extra() { return { escort: true }; }
+  followUp(outcome) { return outcome === 'completed' && this.d.rng() < 0.4 ? { id: 'airliner', delay: 15, why: 'WATCHTOWER: DUSK 1, one more favour...' } : null; }
+}
+
+class AirlinerEscort extends RadioTasking {
+  static id = 'airliner'; static rarity = 'uncommon'; static weight = 0.7;
+  static eligible(ctx) { return ctx.fuel > 0.35; }
+  constructor(d, params) {
+    super(d, params);
+    this.field = Airfields.approach(Runways.all().find(r => r.field !== 'BASE') || Runways.all()[0], this.g.world);
+    this.near = 0; this.joined = false;
+  }
+  brief() {
+    return this.briefing ||= { from: 'watch', title: 'EMERGENCY ESCORT', rarity: 'uncommon',
+      text: `DUSK 1, WATCHTOWER. HANBIT 702, an airliner with a pressurisation fault, is diverting to ${this.field.name}. Join up, check it over and stay with it to the runway?`,
+      difficulty: 2, minutes: 5, xp: 220, support: 'NONE' };
+  }
+  start() {
+    const f = this.field, w = this.g.world, p = this.around(4500, 0.6, 0); p[1] = this.safeAlt([p[0], 1500, p[2]], 600);
+    const mid = vlerp(p, f.join, 0.5); mid[1] = this.safeAlt([mid[0], 1000, mid[2]], 500);
+    this.flight = new ScriptedFlight([[...p, 125], [...mid, 115], [...f.join, 100], [...f.fix, 82], [...f.threshold, 75], [...f.rollout, 0]],
+      { floor: (q, i) => i < 3 ? w.surface(q[0], q[2]) + 250 : -1e9 });
+    this.flights.push(this.flight);
+    this.say('civil', 'DUSK 1, HANBIT 702. Glad to have the company. Descending as cleared.');
+  }
+  points() { return [this.field.join, this.field.fix, this.field.threshold, this.field.rollout]; }
+  update(dt) {
+    const f = this.flight, d = vlen(sub(this.g.jet.p, f.p));
+    if (!this.joined && d < 1200) { this.joined = true; this.say('player', 'HANBIT 702, DUSK 1 has you. No smoke, gear doors look normal.'); }
+    if (this.joined && d < 2000) this.near += dt;
+    if (f.done) {
+      const k = this.joined ? this.near / Math.max(1, this.t) : 0;
+      this.say('civil', `${this.field.name} tower, HANBIT 702 down safe. Thank you, DUSK 1!`, true);
+      if (!this.joined) return { outcome: 'failed', reason: 'NEVER JOINED THE AIRLINER' };
+      this.bonus.push(['ESCORT', Math.round(100 * k)]);
+      return { outcome: 'completed', reason: 'HANBIT 702 LANDED SAFELY' };
+    }
+    this.objective = this.joined ? `ESCORT HANBIT 702  ${d < 2000 ? 'CLOSE' : (d / 1000).toFixed(1) + 'KM'}` : `JOIN HANBIT 702  ${(d / 1000).toFixed(1)}KM`;
+  }
+  nav() { return this.flight?.p; }
+  collect(f, g) {
+    if (!this.flight || vlen(sub(this.flight.p, g.jet.p)) > 9000) return;
+    const t = g.lib.transport('b747');
+    f.meshes.push({ mesh: t.mesh, model: this.flight.model(), livery: AirlinerEscort.LIVERY });
+  }
+  markers() { return this.flight ? [{ p: this.flight.p, kind: 'contact', r: 0, civil: true }] : []; }
+  extra() { return { escort: true }; }
+  static LIVERY = { id: 'hanbit', paint: ['#eef0f2', '#2f7d70', '#e0b050'], pattern: 0 };
+}
+
+// ---------------------------------------------------------------- RARE
+class BaseAlert extends RadioTasking {
+  static id = 'alert'; static rarity = 'rare'; static weight = 1; static combat = true;
+  static eligible(ctx) { return ctx.enemies === 0 && ctx.health > 60; }
+  constructor(d, params) {
+    super(d, params);
+    const r = Runways.all().find(q => q.field === 'BASE') || Runways.all()[0];
+    this.base = [r.x, this.g.world.surface(r.x, r.z) + 600, r.z]; this.wave = 0; this.over = 0; this.phase = 'fight';
+  }
+  brief() {
+    return this.briefing ||= { from: 'base', title: 'BASE ALERT', rarity: 'rare',
+      text: `ALL DUSK FLIGHTS, SEOHAN CONTROL. Scramble: three aggressors inbound from the west for the airbase. DUSK 1, join DUSK 2 and 3 in the defence zone.`,
+      difficulty: 3, minutes: 6, xp: 320, support: 'DUSK 2, DUSK 3 (KF-21)' };
+  }
+  points() { return [this.base]; }
+  _wave(n, from) {
+    for (let i = 0; i < n; i++) {
+      const p = inMap([this.base[0] + from[0] + i * 220, 1300 + i * 80, this.base[2] + from[1] + (i - 1) * 500], 1100);
+      p[1] = this.safeAlt(p, 600);
+      this.spawn('enemy', p, 'f16', { id: `KITE ${this.wave * 3 + i + 1}`, home: this.base.slice(), cooldown: 8 + i * 2, wave: this.wave });
+    }
+    this.wave++;
+  }
+  start() {
+    this._wave(3, [-5200, 0]);
+    for (const [i, x] of [[0, 1700], [1, 1900]]) this.spawn('friendly', [this.base[0] + x, this.base[1] - 300, this.base[2] + (i ? 120 : -120)], 'kf21', { id: `DUSK ${i + 2}`, engage: true });
+    this.say('wingman', 'DUSK 2 and 3 airborne. Engaging, DUSK 1.');
+  }
+  update(dt) {
+    const c = this.g.combat, foes = c.entities.filter(a => a.event === this.uid && a.team === 'enemy' && a.health > 0 && !a.exit);
+    this.friendlyLost = this.actors.filter(a => a.team === 'friendly' && a.health <= 0).length;
+    if (this.phase === 'fight') {
+      const inside = foes.some(a => flatDist(a.jet.p, this.base) < 1500); this.over = inside ? this.over + dt : Math.max(0, this.over - dt * 0.5);
+      if (this.over > 25) return { outcome: 'failed', reason: 'THE AIRBASE WAS OVERFLOWN' };
+      if (this.t > 480) return { outcome: 'failed', reason: 'DEFENCE TIME EXPIRED' };
+      this.objective = `DEFEND SEOHAN  BANDITS ${foes.length}${inside ? '  OVER THE BASE' : ''}`;
+      if (foes.length) return;
+      if (this.wave === 1 && this.d.settings.chains) {
+        this.phase = 'wave?';
+        this.d.prompt({ from: 'base', title: 'SECOND WAVE', text: 'SEOHAN CONTROL: Two more from the north. DUSK 1, can you take them?', xp: 120,
+          yes: () => { this._wave(2, [600, -5400]); this.phase = 'fight'; this.say('player', 'DUSK 1, engaging the second wave.'); },
+          no: () => { this.phase = 'rtb?'; this.say('base', 'Copy, the alert jets will take them.'); this.actors.filter(a => a.team === 'friendly').forEach(a => { a.engage = true; }); } });
+        return;
+      }
+      if (this.wave > 1) this.bonus.push(['SECOND WAVE', 120]);
+      this.phase = 'rtb?';
+    }
+    if (this.phase === 'rtb?') {
+      this.phase = 'wait';
+      this.d.prompt({ from: 'base', title: 'RETURN TO BASE', text: 'SEOHAN CONTROL: Airspace clear. DUSK 1, return to base and land?', xp: 80,
+        yes: () => { this.phase = 'rtb'; this.say('player', 'DUSK 1, RTB.'); }, no: () => { this.phase = 'done'; } });
+      return;
+    }
+    if (this.phase === 'done') return { outcome: 'completed', reason: 'AIRBASE DEFENDED' };
+    if (this.phase === 'rtb') {
+      const j = this.g.jet; this.objective = j.grounded ? 'STOP ON THE RUNWAY' : 'RETURN TO SEOHAN AND LAND';
+      if (Airfields.landed(j)) { this.bonus.push(['RTB', 80]); this.say('base', 'Welcome home, DUSK 1.', true); return { outcome: 'completed', reason: 'AIRBASE DEFENDED - RECOVERED' }; }
+      if (this.t > 1100) return { outcome: 'completed', reason: 'AIRBASE DEFENDED' };
+    }
+  }
+  nav() {
+    if (this.phase === 'rtb') return this.g.jet.grounded ? null : Airfields.approach(Runways.all()[0], this.g.world).fix;
+    const foes = this.g.combat.entities.filter(a => a.event === this.uid && a.team === 'enemy' && a.health > 0);
+    return foes[0]?.jet.p || this.base;
+  }
+  markers() { return [{ p: this.base, kind: 'zone', r: 1500, color: 'red' }, { p: this.base, kind: 'zone', r: 4000, color: 'amber' }]; }
+  extra(outcome) { if (outcome === 'completed' && this.friendlyLost === 0) this.bonus.push(['NO WINGMAN LOST', 100]); const kills = this.actors.filter(a => a.team === 'enemy' && a.health <= 0).length; if (outcome === 'completed') this.bonus.push(['KILLS', kills * 40]); return {}; }
+}
+
+class EngineCaution extends RadioTasking {
+  static id = 'fault'; static rarity = 'rare'; static weight = 1;
+  static eligible(ctx) { return ctx.fuel > 0.2; }
+  constructor(d, params) { super(d, params); this.real = this.g.jet.health < 60; this.field = Airfields.nearest(this.g.jet.p, this.g.world); }
+  brief() {
+    return this.briefing ||= { from: 'base', title: this.real ? 'DAMAGED AIRCRAFT RECOVERY' : 'EMERGENCY RECOVERY DRILL', rarity: 'rare',
+      text: this.real ? `DUSK 1, SEOHAN CONTROL. You are leaking and trailing smoke. Recommend you land at ${this.field.name} now.`
+        : `DUSK 1, SEOHAN CONTROL. Check-ride: simulated engine caution. Power limited to 60%, no afterburner. Land at ${this.field.name}.`,
+      difficulty: 2, minutes: 5, xp: 220, support: 'NONE' };
+  }
+  start() {
+    if (!this.real) { this.g.jet.power = 0.6; this.g.jet.reheatOk = false; this.g.combat.message('ENGINE CAUTION (SIMULATED) - POWER 60%'); }
+    this.say('player', `DUSK 1, ${this.real ? 'heading' : 'simulating the caution, heading'} for ${this.field.name}.`);
+  }
+  update() {
+    const j = this.g.jet; this.field = Airfields.nearest(j.p, this.g.world);
+    if (Airfields.landed(j)) { this.say('base', this.real ? 'Crash crew standing down. Good landing.' : 'Nicely flown. Caution cleared.', true); return { outcome: 'completed', reason: 'LANDED WITH THE CAUTION' }; }
+    if (this.t > 540) return { outcome: 'failed', reason: 'DID NOT LAND IN TIME' };
+    this.objective = j.grounded ? 'STOP ON THE RUNWAY' : `${this.real ? 'DAMAGED' : 'SIM CAUTION'} - LAND AT ${this.field.name}  ${(flatDist(j.p, this.field.fix) / 1000).toFixed(1)}KM`;
+  }
+  nav() { return this.g.jet.grounded ? null : this.field.fix; }
+  markers() { return [{ p: this.field.fix, kind: 'point', r: 300 }]; }
+  cleanup() { super.cleanup(); this.g.jet.power = 1; this.g.jet.reheatOk = true; }
+}
+
+// ---------------------------------------------------------------- SPECIAL
+class RivalAce extends RadioTasking {
+  static id = 'rival'; static rarity = 'special'; static weight = 1; static combat = true;
+  static eligible(ctx) { return ctx.enemies === 0 && ctx.health > 70 && ctx.fuel > 0.4; }
+  static ARENA = [3600, 1500, 3600];
+  constructor(d, params) { super(d, params); this.arena = RivalAce.ARENA.slice(); this.arena[1] = this.safeAlt(this.arena, 900); this.hits = 0; this.out = 0; this.rematch = !!params.rematch; }
+  brief() {
+    return this.briefing ||= { from: 'rival', title: this.rematch ? 'RIVAL ACE: REMATCH' : 'RIVAL ACE: PHANTOM', rarity: 'special',
+      text: this.rematch ? 'DUSK 1. You got lucky. Same arena, and this time I am not holding back.' : 'DUSK 1, this is PHANTOM. They say you are the best in Seoul. The outer arena, northwest of the city. One on one, no wingmen.',
+      difficulty: 3, minutes: 5, xp: this.rematch ? 600 : 500, support: 'NONE' };
+  }
+  points() { return [this.arena]; }
+  start() { this.onHit = () => { if (this.ace?.health > 0) this.hits++; }; this.g.bus.on('player:hit', this.onHit); this.say('watch', 'DUSK 1, the arena is marked. Arcade rules: three hits and you are out.', true); }
+  _spawn() {
+    const j = this.g.jet, back = norm([this.arena[0] - j.p[0], 0, this.arena[2] - j.p[2]]);
+    const p = madd(this.arena, back, 2000); p[1] = this.arena[1] + 200;
+    const skill = { ...SKILLS.hard, turn: this.rematch ? 1.35 : 1.2, detect: 9000, fire: this.rematch ? 4.5 : 5 };
+    this.ace = this.spawn('enemy', p, 'f16', { id: 'PHANTOM', skill, armor: this.rematch ? 0.4 : 0.5, livery: RivalAce.LIVERY, home: this.arena.slice(), cooldown: 5 });
+    this.ace.jet.cfg.cruise = 180;
+    this.say('rival', this.rematch ? 'There you are. Fight is on.' : 'Fight is on, DUSK 1. Try to keep up.');
+    this.g.combat.target = this.ace;
+  }
+  update(dt) {
+    const j = this.g.jet, d = flatDist(j.p, this.arena);
+    if (!this.ace) { this.objective = `ENTER THE OUTER ARENA  ${(d / 1000).toFixed(1)}KM`; if (d < 2400) this._spawn(); if (this.t > 360) return { outcome: 'abandoned', reason: 'NEVER SHOWED UP' }; return; }
+    if (this.ace.health <= 0) { this.say('rival', 'Ejecting... Good fight, DUSK 1. Next time.', true); return { outcome: 'completed', reason: 'PHANTOM DEFEATED' }; }
+    if (this.hits >= 3) { this.say('rival', 'Guns, guns. You are dead, DUSK 1. Better luck next time.', true); return { outcome: 'failed', reason: 'PHANTOM SCORED THREE HITS' }; }
+    this.out = d > 4400 ? this.out + dt : 0;
+    if (this.out > 12) { this.say('rival', 'Running already? Typical.', true); return { outcome: 'abandoned', reason: 'LEFT THE ARENA' }; }
+    if (this.t > 420) { this.say('rival', 'Bingo fuel. We finish this another day.', true); return { outcome: 'failed', reason: 'DRAW - PHANTOM WITHDREW' }; }
+    this.objective = `DEFEAT PHANTOM  HP ${Math.round(this.ace.health)}  HITS TAKEN ${this.hits}/3${d > 2400 ? '  ARENA ' + (d / 1000).toFixed(1) + 'KM' : ''}`;
+  }
+  nav() { return this.ace?.health > 0 ? this.ace.jet.p : this.arena; }
+  markers() { return [{ p: this.arena, kind: 'zone', r: 2400, color: 'red', ring3d: true }]; }
+  extra() { return { unlocks: [] }; }
+  cleanup() { super.cleanup(); this.g.bus.off('player:hit', this.onHit); }
+  followUp(outcome) { return outcome !== 'abandoned' && !this.rematch ? { id: 'rival', delay: 150, params: { rematch: true }, why: 'PHANTOM is back on the frequency.' } : null; }
+  static LIVERY = { id: 'phantom', paint: ['#26262c', '#121216', '#d6372e'], pattern: 2 };
+}
+
+// Every tasking the director can offer, in offer order of preference when weights tie.
+const SORTIES = [GateCourse, RoutinePatrol, FormationInvite, UnknownContact, WeatherFront, WingmanEscort, AirlinerEscort, BaseAlert, EngineCaution, RivalAce];
+// =====================================================================
+// MISSION DIRECTOR — offers optional radio taskings during free flight. It watches the flight (phase, aircraft,
+// condition, abstract fuel, time of day, weather, nearby aircraft, what is running and what was flown before),
+// waits for a calm moment (never during takeoff, approach, landing, an ejection or a fight), rolls a tasking by
+// rarity and context, and puts it to the pilot over the radio: Y accepts, N declines, silence lets it lapse.
+// Accepting changes nothing about the jet or the world; the tasking spawns what it needs around the player, and
+// when it ends its aircraft fly away and free flight simply carries on.
+// =====================================================================
+const DIRECTOR_CFG = {
+  interval: { low: [300, 480], normal: [150, 260], high: [70, 130] },   // seconds of calm flight between offers
+  first: { low: 150, normal: 75, high: 35 },                            // after launch, before the first offer
+  rarity: {
+    common: { label: 'COMMON', weight: 60, cooldown: 150 },
+    uncommon: { label: 'UNCOMMON', weight: 28, cooldown: 300 },
+    rare: { label: 'RARE', weight: 10, cooldown: 600 },
+    special: { label: 'SPECIAL', weight: 3, cooldown: 1200 },
+  },
+  declineCooldown: 90, afterCooldown: 60, promptTimeout: 30,
+  endurance: 1500,   // abstract fuel: seconds of cruise on a full load (the afterburner burns about four times as fast)
+};
+const MISSION_STATE = Object.freeze({ IDLE: 'IDLE', OFFERED: 'OFFERED', ACCEPTED: 'ACCEPTED', ACTIVE: 'ACTIVE', OPTIONAL_EVENT: 'OPTIONAL_EVENT', COMPLETED: 'COMPLETED', FAILED: 'FAILED', ABANDONED: 'ABANDONED', COOLDOWN: 'COOLDOWN' });
+
+// The tasking life cycle. Terminal states pass straight on to COOLDOWN; COOLDOWN may go straight to an offer
+// when a chained follow-up is waiting.
+class MissionStateMachine {
+  static EDGES = {
+    IDLE: ['OFFERED'], OFFERED: ['ACCEPTED', 'COOLDOWN'], ACCEPTED: ['ACTIVE', 'ABANDONED'],
+    ACTIVE: ['OPTIONAL_EVENT', 'COMPLETED', 'FAILED', 'ABANDONED'], OPTIONAL_EVENT: ['ACTIVE', 'COMPLETED', 'FAILED', 'ABANDONED'],
+    COMPLETED: ['COOLDOWN'], FAILED: ['COOLDOWN'], ABANDONED: ['COOLDOWN'], COOLDOWN: ['IDLE', 'OFFERED'],
+  };
+  constructor() { this.state = MISSION_STATE.IDLE; this.trail = []; }
+  can(to) { return MissionStateMachine.EDGES[this.state].includes(to); }
+  go(to) {
+    if (!this.can(to)) { console.warn(`tasking: ${this.state} -> ${to} refused`); return false; }
+    this.trail.push(to); if (this.trail.length > 40) this.trail.shift();
+    this.state = to; return true;
+  }
+  reset() { this.state = MISSION_STATE.IDLE; this.trail = []; }
+}
+
+// Abstract fuel: only steers the director (short taskings, then an RTB call) and refills on any turn-around.
+class FuelState {
+  constructor() { this.level = 1; this.warned = false; }
+  update(dt, g) {
+    const j = g.jet;
+    if (j.grounded && j.speed < 3 && (g.ops.recovered || g.ops.turned || Runways.at(j.p, 60))) { this.level = Math.min(1, this.level + dt / 8); if (this.level > 0.5) this.warned = false; return; }
+    if (j.grounded || !j.engine) return;
+    this.level = Math.max(0, this.level - dt / DIRECTOR_CFG.endurance * (0.5 + 0.5 * j.throttle / 0.72 + 3 * j.ab));
+  }
+}
+
+class MissionDirector extends GameSystem {
+  constructor(g) {
+    super(); this.g = g; this.rng = Math.random;
+    this.radio = new RadioChannel(g.audio); this.sm = new MissionStateMachine(); this.fuel = new FuelState();
+    this.save = null; this.career = null; this.retiring = []; this.cooldowns = {}; this.history = []; this.clock = 0;
+    this.reset();
+  }
+  // the save holds the settings and the career; the game runs without them in tests
+  attach(save) { this.save = save; this.career = new Career(save); }
+  get settings() {
+    const s = this.save?.settings || {};
+    return { dynamic: s.dynamic ?? true, eventRate: s.eventRate || 'normal', chains: s.chains ?? true, rare: s.rare ?? true, radio: s.radio ?? true, voice: !!s.voice, autoDismiss: s.autoDismiss ?? 30, combatEvents: s.combatEvents ?? true };
+  }
+  get state() { return this.sm.state; }
+  get enabled() { return this.g.session?.mode === 'free' && this.settings.dynamic; }
+  reset() {
+    if (this.event) { try { this.event.cleanup(); } catch (e) { console.error(e); } }
+    for (const r of this.retiring) this._remove(r.a);
+    this.event = null; this.offer = null; this.ask = null; this.chain = null; this.retiring = []; this.toast = null; this.result = null;
+    this.sm.reset(); this.radio.reset(); this.fuel = new FuelState(); this.airborneFor = 0; this.weatherBack = 0;
+    this.g.env?.blend(null, 0);
+    this.timer = DIRECTOR_CFG.first[this.settings.eventRate] ?? 75;
+    this.g.bus?.emit('radio:clear');
+  }
+
+  // ---------------------------------------------------------------- the world each frame
+  context() {
+    const g = this.g, j = g.jet, w = g.world;
+    return {
+      aircraft: g.aircraftId, health: j.health, fuel: this.fuel.level, time: g.env.timeId, night: g.env.night,
+      weather: g.env.weatherNow, weatherSetting: g.env.weatherId, airborne: !j.grounded, agl: j.p[1] - w.surface(j.p[0], j.p[2]), speed: j.speed,
+      phase: g.ops.phase, nearby: g.combat.entities.filter(a => a.health > 0 && vlen(sub(a.jet.p, j.p)) < 8000).length,
+      enemies: g.combat.enemies.length, active: !!this.event, history: this.history, zone: w.airspace(j.p[0], j.p[2])?.id,
+    };
+  }
+  // a moment when a radio call will not get in the way: settled in the air, clear of runways, no fight on
+  calm(ctx) {
+    const g = this.g, j = g.jet;
+    if (g.state !== 'play' || g.ejection.active || !ctx.airborne || this.airborneFor < 25 || ctx.agl < 250) return false;
+    if (g.ops.guide || j.gearTarget || g.combat.incoming || ctx.enemies > 0) return false;
+    // the takeoff and approach corridors: along each runway's extended centre line, 3 km past either end, low
+    return !Runways.all().some(r => { const [u, v] = Runways.local(r, j.p); return Math.abs(u) < r.len / 2 + 3000 && Math.abs(v) < 700 && ctx.agl < 600; });
+  }
+  // how much this moment suits a tasking (multiplies its rarity weight)
+  affinity(T, ctx) {
+    let k = 1;
+    if (ctx.night > 0.5) k *= { formation: 0.5, course: 0.7, weather: 1.3 }[T.id] ?? 1;
+    if (ctx.health < 60) k *= T.id === 'fault' ? 8 : 0.2;
+    if (ctx.fuel < 0.35) k *= T.id === 'patrol' ? 1 : 0.4;
+    if (ctx.weather === 'heavy') k *= T.id === 'weather' ? 0 : T.id === 'formation' ? 0.5 : 1;
+    if (ctx.aircraft === 'f22' && T.id === 'formation') k *= 0.6;   // not a Korean type: fewer friendly two-ships to fly with
+    if (ctx.history.slice(-3).includes(T.id)) k *= 0.4;
+    return k;
+  }
+  pick(ctx) {
+    const S = this.settings, pool = [];
+    for (const T of SORTIES) {
+      if ((T.combat && !S.combatEvents) || (!S.rare && ['rare', 'special'].includes(T.rarity)) || T.id === this.lastId || this.cooldowns[T.id] > this.clock || !T.eligible(ctx)) continue;
+      const w = DIRECTOR_CFG.rarity[T.rarity].weight * T.weight * this.affinity(T, ctx);
+      if (w > 0) pool.push([T, w]);
+    }
+    let r = this.rng() * pool.reduce((s, [, w]) => s + w, 0);
+    for (const [T, w] of pool) if ((r -= w) <= 0) return T;
+    return pool[pool.length - 1]?.[0] || null;
+  }
+
+  update(dt, g) {
+    if (g.state === 'ejecting' && this.event) { this.finish('failed', 'AIRCRAFT LOST'); return; }
+    if (g.state !== 'play') return;
+    if (!this.enabled) { if (this.event || this.offer) this.finish('abandoned', 'DYNAMIC EVENTS OFF', true); return; }
+    this.clock += dt; this.radio.enabled = this.settings.radio; this.radio.voice = this.settings.voice;
+    this.airborneFor = g.jet.grounded ? 0 : this.airborneFor + dt;
+    this.fuel.update(dt, g); this.radio.update(dt); this._retire(dt); this._weather(dt);
+    if (this.toast) { this.toast.t -= dt; if (this.toast.t <= 0) this.toast = null; }
+    if (g.ejection.active && this.event) { this.finish('failed', 'AIRCRAFT LOST'); return; }
+    const ctx = this.context(), calm = this.calm(ctx);
+    if (this.fuel.level < 0.2 && !this.fuel.warned && !g.jet.grounded) { this.fuel.warned = true; this.radio.say('watch', 'DUSK 1, WATCHTOWER. You have been up a while; check fuel and recommend RTB.', true); }
+    switch (this.state) {
+      case 'IDLE':
+        if (calm) this.timer -= dt;
+        if (this.timer <= 0) { const T = this.pick(ctx); if (T) this.offerTask(T.id); else this.timer = 20; }
+        break;
+      case 'OFFERED': {
+        this.offer.t += dt;
+        const limit = this.offer.timeout;
+        g.bus.emit('radio:tick', { left: limit ? Math.max(0, 1 - this.offer.t / limit) : 1 });
+        if (limit && this.offer.t > limit) this.decline('expired');
+        else if (!ctx.airborne || g.ejection.active) this.decline('withdrawn');
+        break;
+      }
+      case 'ACCEPTED': this._start(); break;
+      case 'ACTIVE': case 'OPTIONAL_EVENT': {
+        if (this.ask) { this.ask.t += dt; g.bus.emit('radio:tick', { left: Math.max(0, 1 - this.ask.t / DIRECTOR_CFG.promptTimeout) }); if (this.ask.t > DIRECTOR_CFG.promptTimeout) this.answer(false); }
+        this.event.tick(dt);
+        const r = this.event.update(dt);
+        if (r) this.finish(r.outcome, r.reason);
+        break;
+      }
+      case 'COOLDOWN':
+        this.timer -= dt;
+        if (this.chain && this.clock >= this.chain.at && ctx.airborne && !g.ejection.active) { const c = this.chain; this.chain = null; this.offerTask(c.id, c.params, c); }
+        else if (this.timer <= 0 && !this.chain) { this.sm.go('IDLE'); this.timer = this._interval(); }
+        break;
+    }
+  }
+  _interval() { const [a, b] = DIRECTOR_CFG.interval[this.settings.eventRate] || DIRECTOR_CFG.interval.normal; return a + (b - a) * this.rng(); }
+
+  // ---------------------------------------------------------------- offers and answers
+  // put a tasking to the pilot (also used by tests and by chained follow-ups)
+  offerTask(id, params = {}, chain = null) {
+    const T = SORTIES.find(s => s.id === id);
+    if (!T || !this.sm.can('OFFERED')) return null;
+    const task = new T(this, params), brief = task.brief();
+    task.briefing = brief;
+    this.offer = { task, brief, t: 0, timeout: this.settings.autoDismiss, chain };
+    this.sm.go('OFFERED'); this.career?.count('offered');
+    if (chain?.why) this.radio.say(brief.from, chain.why.replace(/^[A-Z0-9 ]+: /, ''), true);
+    this.radio.say(brief.from, brief.text, true);
+    this.g.audio.radio?.('request');
+    this.g.bus.emit('radio:offer', { kind: 'offer', brief, rarity: DIRECTOR_CFG.rarity[brief.rarity]?.label || '', chain: !!chain, timeout: this.offer.timeout, keys: this.keys() });
+    return task;
+  }
+  keys() { return { yes: 'Y', no: 'N' }; }
+  // Y / N while an offer or a question is open (returns true when the key was taken)
+  key(code) {
+    if (!['OFFERED', 'OPTIONAL_EVENT'].includes(this.state) || (this.state === 'OPTIONAL_EVENT' && !this.ask)) return false;
+    if (code === 'KeyY') { this.answer(true); return true; }
+    if (code === 'KeyN') { this.answer(false); return true; }
+    return false;
+  }
+  answer(yes) {
+    if (this.state === 'OFFERED') return yes ? this.accept() : this.decline('declined');
+    if (this.ask) {
+      const a = this.ask; this.ask = null; this.sm.go('ACTIVE'); this.g.bus.emit('radio:clear');
+      this.radio.say('player', yes ? 'WILCO.' : 'Negative, DUSK 1 is unable.');
+      (yes ? a.yes : a.no)?.();
+    }
+  }
+  accept() {
+    if (!this.sm.go('ACCEPTED')) return;
+    this.event = this.offer.task; this.offer = null; this.career?.count('accepted');
+    this.g.bus.emit('radio:clear');
+    this._start();
+  }
+  _start() {
+    if (this.state !== 'ACCEPTED') return;
+    try { this.event.start(); } catch (e) { console.error(e); this.finish('abandoned', 'TASKING ERROR', true); return; }
+    this.sm.go('ACTIVE');
+    this.g.combat.message(this.event.briefing.title + ' ACCEPTED');
+  }
+  decline(why) {
+    if (this.state !== 'OFFERED') return;
+    const { brief, chain, task } = this.offer; this.offer = null;
+    this.career?.count('declined');
+    if (why === 'declined') { this.radio.say('player', 'Negative, DUSK 1 is unable.'); this.radio.say(brief.from, 'Copy, DUSK 1. Disregard, enjoy your flight.'); }
+    else if (why === 'expired') this.radio.say(brief.from, 'No reply from DUSK 1. Disregard.');
+    if (chain?.params?.actor) this.retire(chain.params.actor);
+    this.cooldowns[task.kind] = Math.max(this.cooldowns[task.kind] || 0, this.clock + DIRECTOR_CFG.declineCooldown * 3);   // not the same call again soon
+    this.sm.go('COOLDOWN'); this.timer = DIRECTOR_CFG.declineCooldown;
+    this.g.bus.emit('radio:clear');
+  }
+  // a question in the middle of a tasking (a second wave, an RTB): the tasking keeps running while it is open
+  prompt(p) {
+    if (this.state !== 'ACTIVE') return;
+    this.ask = { ...p, t: 0 }; this.sm.go('OPTIONAL_EVENT');
+    this.radio.say(p.from || 'watch', p.text.replace(/^[A-Z0-9 ]+: /, ''), true);
+    this.g.audio.radio?.('request');
+    this.g.bus.emit('radio:offer', { kind: 'prompt', brief: { title: p.title, from: p.from || 'watch', text: p.text, xp: p.xp }, timeout: DIRECTOR_CFG.promptTimeout, keys: this.keys() });
+  }
+  // the pilot calls it off (pause menu), or the tasking ends itself
+  abandon(reason = 'CANCELLED BY THE PILOT') { if (this.event) this.finish('abandoned', reason); else if (this.offer) this.decline('declined'); }
+  finish(outcome, reason, quiet = false) {
+    if (this.offer && !this.event) { this.decline('withdrawn'); return; }
+    const ev = this.event; if (!ev) return;
+    const to = { completed: 'COMPLETED', failed: 'FAILED', abandoned: 'ABANDONED' }[outcome];
+    if (this.state === 'ACCEPTED' && to !== 'ABANDONED') this.sm.go('ACTIVE');
+    this.sm.go(to);
+    this.ask = null; this.event = null; this.g.bus.emit('radio:clear');
+    const report = ev.report(outcome), reward = this.career ? this.career.award(ev.uid, report) : { xp: report.xp, medals: [], records: [], unlocks: [] };
+    try { ev.cleanup(); } catch (e) { console.error(e); }
+    if (outcome === 'abandoned' && !quiet) this.radio.say('watch', 'Copy, tasking cancelled. Resume free flight.', true);
+    this.result = { uid: ev.uid, kind: ev.kind, title: report.title, outcome, reason, xp: reward?.xp ?? 0, rewarded: !!reward, medals: (reward?.medals || []).map(m => m.name), rank: reward?.rank?.name || null, bonus: report.bonus || [] };
+    if (!quiet) this.toast = { t: 7, ...this.result };
+    this.history.push(ev.kind); if (this.history.length > 20) this.history.shift();
+    this.lastId = ev.kind; this.cooldowns[ev.kind] = this.clock + DIRECTOR_CFG.rarity[ev.rarity].cooldown;
+    const next = this.settings.chains && outcome !== 'abandoned' ? ev.followUp(outcome) : null;
+    this.chain = next ? { ...next, at: this.clock + (next.delay ?? 10) } : null;
+    if (!next && ev.handoff) this.retire(ev.handoff);
+    this.sm.go('COOLDOWN'); this.timer = DIRECTOR_CFG.afterCooldown;
+  }
+
+  // ---------------------------------------------------------------- tidying up after a tasking
+  // send a tasking's aircraft away; they are removed once well out of sight
+  retire(a) {
+    if (!a || this.retiring.some(r => r.a === a)) return;
+    if (a.health <= 0) { this._remove(a); return; }
+    if (!a.scripted) { const away = norm([a.jet.p[0] - this.g.jet.p[0], 0, a.jet.p[2] - this.g.jet.p[2]]); a.exit = inMap(madd(a.jet.p, away, 9000), 1100); a.exit[1] = Math.max(a.jet.p[1], this.g.world.surface(a.exit[0], a.exit[2]) + 900); }
+    a.route = null; a.follow = null; a.engage = false;
+    this.retiring.push({ a, t: 0 });
+  }
+  _retire(dt) {
+    for (const r of this.retiring) {
+      r.t += dt; const d = vlen(sub(r.a.jet.p, this.g.jet.p));
+      if (r.a.health <= 0 || (d > 6500 && r.t > 2) || r.t > 180 || (r.a.scripted && d > 3000)) r.gone = true;
+    }
+    for (const r of this.retiring.filter(r => r.gone)) this._remove(r.a);
+    this.retiring = this.retiring.filter(r => !r.gone);
+  }
+  _remove(a) { const c = this.g.combat; c.entities = c.entities.filter(e => e !== a); if (c.target === a) { c.target = null; c.lock = 0; } }
+  clearWeather(k) { this.weatherBack = Math.max(this.weatherBack, k); }
+  _weather(dt) {
+    if (this.weatherBack <= 0 || this.event?.kind === 'weather') return;
+    this.weatherBack = Math.max(0, this.weatherBack - dt / 40);
+    this.g.env.blend(this.g.env.front?.id || 'rain', this.weatherBack);
+  }
+
+  // ---------------------------------------------------------------- what the HUD and map show
+  get active() { return this.event && ['ACTIVE', 'OPTIONAL_EVENT'].includes(this.state) ? this.event : null; }
+  nav() { return this.active?.nav() || null; }
+  markers() { return this.active?.markers() || []; }
+  shift(dx, dz) { this.event?.shift(dx, dz); this.offer?.task.shift(dx, dz); }
+  collect(f, g) {
+    const ev = this.active; if (!ev) return;
+    ev.collect(f, g);
+    for (const m of ev.markers()) {
+      if (m.kind === 'gate' && !m.done) MissionDirector.ring3d(f.lines, m.p, m.from, m.r, m.next ? [1, 0.72, 0.28] : [0.75, 0.6, 0.5], m.next ? 1 : 0.45);
+      else if (m.kind === 'slot') { for (const [a, b] of [[[6, 0, 0], [0, 6, 0]], [[0, 6, 0], [-6, 0, 0]], [[-6, 0, 0], [0, -6, 0]], [[0, -6, 0], [6, 0, 0]]]) f.lines.seg(add(m.p, a), add(m.p, b), [0.5, 1, 0.6], 1); }
+      else if (m.ring3d) for (let k = 0; k < 48; k += 2) { const a0 = k / 48 * TAU, a1 = (k + 1) / 48 * TAU; f.lines.seg([m.p[0] + Math.sin(a0) * m.r, m.p[1], m.p[2] - Math.cos(a0) * m.r], [m.p[0] + Math.sin(a1) * m.r, m.p[1], m.p[2] - Math.cos(a1) * m.r], [1, 0.3, 0.25], 0.6); }
+    }
+  }
+  // an upright ring at p facing the way from `from`
+  static ring3d(lines, p, from, r, c, alpha) {
+    const d = norm([p[0] - from[0], 0, p[2] - from[2]]), side = [d[2], 0, -d[0]], up = [0, 1, 0];
+    let prev = null;
+    for (let k = 0; k <= 24; k++) { const a = k / 24 * TAU, q = add(p, add(mul(side, Math.cos(a) * r), mul(up, Math.sin(a) * r))); if (prev) lines.seg(prev, q, c, alpha); prev = q; }
+  }
+  snapshot() {
+    const ev = this.event, o = this.offer;
+    return { enabled: this.enabled, state: this.state, timer: Math.round(this.timer), fuel: +this.fuel.level.toFixed(3), offer: o ? { title: o.brief.title, from: o.brief.from, rarity: o.brief.rarity, t: +o.t.toFixed(1) } : null,
+      ask: this.ask ? this.ask.title : null, event: ev ? { kind: ev.kind, uid: ev.uid, objective: ev.objective, t: Math.round(ev.t) } : null, chain: this.chain ? { id: this.chain.id, at: Math.round(this.chain.at - this.clock) } : null,
+      result: this.result, radio: this.radio.current ? `${this.radio.current.from.call}: ${this.radio.current.text}` : null, trail: this.sm.trail.slice(-12), retiring: this.retiring.length,
+      career: this.career ? { xp: this.career.data.xp, rank: this.career.rank.name, medals: Object.keys(this.career.data.medals) } : null };
+  }
+}
+// =====================================================================
 // MISSILE SIGHT — air-to-air missile symbology around the boresight, as fighter HUDs draw it
 //  - Infrared missiles (AIM-9X, AIM-9M, IRIS-T): the seeker diamond. Caged on the boresight while the seeker
 //    searches (it flashes while it acquires, with the growl), it jumps onto the target and tracks it once the
@@ -7909,7 +8970,7 @@ const FONT = (() => {
     A: '25755', B: '65656', C: '34443', D: '65556', E: '74647', F: '74644', G: '34553', H: '55755', I: '72227', J: '11152', K: '55655',
     L: '44447', M: '57755', N: '65555', O: '25552', P: '65644', Q: '25563', R: '65655', S: '34216', T: '72222', U: '55557', V: '55552',
     W: '55775', X: '55255', Y: '55222', Z: '71247', '-': '00700', '.': '00002', ':': '02020', '/': '11244', '+': '02720', ' ': '00000',
-    '%': '51245', '<': '12421', '>': '42124', '|': '22222' };
+    '%': '51245', '<': '12421', '>': '42124', '|': '22222', ',': '00024', '!': '22202', "'": '22000', '?': '71202', '(': '24442', ')': '21112', '=': '07070', '■': '77777', '□': '75557', '◉': '27572' };
   const f = {};
   for (const k in src) f[k] = [...src[k]].map(d => parseInt(d, 8));
   return f;
@@ -8371,9 +9432,21 @@ class TacticalMap {
     for (const [name, wx, wz] of MAP_PLACES) labels.place(name, ...P(wx, wz), PAL.amber);
     return pc;
   }
+  // a radio tasking's gates, points, zones and contacts
+  static taskMarkers(pc, g, f, P) {
+    let n = 0;
+    for (const m of g.director?.markers() || []) {
+      const [x, y] = P(m.p[0], m.p[2]), X = Math.round(x), Y = Math.round(y), col = m.done ? PAL.greenDim : m.next || m.kind === 'contact' ? PAL.amber : PAL.label;
+      if (m.kind === 'gate') { pc.circle(X, Y, 2, col); pc.text(++n, X + 4, Y - 2, col); }
+      else if (m.kind === 'point') pc.circle(X, Y, 3, col);
+      else if (m.kind === 'contact') pc.rect(X - 2, Y - 2, 5, 5, PAL.amber);
+      else if (m.kind === 'zone') { const R = m.r / f.T * f.size; for (let k = 0; k < 32; k += 2) { const a0 = k / 32 * TAU, a1 = (k + 1) / 32 * TAU; pc.line(x + Math.cos(a0) * R, y + Math.sin(a0) * R, x + Math.cos(a1) * R, y + Math.sin(a1) * R, PAL[m.color] || PAL.amber); } }
+    }
+  }
   _dynamic(pc, g, f) {
     const P = (wx, wz) => TacticalMap.project(f, wx, wz, f.x, f.y), route = g.session.route || [];
     route.forEach((r, i) => { const [a, b] = P(r[0], r[2]); pc.circle(Math.round(a), Math.round(b), 4, PAL.green); pc.text(i + 1, a + 5, b, PAL.green); });
+    TacticalMap.taskMarkers(pc, g, f, P);
     for (const a of g.combat.entities) {
       if (a.health <= 0) continue;
       const [x, y] = P(a.jet.p[0], a.jet.p[2]);
@@ -8448,18 +9521,21 @@ class CombatHud {
     this.targets(ctx);
     this.nav(ctx);
     this.scope.draw(pc, g, ctx.W - 53, outside ? H - 75 : ctx.top + 72, 37);
+    RadioHud.subtitle(pc, g, H - (c.cockpit > 0.5 ? g.PH + 10 : 42), ctx.co);
+    RadioHud.banner(pc, g, ctx.top + 92);
     if (g.tactical) this.tacmap.draw(pc, g);
   }
   // airspace, health and stores, throttle and phase, the mission's next objective, ground keys, notices, warnings
   status({ pc, c, g, j, b, W, H, top, text }) {
     text(g.world.airspace(j.p[0], j.p[2])?.name || 'SEOUL AIRSPACE', 10, top);
     text(`HP ${Math.round(j.health)}  GUN ${b.ammo}  FLR ${b.flares}  KILLS ${b.kills}`, 10, top + 10, j.health < 35 ? PAL.red : undefined);
-    text(`THR ${Math.round(j.throttle * 100)}%  ${g.ops.phase}`, 10, top + 20);
+    const fuel = g.director?.enabled ? g.director.fuel.level : null;   // free flight's abstract fuel (radio taskings)
+    text(`THR ${Math.round(j.throttle * 100)}%  ${fuel !== null ? 'FUEL ' + Math.round(fuel * 100) + '%  ' : ''}${g.ops.phase}`, 10, top + 20, fuel !== null && fuel < 0.2 ? PAL.amber : undefined);
     if (g.session.def) {
       const next = g.session.objectives().find(o => !o.done), t = g.session.elapsed;
       text(next?.text || 'MISSION COMPLETE', 10, top + 30);
       text(`TIME ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, 10, top + 40);
-    }
+    } else RadioHud.status(pc, g, text, top + 30);
     if (j.grounded) text(`${g.key('engine')} ENGINE  ${g.key('throttleUp')}/${g.key('throttleDown')} THR  ${g.key('brakes')} BRAKE  ${g.key('approach')} GUIDE`, 10, H - (c.cockpit > 0.5 ? g.PH + 12 : 34), PAL.amber);
     if (b.noticeT > 0) { const m = b.notice; pc.frect((W - m.length * 4) / 2 - 4, top + 53, m.length * 4 + 8, 11, PAL.black); pc.text(m, W / 2, top + 56, PAL.amber, 1); }
     if (b.incoming && Math.floor(g.time * 4) % 2 === 0) pc.text(`INCOMING MISSILE - ${g.key('flare')} FLARES`, W / 2, top + 74, PAL.red, 1);
@@ -8492,7 +9568,12 @@ class CombatHud {
   }
   // the mission's next waypoint: bearing and range, and a ring on it when it is in view
   nav({ pc, c, g, j, W, H, top, text }) {
-    const nav = g.session.nav();
+    for (const m of g.director?.markers() || []) {   // radio-tasking contacts that are not combat aircraft (an airliner, a light aircraft)
+      if (m.kind !== 'contact') continue;
+      const p = c.cam.project(m.p);
+      if (p && p[2] < 9000 && p[0] > 5 && p[0] < W - 5 && p[1] > 60 && p[1] < H - g.PH) { pc.rect(p[0] - 5, p[1] - 5, 11, 11, PAL.amber); if (m.civil) text('CIVIL', p[0] + 9, p[1] - 3, PAL.amber); }
+    }
+    const nav = g.director?.nav() || g.session.nav();
     if (!nav) return;
     const d = sub(nav, j.p), hdg = (Math.atan2(d[0], -d[2]) / DEG + 360) % 360;
     text(`NAV ${Math.round(hdg)}  ${(vlen(d) / 1000).toFixed(1)}KM`, W - 110, top + 20);
@@ -8985,6 +10066,75 @@ class Overlay {
 }
 
 // =====================================================================
+// RADIO PANEL — the tasking offer card (DOM, so it can be tapped) and the radio's pixel subtitles, the running
+// tasking's objective and the result banner over the HUD.
+// =====================================================================
+class RadioPanel {
+  constructor(bus) {
+    this.bus = bus;
+    const el = this.el = document.createElement('div');
+    el.id = 'radio-card'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-live', 'polite');
+    for (const ev of ['mousedown', 'pointerdown']) el.addEventListener(ev, e => e.stopPropagation());   // a click on the card is not a roll (taps arrive as clicks)
+    document.body.appendChild(el);
+    bus.on('radio:offer', o => this.show(o));
+    bus.on('radio:clear', () => this.hide());
+    bus.on('radio:tick', t => { if (this.bar) this.bar.style.width = Math.round(t.left * 100) + '%'; });
+  }
+  show({ kind, brief, rarity, chain, timeout, keys }) {
+    const from = RADIO_CAST[brief.from]?.call || brief.from, stars = n => '■'.repeat(n) + '□'.repeat(3 - n);
+    const btn = (yes, label) => h('button', { type: 'button', class: 'chip' + (yes ? ' on' : ''), onclick: () => this.bus.emit('cmd:radio', yes) }, h('kbd', {}, yes ? keys.yes : keys.no), ' ', label);
+    this.bar = timeout ? h('i') : null;
+    this.el.replaceChildren(
+      h('div', { class: 'rc-head' }, h('span', { class: 'rc-from' }, '◉ ' + from), h('span', { class: 'rc-tag' }, kind === 'prompt' ? 'NEW OBJECTIVE' : (chain ? 'FOLLOW-UP · ' : '') + rarity)),
+      h('div', { class: 'rc-title' }, brief.title),
+      kind === 'offer' ? h('div', { class: 'rc-meta' }, `DIFFICULTY ${stars(brief.difficulty || 1)}  ·  ~${brief.minutes} MIN  ·  +${brief.xp} XP`) : brief.xp ? h('div', { class: 'rc-meta' }, `BONUS +${brief.xp} XP`) : null,
+      kind === 'offer' ? h('div', { class: 'rc-meta' }, 'SUPPORT: ' + brief.support) : null,
+      h('div', { class: 'rc-actions' }, btn(true, kind === 'offer' ? 'ACCEPT' : 'YES'), btn(false, kind === 'offer' ? 'DECLINE' : 'NO')),
+      this.bar ? h('div', { class: 'rc-timer' }, this.bar) : null);
+    this.el.hidden = false;
+  }
+  hide() { this.el.hidden = true; this.bar = null; }
+}
+
+// Pixel-font parts drawn by CombatHud: subtitles, the tasking's lines and the result banner.
+const RadioHud = {
+  // the transmission on air, wrapped to the view, callsign in its own colour
+  subtitle(pc, g, y, co) {
+    const line = g.director?.radio.current;
+    if (!line) return;
+    const max = Math.max(30, Math.floor((pc.w - 230) / 4)), words = `${line.from.call}: ${line.text}`.toUpperCase().split(' '), rows = [''];
+    for (const w of words) { if ((rows[rows.length - 1] + ' ' + w).trim().length > max) rows.push(w); else rows[rows.length - 1] = (rows[rows.length - 1] + ' ' + w).trim(); }
+    const shown = rows.slice(0, 3), w = Math.max(...shown.map(r => r.length)) * 4 + 10, x = Math.round(pc.w / 2 - w / 2), top = y - shown.length * 8;
+    pc.alpha = 0.75; pc.frect(x, top - 3, w, shown.length * 8 + 5, PAL.black); pc.alpha = 1;
+    const call = line.from.call.length + 1, col = line.from.color === 'hud' ? co : PAL[line.from.color] || PAL.white;
+    shown.forEach((r, i) => {
+      const rx = x + 5, ry = top + i * 8;
+      if (i === 0) { pc.text(r.slice(0, call), rx, ry, col); pc.text(r.slice(call), rx + call * 4, ry, PAL.white); } else pc.text(r, rx, ry, PAL.white);
+    });
+  },
+  // the running tasking: name, objective and time on the left status block
+  status(pc, g, text, y) {
+    const ev = g.director?.active;
+    if (!ev) return;
+    text('TASK ' + ev.briefing.title, 10, y, PAL.amber);
+    text(ev.objective || '', 10, y + 10);
+    if (g.director.state === 'OPTIONAL_EVENT') text('RADIO: ANSWER Y / N', 10, y + 20, PAL.amber);
+  },
+  // the result of the last tasking, for a few seconds
+  banner(pc, g, y) {
+    const t = g.director?.toast;
+    if (!t) return;
+    const head = { completed: 'TASKING COMPLETE', failed: 'TASKING FAILED', abandoned: 'TASKING CANCELLED' }[t.outcome];
+    const lines = [[head, t.outcome === 'completed' ? PAL.green : t.outcome === 'failed' ? PAL.red : PAL.amber], [t.title, PAL.white], [t.reason, PAL.white]];
+    if (t.xp) lines.push([`+${t.xp} XP` + (t.bonus.length ? '  (' + t.bonus.map(([n, v]) => `${n} +${v}`).join(', ') + ')' : ''), PAL.amber]);
+    for (const m of t.medals) lines.push(['MEDAL: ' + m, PAL.amber]);
+    if (t.rank) lines.push(['PROMOTED: ' + t.rank, PAL.green]);
+    const w = Math.max(...lines.map(([s]) => s.length)) * 4 + 14, x = Math.round(pc.w / 2 - w / 2);
+    pc.alpha = 0.8; pc.frect(x, y - 4, w, lines.length * 9 + 6, PAL.black); pc.alpha = 1; pc.rect(x, y - 4, w, lines.length * 9 + 6, lines[0][1]);
+    lines.forEach(([s, c], i) => pc.text(s, pc.w / 2, y + i * 9, c, 1));
+  },
+};
+// =====================================================================
 // AUDIO — synthesised with Web Audio, off until the player turns it on.
 //     AudioEngine owns the context and the mix; each sound source is its own class:
 //       EngineVoice   one turbofan: combustion rumble, jet-mixing roar, N2 compressor whine,
@@ -9229,6 +10379,11 @@ class AudioEngine {
   // a flare cartridge firing: a sharp pop and the hiss of the pellet lighting
   flarePop(dist) { const k = 1 / (1 + dist / 120); this._thump(620, 180, 0.07, 0.35 * k); this._burst(0.35, 4200, 1600, 0.16 * k, 'highpass'); }
   swish() { this._burst(0.9, 500, 1900, 0.12); }
+  // radio: a squelch burst as a transmission opens ('in') and closes ('out'), a two-tone chirp for a tasking request
+  radio(kind) {
+    if (kind === 'request') { this._thump(1180, 1180, 0.08, 0.05); this._thump(1480, 1480, 0.1, 0.05, 0.11); return; }
+    this._burst(kind === 'in' ? 0.07 : 0.14, 2400, kind === 'in' ? 2400 : 1300, 0.05, 'bandpass');
+  }
   blip(f, d) { if (!this.ctx || !this.on) return; this._thump(f, f * 0.98, d, 0.05); }
 }
 // =====================================================================
@@ -9274,7 +10429,8 @@ class UiController {
 // =====================================================================
 const DEFAULT_SAVE = {
   settings: { quality: 'high', res: 'auto', visualStyle: 'clean', sens: 1, invertY: false, sfx: 0.8, engine: 0.6, music: false, sound: false,
-    device: 'mouse', boostToggle: false, keyboardSens: 0.8, bindings: {...DEFAULT_BINDINGS}, difficulty: 'normal', time: 'golden', weather: 'light', traffic: true, assist: 'safe' },
+    device: 'mouse', boostToggle: false, keyboardSens: 0.8, bindings: {...DEFAULT_BINDINGS}, difficulty: 'normal', time: 'golden', weather: 'light', traffic: true, assist: 'safe',
+    dynamic: true, eventRate: 'normal', chains: true, rare: true, radio: true, voice: false, autoDismiss: 30, combatEvents: true },
   selected: { aircraft: 'f16', livery: {} },
   campaign: { completed: {}, scores: {}, stats: { kills: 0, flights: 0, time: 0 } },
   unlocks: [],
@@ -9291,7 +10447,7 @@ class SaveStore {
     s.bindings=normalizeBindings(s.bindings);
     if(!['mouse','trackpad','keyboard'].includes(s.device))s.device='mouse';
     s.keyboardSens=Number.isFinite(s.keyboardSens)?clamp(s.keyboardSens,0.3,1):0.8;
-    for(const [k,values] of Object.entries({quality:['low','medium','high'],visualStyle:['clean','classic'],res:['auto','fine','standard','coarse'],difficulty:['easy','normal','hard'],time:Object.keys(TIMES_OF_DAY),weather:Object.keys(WEATHERS)}))if(!values.includes(s[k]))s[k]=DEFAULT_SAVE.settings[k];
+    for(const [k,values] of Object.entries({quality:['low','medium','high'],visualStyle:['clean','classic'],res:['auto','fine','standard','coarse'],difficulty:['easy','normal','hard'],time:Object.keys(TIMES_OF_DAY),weather:Object.keys(WEATHERS),eventRate:['low','normal','high'],autoDismiss:[15,30,0]}))if(!values.includes(s[k]))s[k]=DEFAULT_SAVE.settings[k];
     for(const k of ['sens','sfx','engine'])s[k]=Number.isFinite(s[k])?clamp(s[k],0,k==='sens'?2:1):DEFAULT_SAVE.settings[k];
     if(!AIRCRAFT_ORDER.includes(this.data.selected.aircraft))this.data.selected.aircraft='f16';
     this.data.unlocks=this.data.unlocks.filter(x=>typeof x==='string');
@@ -9311,6 +10467,83 @@ class SaveStore {
   save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) { /* storage unavailable: keep going */ } }
   unlocked(id) { return !id || this.data.unlocks.includes(id); }
   unlock(id) { if (id && !this.data.unlocks.includes(id)) { this.data.unlocks.push(id); this.save(); } }
+}
+// =====================================================================
+// CAREER — the pilot's progression from free-flight radio taskings: experience, rank, medals, personal records
+// and cosmetic liveries. Saved with the rest of the game in localStorage. Aircraft are never locked behind it;
+// only extra paint schemes are.
+// =====================================================================
+// Republic of Korea Air Force officer ranks (2nd lieutenant to colonel) and the experience each needs.
+const RANKS = [
+  { id: '2lt', name: '2ND LIEUTENANT', short: '2LT', xp: 0 },
+  { id: '1lt', name: '1ST LIEUTENANT', short: '1LT', xp: 400 },
+  { id: 'capt', name: 'CAPTAIN', short: 'CAPT', xp: 1200 },
+  { id: 'maj', name: 'MAJOR', short: 'MAJ', xp: 2800 },
+  { id: 'ltcol', name: 'LIEUTENANT COLONEL', short: 'LTC', xp: 5200 },
+  { id: 'col', name: 'COLONEL', short: 'COL', xp: 9000 },
+];
+// Fictional achievement medals. test(r, career) sees one finished tasking's report.
+const MEDALS = [
+  { id: 'first', name: 'First Call', note: 'Complete your first radio tasking', test: r => r.success },
+  { id: 'guardian', name: 'Guardian Wings', note: 'Bring an escorted aircraft home without taking damage', test: r => r.success && r.escort && r.damage === 0 },
+  { id: 'pathfinder', name: 'Pathfinder', note: 'Fly a gate course under its par time', test: r => r.success && r.course && r.time <= r.par },
+  { id: 'formation', name: 'Close Formation', note: 'Hold your slot for 80% of a formation pass', test: r => r.success && r.slot >= 0.8 },
+  { id: 'storm', name: 'Storm Rider', note: 'Land safely in a weather emergency', test: r => r.success && r.kind === 'weather' },
+  { id: 'steady', name: 'Steady Hands', note: 'Land after a simulated engine caution', test: r => r.success && r.kind === 'fault' },
+  { id: 'shield', name: 'Shield of Seohan', note: 'Defend the airbase without losing a wingman', test: r => r.success && r.kind === 'alert' && r.friendlyLost === 0 },
+  { id: 'phantom', name: 'Phantom Slayer', note: 'Defeat the rival ace PHANTOM', test: r => r.success && r.kind === 'rival' },
+  { id: 'identify', name: 'Eyes On', note: 'Identify five unknown contacts', test: (r, c) => r.kind === 'contact' && r.success && (c.stats.contact || 0) >= 5 },
+  { id: 'veteran', name: 'Watchtower Veteran', note: 'Complete twenty radio taskings', test: (r, c) => c.stats.completed >= 20 },
+];
+// Paint schemes earned through the career, offered on every aircraft in the hangar.
+const CAREER_LIVERIES = [
+  { id: 'dusk', name: 'Dusk Squadron', paint: ['#5d4f7e', '#3b3359', '#ffb347'], pattern: 1, unlock: 'rank:capt' },
+  { id: 'storm', name: 'Storm Rider', paint: ['#6b7c8c', '#465767', '#9ee8ff'], pattern: 1, unlock: 'medal:storm' },
+  { id: 'phantomhunter', name: 'Phantom Hunter', paint: ['#2a2a31', '#17171c', '#d6372e'], pattern: 2, unlock: 'medal:phantom' },
+  { id: 'watchtower', name: 'Watchtower Gold', paint: ['#8d877a', '#5c574d', '#e0b050'], pattern: 2, unlock: 'medal:veteran' },
+];
+for (const def of Object.values(AIRCRAFT)) for (const l of CAREER_LIVERIES) if (!def.liveries.some(x => x.id === l.id)) def.liveries.push({ ...l });
+
+const DEFAULT_CAREER = { xp: 0, medals: {}, records: {}, stats: { offered: 0, accepted: 0, declined: 0, completed: 0, failed: 0, abandoned: 0 }, rewarded: [], log: [] };
+
+class Career {
+  constructor(save) {
+    this.save = save;
+    const c = save.data.career = SaveStore.merge(JSON.parse(JSON.stringify(DEFAULT_CAREER)), save.data.career || {});
+    c.xp = Number.isFinite(c.xp) ? Math.max(0, c.xp) : 0;
+    c.rewarded = c.rewarded.filter(x => typeof x === 'string').slice(-200);
+    c.log = c.log.filter(x => x && typeof x === 'object').slice(-30);
+  }
+  get data() { return this.save.data.career; }
+  get rank() { return Career.rankFor(this.data.xp); }
+  get nextRank() { return RANKS[RANKS.indexOf(this.rank) + 1] || null; }
+  static rankFor(xp) { return RANKS.reduce((best, r) => xp >= r.xp ? r : best, RANKS[0]); }
+  count(key) { this.data.stats[key] = (this.data.stats[key] || 0) + 1; this.save.save(); }
+  // one finished tasking: experience, medals, records and unlocks; a tasking pays out once (uid)
+  award(uid, report) {
+    const c = this.data;
+    if (c.rewarded.includes(uid)) return null;
+    c.rewarded.push(uid); if (c.rewarded.length > 200) c.rewarded.shift();
+    const before = this.rank, out = { xp: report.xp || 0, medals: [], records: [], unlocks: [], rank: null };
+    c.stats[report.outcome] = (c.stats[report.outcome] || 0) + 1;
+    if (report.success && report.kind) c.stats[report.kind] = (c.stats[report.kind] || 0) + 1;
+    c.xp += out.xp;
+    for (const [key, value, better] of report.records || []) {
+      const old = c.records[key];
+      if (old === undefined || (better === 'low' ? value < old : value > old)) { c.records[key] = value; out.records.push([key, value]); }
+    }
+    for (const m of MEDALS) if (!c.medals[m.id] && m.test(report, c)) { c.medals[m.id] = Date.now(); out.medals.push(m); this._unlock('medal:' + m.id, out); }
+    const rank = this.rank;
+    if (rank !== before) { out.rank = rank; for (const r of RANKS) if (r.xp <= rank.xp) this._unlock('rank:' + r.id, out); }
+    for (const u of report.unlocks || []) this._unlock(u, out);
+    c.log.push({ at: Date.now(), title: report.title, outcome: report.outcome, xp: out.xp }); if (c.log.length > 30) c.log.shift();
+    this.save.save();
+    return out;
+  }
+  _unlock(id, out) {
+    if (this.save.unlocked(id)) return;
+    this.save.unlock(id); out.unlocks.push(id);
+  }
 }
 // =====================================================================
 // HANGAR SCENE — turntable preview for aircraft selection and inspection
@@ -9481,13 +10714,22 @@ function registerCoreScreens(menu, app) {
     const set=(k,v)=>{S[k]=v;app.save.save();app.applySettings();draw();};
     const field=(label,key,options,note)=>h('section',{class:'setting-field'},h('p',{class:'mlabel'},label),chipRow(options,S[key],v=>set(key,v)),note?h('p',{class:'hint'},note):null);
     const draw=()=>{
-      nav.replaceChildren(...[['display','Display'],['audio','Audio'],['flight','Flight & world']].map(([id,label])=>h('button',{type:'button',class:'tab'+(active===id?' on':''),role:'tab','aria-selected':String(active===id),'aria-controls':'settings-content',onclick:()=>{active=id;draw();nav.querySelector('[aria-selected="true"]').focus();}},label)));
+      nav.replaceChildren(...[['display','Display'],['audio','Audio'],['flight','Flight & world'],['radio','Radio & events']].map(([id,label])=>h('button',{type:'button',class:'tab'+(active===id?' on':''),role:'tab','aria-selected':String(active===id),'aria-controls':'settings-content',onclick:()=>{active=id;draw();nav.querySelector('[aria-selected="true"]').focus();}},label)));
       const fields=active==='display'?[
         field('Pixel style','visualStyle',[['clean','Clean pixels'],['classic','Classic dither']],'Clean pixels reduces stippling, water shimmer and impact flashes.'),
         field('Graphics quality','quality',[['low','Low'],['medium','Medium'],['high','High']],'Lower quality reduces the distance at which scenery is drawn.'),
         field('Internal resolution','res',[['auto','Automatic'],['fine','Fine'],['standard','Standard'],['coarse','Coarse']],'Automatic and Fine render at the fine resolution and step down only while the frame rate drops below 50 fps, then return. Menus remain sharp.'),
         h('section',{class:'setting-field'},h('p',{class:'mlabel'},'Fullscreen'),h('button',{type:'button',class:'mbtn',onclick:()=>app.toggleFullscreen()},'TOGGLE FULLSCREEN'),h('p',{class:'hint'},app.input.label('fullscreen')+' also toggles fullscreen during flight.')),
         h('section',{class:'setting-field'},h('p',{class:'mlabel'},'Input & key bindings'),h('button',{type:'button',class:'mbtn',onclick:()=>menu.show('controls',()=>menu.show('settings',back))},'CONTROLS & KEY BINDINGS'),h('p',{class:'hint'},'Choose a mouse, trackpad or keyboard preset.'))
+      ]:active==='radio'?[
+        field('Dynamic radio taskings','dynamic',[[true,'On'],[false,'Off — peaceful free flight']],'In free flight, controllers may offer optional taskings. Y accepts, N declines; declining never costs anything.'),
+        field('Tasking frequency','eventRate',[['low','Low'],['normal','Normal'],['high','High']]),
+        field('Follow-up chains','chains',[[true,'On'],[false,'Off']],'A finished tasking may lead to a related one, always offered, never forced.'),
+        field('Rare encounters','rare',[[true,'On'],[false,'Off']],'Base alerts, recovery drills and the rival ace.'),
+        field('Combat taskings','combatEvents',[[true,'On'],[false,'Off']],'Off keeps every tasking peaceful: no aggressors appear.'),
+        field('Radio chatter','radio',[[true,'On'],[false,'Offers only']]),
+        field('Radio voice','voice',[[false,'Off'],[true,'Speech synthesis']],'Reads transmissions aloud with the browser voice when sound is on.'),
+        field('Unanswered requests','autoDismiss',[[15,'Dismiss after 15 s'],[30,'Dismiss after 30 s'],[0,'Keep until answered']])
       ]:active==='audio'?[
         field('Sound','sound',[[false,'Off'],[true,'On']]),field('Effects volume','sfx',[[0.3,'30%'],[0.55,'55%'],[0.8,'80%'],[1,'100%']]),
         field('Engine & ambience','engine',[[0.3,'30%'],[0.6,'60%'],[0.8,'80%'],[1,'100%']]),field('Music','music',[[false,'Off'],[true,'On']])
@@ -9505,8 +10747,10 @@ function registerCoreScreens(menu, app) {
   menu.register('pause', () => h('div', { class: 'scr', style: 'align-items:flex-start;justify-content:center;background:rgba(14,10,24,.45)' },
     h('h1', { class: 'mtitle', style: 'font-size:clamp(26px,4vw,48px)' }, 'PAUSED'),
     h('p', { class: 'msub' }, app.session ? app.session.title : ''),
+    app.game.director.career ? h('p', { class: 'hint' }, `${app.game.director.career.rank.name} · ${app.game.director.career.data.xp} XP`) : null,
     h('div', { class: 'mlist' },
       h('button', { type: 'button', class: 'mbtn primary', onclick: () => app.resume() }, 'RESUME'),
+      app.game.director.active ? h('button', { type: 'button', class: 'mbtn', onclick: () => { app.game.director.abandon(); app.resume(); } }, 'END TASKING', h('span', { class: 'note' }, app.game.director.active.briefing.title)) : null,
       app.session && app.session.restart ? h('button', { type: 'button', class: 'mbtn', onclick: () => app.session.restart() }, 'RESTART') : null,
       h('button', { type: 'button', class: 'mbtn', onclick: () => menu.show('settings', () => menu.show('pause')) }, 'SETTINGS'),
       h('button',{type:'button',class:'mbtn',onclick:()=>menu.show('controls',()=>menu.show('pause'))},'CONTROLS & KEY BINDINGS'),
@@ -9564,6 +10808,18 @@ function registerModeScreens(menu,app) {
   menu.register('preview',id=>screen(AIRCRAFT[id].designation+' COCKPIT',h('p',{class:'hint'},'Live flight instruments · Space cycles views after launch'),h('div',{class:'grow'}),button('BACK TO HANGAR',()=>{app.preview=false;menu.show('select','AIRCRAFT INSPECTION',null,back);} )));
   for(const [id,label,note] of [['free','FREE FLIGHT','Explore the Korean-inspired metropolitan region'],['combat','AIR COMBAT','Fictional adversaries · missiles · cannon'],['missions','MISSIONS','Seven complete flight operations'],['campaign','CAMPAIGN','Six connected operations · saved progression'],['formation','FORMATION FLIGHT','Fly and command your wingmen']])menu.addMode({order:menu.modes.length,label,note,open:()=>['missions','campaign'].includes(id)?menu.show(id):menu.show('setup',id)});
   menu.addMode({order:6,label:'AIRCRAFT INSPECTION',note:'Three aircraft · turntable · cockpit preview',open:()=>menu.show('select','AIRCRAFT INSPECTION',null,back)});
+  menu.register('logbook',()=>{
+    const C=app.game.director.career,c=C.data,next=C.nextRank,st=c.stats,rec=c.records;
+    const rows=[['Rank',C.rank.name],['Experience',c.xp+' XP'+(next?` · ${next.xp-c.xp} to ${next.name}`:'')],['Taskings offered',st.offered],['Accepted / declined',`${st.accepted} / ${st.declined}`],['Completed / failed / cancelled',`${st.completed} / ${st.failed} / ${st.abandoned}`],
+      ...Object.keys(GATE_COURSES).filter(k=>rec['course:'+k]!==undefined).map(k=>['Best '+GATE_COURSES[k].name.toLowerCase(),rec['course:'+k]+' s']),...(rec.formation!==undefined?[['Best formation slot',rec.formation+'%']]:[])];
+    return screen('PILOT LOGBOOK',h('div',{class:'panel scroll',style:'max-width:820px'},
+      h('p',{class:'brief'},'Radio taskings come up during free flight: accept with Y, decline with N or tap the card. Experience, medals and liveries are saved in this browser. All aircraft stay available whatever your rank.'),
+      h('div',{class:'kv'},rows.flatMap(([k,v])=>[h('span',{},k),h('b',{},String(v))])),
+      h('h2',{class:'mh'},'MEDALS'),h('ul',{class:'obj'},MEDALS.map(m=>h('li',{class:c.medals[m.id]?'done':''},(c.medals[m.id]?'AWARDED · ':'')+m.name+' — '+m.note))),
+      h('h2',{class:'mh'},'CAREER LIVERIES'),h('ul',{class:'obj'},CAREER_LIVERIES.map(l=>h('li',{class:app.save.unlocked(l.unlock)?'done':''},l.name+' — '+(app.save.unlocked(l.unlock)?'unlocked on every aircraft':l.unlock.startsWith('rank:')?'reach '+RANKS.find(r=>'rank:'+r.id===l.unlock).name.toLowerCase():'medal: '+MEDALS.find(m=>'medal:'+m.id===l.unlock).name))))),
+      button('BACK',back));
+  });
+  menu.addMode({order:6.2,label:'PILOT LOGBOOK',note:'Rank · medals · records',open:()=>menu.show('logbook')});
   menu.addMode({order:6.5,label:'CONTROLS',note:'MacBook preset · rebind keys · flight guide',open:()=>menu.show('controls',back)});
   menu.addMode({order:7,label:'SETTINGS',note:'Graphics · controls · audio · environment',open:()=>menu.show('settings',back)});
 }
@@ -9630,21 +10886,26 @@ function registerControlScreen(menu,app) {
 }
 // =====================================================================
 // PERFORMANCE — drop the internal resolution when frames get slow
+//     A step back up that does not hold (frames slow again soon after) doubles the wait before the next try, so a
+//     machine that sits near the threshold settles on one resolution instead of pulsing between two.
 // =====================================================================
 class PerfGovernor {
-  constructor(onChange) { this.onChange = onChange; this.level = 0; this.acc = 0; this.n = 0; this.good = 0; this.cool = 3; this.locked = false; }
+  constructor(onChange) { this.onChange = onChange; this.level = 0; this.acc = 0; this.n = 0; this.good = 0; this.cool = 3; this.locked = false; this.wait = CFG.perf.recover; this.since = Infinity; }
   sample(dt) {
     if (this.locked || document.hidden) return;
     if (this.cool > 0) { this.cool -= dt; return; }
-    this.acc += dt; this.n++;
+    this.since += dt; this.acc += dt; this.n++;
     if (this.acc < CFG.perf.window) return;
     const avg = this.acc / this.n;
     this.acc = 0; this.n = 0;
     const p = CFG.perf;
-    if (avg > p.slow && this.level < p.maxLevel) { this.level++; this.good = 0; this.cool = 2.5; this.onChange(this.level); }
+    if (avg > p.slow && this.level < p.maxLevel) {
+      if (this.since < 30) this.wait = Math.min(this.wait * 2, 240);   // the last step up did not hold
+      this.level++; this.good = 0; this.cool = 2.5; this.since = Infinity; this.onChange(this.level);
+    }
     else if (avg < p.fast) {
       this.good += CFG.perf.window;
-      if (this.good > CFG.perf.recover && this.level > 0) { this.level--; this.good = 0; this.cool = 2.5; this.onChange(this.level); }
+      if (this.good > this.wait && this.level > 0) { this.level--; this.good = 0; this.cool = 2.5; this.since = 0; this.onChange(this.level); }
     } else this.good = 0;
   }
 }
@@ -9670,7 +10931,7 @@ class Game {
     this.systems = [this.missiles, this.impacts, this.trails, new WaterFxSystem(), this.particles, new StaticLineSystem(world.data.lines)];
     this.setAircraft('f16');
     this.structures=new StructureSystem(this);this.craters=new CraterSystem(this);this.combat = new CombatSystem(this);this.ops = new FlightOperations(this);
-    this.ejection=new EjectionSystem(this);this.traffic=new TrafficSystem(this);this.sites=new MilitarySites(this);this.parked=new ParkedAircraft(this);this.systems.unshift(this.combat,this.structures,this.craters);this.systems.push(this.ops,this.sites,this.parked,this.traffic,this.ejection);
+    this.ejection=new EjectionSystem(this);this.traffic=new TrafficSystem(this);this.sites=new MilitarySites(this);this.parked=new ParkedAircraft(this);this.director=new MissionDirector(this);this.systems.unshift(this.combat,this.structures,this.craters);this.systems.push(this.ops,this.sites,this.parked,this.traffic,this.ejection,this.director);
     this.scorchBuf = new Float32Array(32); this.foamBuf = new Float32Array(32);
     bus.on('cmd:center',()=>{this.controls.cursor=[this.W/2,this.centerY];this.keyStick={turn:0,climb:0};if(this.jet.assist&&!this.jet.grounded){this.jet.recover=5;this.combat.message('RECOVERY: WINGS LEVEL');}});
     bus.on('cmd:target', () => {if(this.state==='play')this.combat.cycle();});
@@ -9681,6 +10942,7 @@ class Game {
     bus.on('cmd:tactical', () => {if(this.state==='play')this.tactical=!this.tactical;});
     bus.on('cmd:wing', command => {if(this.state==='play'){this.combat.command=command;this.combat.message('WINGMEN: '+command.toUpperCase());}});
     bus.on('cmd:view', () => this.cycleView());
+    bus.on('cmd:radio', yes => { if (this.state === 'play') this.director.answer(yes); });
     bus.on('cmd:fire', () => { if (this.state === 'play') this.missiles.fire(this); });
     bus.on('cmd:weapon', () => { if (this.state === 'play') { const w = this.missiles.cycle(); this.combat.retarget(); this.combat.message('SELECT ' + (w ? weaponSpec(w).name.toUpperCase() : 'NONE')); } });
     bus.on('cmd:roll', () => this.roll());
@@ -9709,7 +10971,12 @@ class Game {
   }
   key(action) {return this.input?.label(action)||keyLabel(DEFAULT_BINDINGS[action]);}
   // W x H: HUD, cockpit and steering units; GW x GH: the 3D view's pixels
-  setSize(W, H, PH, GW = W, GH = H) { this.W = W; this.H = H; this.PH = PH; this.GW = GW; this.GH = GH; this.controls.cursor = [W / 2, H / 2]; }
+  // (a change of the 3D view's resolution alone leaves the steering cursor where it is; a new HUD size scales it)
+  setSize(W, H, PH, GW = W, GH = H) {
+    const c = this.controls.cursor, oldW = this.W, oldH = this.H;
+    this.W = W; this.H = H; this.PH = PH; this.GW = GW; this.GH = GH;
+    if (W !== oldW || H !== oldH) this.controls.cursor = oldW > 1 ? [c[0] * W / oldW, c[1] * H / oldH] : [W / 2, H / 2];
+  }
   get centerY() { const c = this.rig.cam; return this.H * (0.5 - (c ? c.shift : 0) / 2); }
   start() { if (this.state !== 'play') { this.state = 'play'; this.ui.start(); this.ui.autopilot(this.auto); } }
   cycleView() {
@@ -9770,7 +11037,7 @@ class Game {
     const rdt = dt; if (this.state === 'ejecting') dt *= this.ejection.timeScale;
     this.time += dt;
     if(this.state==='ejecting'){
-      for(const s of [this.structures,this.craters,this.missiles,this.impacts,this.particles])s.update(dt,this);
+      for(const s of [this.structures,this.craters,this.missiles,this.impacts,this.particles,this.director])s.update(dt,this);
       this.ejection.update(dt,this,rdt);this.flash=Math.max(0,this.flash-dt*5);this.shake=Math.max(0,this.shake-dt*1.6);this._shocks(dt);this.audio.update(this.jet,false,0);return;
     }
     const ctx = { controls: this.controls, W: this.W, H: this.H, centerY: this.centerY, jetScreen: this.jetScreen, time: this.time, cockpitShift: this.PH / this.H };
@@ -9909,6 +11176,8 @@ class App {
       this.input = new InputManager(document.getElementById('stage'), this.bus, this.game.controls,
         () => this.game.state === 'play', (x, y) => [x * this.dpr / this.scale, y * this.dpr / this.scale]);
       this.game.input=this.input;
+      this.game.director.attach(this.save);this.radioPanel=new RadioPanel(this.bus);
+      this.input.overrides.push(code=>this.game.director.key(code));
       this.resize();
       window.addEventListener('resize', () => this.resize());
       this.hangar = new HangarScene(this.renderer, meshes.aircraft);
@@ -10000,7 +11269,7 @@ class App {
     const g=this.game;g.setAircraft(options.aircraft||this.save.data.selected.aircraft,options.livery);
     g.particles.n=0;g.missiles.flying=[];g.missiles.next=0;
     g.impacts.reset();
-    g.ejection.reset();g.combat.reset();g.sites.reset();g.structures.reset();g.craters.reset();g.flash=g.shake=g.gStress=0;g.shocks=[];g.waves.reset();g.keyStick=null;
+    g.ejection.reset();g.combat.reset();g.director.reset();g.sites.reset();g.structures.reset();g.craters.reset();g.flash=g.shake=g.gStress=0;g.shocks=[];g.waves.reset();g.keyStick=null;
     this.session=g.session=new MissionSession(this,options);this.session.setup();
     g.rig.i=1;g.rig.blend=1;g.rig.snap=null;g.rig.modes[1].rel=null;
     g.controls.keyboardSteering=this.save.settings.device==='keyboard';if(g.controls.keyboardSteering)g.auto=false;
@@ -10013,7 +11282,7 @@ class App {
   resume() { this.menu.hide();this.game.state=this.resumeState==='ejecting'?'ejecting':'play';this.input.clear();if(document.activeElement instanceof HTMLElement)document.activeElement.blur(); }
   quitToMenu() {
     this.game.ejection.reset();this.preview=false;this.hangar.active=true;this.hangar.focusX=-0.27;this.hangar.show(this.save.data.selected.aircraft);this.hangar.spin=true;
-    this.game.state='menu';this.session=this.game.session=null;this.input.clear();document.body.classList.remove('play');this.menu.show('main');
+    this.game.director.reset();this.game.state='menu';this.session=this.game.session=null;this.input.clear();document.body.classList.remove('play');this.menu.show('main');
   }
   applySettings() {
     const s=this.save.settings,g=this.game;
@@ -10040,7 +11309,7 @@ class App {
   exposeTestApi() {
     const app = this, g = this.game;
     window.advanceTime = ms => { this.manualTime=true;for(let i=0;i<Math.max(1,Math.round(ms/(1000/60)));i++)this.tick(1/60); };
-    window.render_game_to_text = () => JSON.stringify({coordinates:'metres: x east, y altitude, z south; north is -z',screen:this.menu.current||g.state,mode:g.session?.mode,aircraft:g.aircraftId,view:g.rig.mode,ejection:{active:g.ejection.active,phase:g.ejection.phase,age:g.ejection.age,position:g.ejection.p,count:g.ejection.count},player:{assist:g.jet.assist,assistLevel:g.assistLevel,protect:g.jet.protect,hardTurn:+g.jet.hard.toFixed(2),autopilot:g.auto,position:g.jet.p,speed:g.jet.speed,health:g.jet.health,grounded:g.jet.grounded,engine:g.jet.engine,throttle:g.jet.throttle,gear:g.jet.gear},operations:{phase:g.ops.phase,guidance:g.ops.guide,recovered:g.ops.recovered},structures:{destroyed:g.structures.destroyed,collapsing:g.structures.active.size},cannon:{muzzle:g.jet.toWorld(g.jet.def.weapons.cannonPos),rounds:g.combat.bullets.slice(0,8).map(b=>({position:b.p,origin:b.origin,age:b.age}))},combat:{target:g.combat.target?.id,lock:g.combat.lock,kills:g.combat.kills,cannon:g.combat.ammo,flares:g.combat.flares,incoming:g.combat.incoming},contacts:g.combat.entities.filter(e=>e.health>0).map(e=>({id:e.id,team:e.team,state:e.state,position:e.jet.p,health:e.health})),objectives:g.session?.objectives(),result:g.session?.result});
+    window.render_game_to_text = () => JSON.stringify({coordinates:'metres: x east, y altitude, z south; north is -z',screen:this.menu.current||g.state,mode:g.session?.mode,aircraft:g.aircraftId,view:g.rig.mode,ejection:{active:g.ejection.active,phase:g.ejection.phase,age:g.ejection.age,position:g.ejection.p,count:g.ejection.count},player:{assist:g.jet.assist,assistLevel:g.assistLevel,protect:g.jet.protect,hardTurn:+g.jet.hard.toFixed(2),autopilot:g.auto,position:g.jet.p,speed:g.jet.speed,health:g.jet.health,grounded:g.jet.grounded,engine:g.jet.engine,throttle:g.jet.throttle,gear:g.jet.gear},operations:{phase:g.ops.phase,guidance:g.ops.guide,recovered:g.ops.recovered},structures:{destroyed:g.structures.destroyed,collapsing:g.structures.active.size},cannon:{muzzle:g.jet.toWorld(g.jet.def.weapons.cannonPos),rounds:g.combat.bullets.slice(0,8).map(b=>({position:b.p,origin:b.origin,age:b.age}))},combat:{target:g.combat.target?.id,lock:g.combat.lock,kills:g.combat.kills,cannon:g.combat.ammo,flares:g.combat.flares,incoming:g.combat.incoming},contacts:g.combat.entities.filter(e=>e.health>0).map(e=>({id:e.id,team:e.team,state:e.state,position:e.jet.p,health:e.health})),objectives:g.session?.objectives(),result:g.session?.result,director:g.director.snapshot()});
     window.__afsim = {
       ready: true,
       start: () => this.launch({mode:'free',start:'airborne'}),
@@ -10048,6 +11317,7 @@ class App {
       defs: { AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, Loadout, GUN, Pursuit },   // read-only data for tests
       app: app,
       sim: g,
+      director: g.director,
       pauseClock: v => {this.manualTime=v;},
       view: id => { const i=g.rig.modes.findIndex(m=>m.id===id);if(i>=0){g.ui.view(id);g.rig.i=i;g.rig.blend=1;g.rig.update(g.jet,1/60,{cockpitShift:g.PH/app.H});} },
       fire: () => g.missiles.fire(g),
