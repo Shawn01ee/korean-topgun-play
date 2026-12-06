@@ -291,14 +291,14 @@ function rectMask(x, z, x0, x1, z0, z1, soft) { return sstep(x0 - soft, x0, x) *
 function rng(seed) { var s = seed >>> 0; return function () { s = (s + 0x6D2B79F5) >>> 0; var t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // ---- zones (shared with the shaders and the game) ----
-var Z = { WATER: 0, NATURE: 1, FARM: 2, AIRBASE: 3, DOWNTOWN: 4, APART: 5, RESID: 6, COMM: 7, IND: 8, PORT: 9, PARK: 10, TIDAL: 11, RANGE: 12, TOWN: 13, RIVERPARK: 14, STADIUM: 15 };
+var Z = { WATER: 0, NATURE: 1, FARM: 2, AIRBASE: 3, DOWNTOWN: 4, APART: 5, RESID: 6, COMM: 7, IND: 8, PORT: 9, PARK: 10, TIDAL: 11, RANGE: 12, TOWN: 13, RIVERPARK: 14, STADIUM: 15, BASE: 16 };
 // street grid per zone: [spacing m, street width m]
 var GRID = { 4: [150, 14], 5: [330, 16], 6: [72, 7], 7: [110, 12], 8: [220, 14], 9: [130, 16], 13: [60, 6] };
 // building styles (shared with the city shader)
 var S = { APART: 1, GLASS: 2, HOUSE: 3, SHOP: 4, FACTORY: 5, WAREHOUSE: 6, CONTAINER: 7, BASE: 8, HANGAR: 9, SHELTER: 10, TOWER: 11, CAB: 12, TANK: 13, CHIMNEY: 14,
-  CRANE: 15, DECK: 16, PIER: 17, RADAR: 18, PYLON: 19, LANDMARK: 20, STAND: 21, STATION: 22, COTTAGE: 23, WALL: 24, HULL: 25, ROOF: 26, TARGET: 27, TRUCK: 28, PORTAL: 29, OFFICE: 30 };
+  CRANE: 15, DECK: 16, PIER: 17, RADAR: 18, PYLON: 19, LANDMARK: 20, STAND: 21, STATION: 22, COTTAGE: 23, WALL: 24, HULL: 25, ROOF: 26, TARGET: 27, TRUCK: 28, PORTAL: 29, OFFICE: 30, STEEL: 32, MILVEH: 33, HELIPAD: 34 };
 // meshes for instanced props
-var MESH = { BOX: 0, ARCH: 1, DOME: 2, CYL: 3, PYLON: 4, HULL: 5 };
+var MESH = { BOX: 0, ARCH: 1, DOME: 2, CYL: 3, PYLON: 4, HULL: 5, TRUSS: 6 };
 
 // ---- layout ----
 function catmull(ctrl, step) {
@@ -331,6 +331,122 @@ var SEOUL_PEAKS = [
   ['Umyeonsan', 37.4680, 127.0030, 312, 320], ['Guryongsan', 37.4795, 127.0533, 306, 290], ['Daemosan', 37.4787, 127.0809, 293, 290],
   ['Cheonggyesan', 37.4243, 127.0547, 618, 470],
 ];
+// Yeouido's shoreline (OpenStreetMap relation 18367968 "여의도", simplified; © OpenStreetMap contributors, ODbL).
+// The Han's banks here are smoothed through kilometre-spaced points, so the island is drawn from its own outline
+// (whatever the river's edge does), and the Saetgang follows its south shore.
+var YEOUIDO = [[37.53458, 126.90978], [37.52648, 126.91214], [37.51979, 126.91705], [37.51866, 126.91876], [37.51611, 126.92591], [37.51560, 126.92969],
+  [37.51771, 126.94131], [37.51946, 126.94431], [37.52083, 126.94357], [37.52844, 126.93453], [37.53148, 126.92961], [37.53393, 126.92266],
+  [37.53598, 126.91187], [37.53523, 126.91027]];
+var YEOUIDO_SOUTH = 8;   // YEOUIDO[0..7] is the south shore, west tip to east tip
+
+// Seoul landmarks: shapes simplified; positions and heights from public figures.
+// [name, lat, lon, parts [[mesh, style, dx, dy, dz, yaw, w, h, d, color]], footprint [w, d, yaw] | null, light height, where]
+// dx / dz / yaw are in the landmark's own frame (turned by the footprint yaw). Every landmark stands on dry land and
+// off the roads, except as `where` says: { bank: +1 | -1, inset } floats in the Han that far out from its south (+1)
+// or north (-1) bank, with local +z toward that bank; { lake: i, u, v } stands on an islet in lake i at (u·rx, v·rz)
+// from its centre; { island: true } stands on a traffic island in the middle of a road.
+function colonnade(w, d, nx, nz, h, r, style) {   // columns round a w × d plan
+  var out = [];
+  for (var i = 0; i < nx; i++) { var x = -w / 2 + (i + 0.5) * w / nx; out.push([MESH.CYL, style, x, 0, -d / 2, 0, r, h, r, 0], [MESH.CYL, style, x, 0, d / 2, 0, r, h, r, 0]); }
+  for (var k = 1; k < nz - 1; k++) { var z = -d / 2 + (k + 0.5) * d / nz; out.push([MESH.CYL, style, -w / 2, 0, z, 0, r, h, r, 0], [MESH.CYL, style, w / 2, 0, z, 0, r, h, r, 0]); }
+  return out;
+}
+var SEOUL_LANDMARKS = [
+  ['National Assembly', 37.5314, 126.91412, [[MESH.BOX, S.OFFICE, 0, -1, 0, 0, 112, 26, 74, 5], [MESH.BOX, S.WALL, 0, 25, 0, 0, 124, 2.5, 86, 0], [MESH.DOME, S.LANDMARK, 0, 26.5, 0, 0, 62, 28, 62, 0]]
+    .concat(colonnade(122, 84, 8, 6, 25.5, 3.2, S.WALL)), [132, 96, 0], 56],
+  ['63 Building', 37.5198, 126.9403, [[MESH.BOX, S.LANDMARK, 0, -1, 0, 0, 46, 251, 30, 0]], [50, 36, 0.35], 252],
+  ['Sungnyemun (Namdaemun)', 37.5600, 126.9753, [[MESH.BOX, S.WALL, 0, 0, 0, 0, 30, 9, 13, 0], [MESH.BOX, S.COTTAGE, 0, 9, 0, 0, 26, 6, 11, 3], [MESH.BOX, S.COTTAGE, 0, 15, 0, 0, 20, 5, 8, 3]], [34, 16, 0], 0, { island: true }],   // on its traffic island
+  ['Heunginjimun (Dongdaemun)', 37.5711, 127.0095, [[MESH.BOX, S.WALL, 0, 0, 0, 0, 30, 9, 13, 0], [MESH.BOX, S.COTTAGE, 0, 9, 0, 0, 26, 6, 11, 3], [MESH.BOX, S.COTTAGE, 0, 15, 0, 0, 20, 5, 8, 3], [MESH.ARCH, S.WALL, 0, 0, 18, 0, 34, 8, 14, 0]], [38, 40, Math.PI / 2]],   // across Jongno, its ongseong to the east
+  ['Dongdaemun Design Plaza', 37.5665, 127.0092, [[MESH.DOME, S.STATION, 0, -6, 0, 0, 270, 36, 150, 0], [MESH.DOME, S.STATION, 120, -4, -40, 0, 120, 22, 80, 0]], [300, 180, 0.35]],
+  ['Seoul City Hall', 37.5673, 126.9764, [[MESH.BOX, S.GLASS, 0, 0, 0, 0, 70, 58, 38, 0], [MESH.BOX, S.WALL, 0, 0, 38, 0, 50, 22, 22, 0]], [74, 84, 0], 60],
+  ['Admiral Yi Sun-sin statue', 37.5710, 126.9769, [[MESH.CYL, S.WALL, 0, 0, 0, 0, 7, 11, 7, 0], [MESH.BOX, S.PYLON, 0, 11, 0, 0, 2.6, 6.5, 2.2, 0]], null],
+  ['Cheong Wa Dae', 37.5866, 126.9750, [[MESH.BOX, S.COTTAGE, 0, 0, 0, 0, 62, 18, 30, 3], [MESH.BOX, S.COTTAGE, -70, 0, 20, 0, 30, 12, 22, 3], [MESH.BOX, S.COTTAGE, 70, 0, 20, 0, 30, 12, 22, 3]], [180, 60, 0]],
+  ['Three IFC', 37.5251, 126.9255, [[MESH.BOX, S.GLASS, 0, 0, 0, 0, 48, 279, 48, 0], [MESH.BOX, S.GLASS, 70, 0, 60, 0, 40, 150, 40, 0], [MESH.BOX, S.GLASS, -70, 0, 50, 0, 38, 140, 38, 0], [MESH.BOX, S.GLASS, 10, 0, -80, 0, 38, 199, 34, 0], [MESH.BOX, S.OFFICE, 0, 0, 0, 0, 180, 24, 150, 2]], [190, 190, 0.6], 280],
+  ['Parc.1', 37.5266, 126.9290, [[MESH.BOX, S.GLASS, -45, 0, 0, 0, 44, 333, 40, 0], [MESH.BOX, S.GLASS, 45, 0, 0, 0, 42, 255, 38, 0], [MESH.BOX, S.OFFICE, 0, 0, 60, 0, 140, 30, 60, 1]], [160, 140, 0.6], 334],
+  ['Trade Tower (COEX)', 37.5125, 127.0590, [[MESH.BOX, S.GLASS, 0, 0, 0, 0, 52, 228, 52, 0], [MESH.BOX, S.GLASS, 90, 0, 0, 0, 46, 180, 46, 0], [MESH.BOX, S.GLASS, -90, 0, 30, 0, 46, 150, 40, 0], [MESH.BOX, S.OFFICE, 0, 0, 105, 0, 300, 24, 70, 2]], [320, 260, 0.3], 229],
+  ['Samsung Town', 37.4960, 127.0262, [[MESH.BOX, S.GLASS, 0, 0, 0, 0, 46, 190, 40, 0], [MESH.BOX, S.GLASS, 0, 0, 70, 0, 46, 185, 40, 0], [MESH.BOX, S.GLASS, 0, 0, 140, 0, 46, 180, 40, 0]], [70, 200, 0.45], 190],
+  ['Gocheok Sky Dome', 37.4982, 126.8672, [[MESH.DOME, S.STATION, 0, -2, 0, 0, 230, 67, 200, 0]], [240, 210, 0.2], 66],
+  ['National Museum of Korea', 37.5239, 126.9803, [[MESH.BOX, S.OFFICE, 0, 0, 0, 0, 404, 43, 60, 1]], [410, 70, 0.05]],
+  ['Lotte World', 37.5104, 127.0982, [[MESH.DOME, S.GLASS, 0, -2, 0, 0, 160, 38, 120, 0]], [170, 130, 0]],
+  // Some Sevit: three domed islands on pontoons off the south bank by Banpo Bridge, with walkways to the shore
+  ['Some Sevit (floating islands)', 37.5118, 126.9918, [[MESH.BOX, S.PIER, 0, -1.5, 0, 0, 50, 4, 50, 0], [MESH.DOME, S.GLASS, 0, 2.5, 0, 0, 42, 24, 42, 0],
+    [MESH.BOX, S.PIER, 62, -1.5, 14, 0, 38, 4, 38, 0], [MESH.DOME, S.GLASS, 62, 2.5, 14, 0, 32, 18, 32, 0], [MESH.BOX, S.PIER, -52, -1.5, 18, 0, 32, 4, 32, 0], [MESH.DOME, S.GLASS, -52, 2.5, 18, 0, 26, 14, 26, 0],
+    [MESH.BOX, S.STEEL, 0, 1, 45, 0, 5, 1.2, 42, 0], [MESH.BOX, S.STEEL, 62, 1, 48, 0, 4, 1.2, 30, 0]], null, 26, { bank: 1, inset: 66 }],
+  // Magic Island: Lotte World's castle on its islet in Seokchon Lake
+  ['Magic Island (Lotte World)', 37.5096, 127.1000, [[MESH.CYL, S.WALL, 0, -4, 0, 0, 40, 6.5, 40, 0], [MESH.BOX, S.COTTAGE, 0, 2.5, 0, 0, 22, 12, 16, 3],
+    [MESH.CYL, S.LANDMARK, 0, 2.5, 0, 0, 10, 44, 10, 0], [MESH.CYL, S.LANDMARK, -10, 2.5, 8, 0, 7, 30, 7, 0], [MESH.CYL, S.LANDMARK, 10, 2.5, -8, 0, 7, 32, 7, 0]], null, 47, { lake: 0, u: -0.4, v: 0.1 }],
+];
+
+// Major military installations in and around Seoul. Where they are and how big comes from OpenStreetMap
+// (landuse=military; © OpenStreetMap contributors, ODbL): the fence is scaled to this map like everything else and
+// turned to the real compound's long axis. What stands inside is a generic plan for the kind of unit, not the real one.
+// [name, map label, lat, lon, kind, w, d, yaw (rad, long side w), OSM way]
+var SEOUL_BASES = [
+  ['Capital Defense Command (Namtaeryeong)', 'CDC', 37.46190, 126.98238, 'hq', 380, 290, -1.38, 616189150],
+  ['Ministry of National Defense / Joint Chiefs of Staff', 'MND JCS', 37.53080, 126.97525, 'ministry', 210, 120, 0.18, 222019376],
+  ['Korea Military Academy (Hwarangdae)', 'KMA', 37.62307, 127.09996, 'academy', 470, 320, 0.58, 381046508],
+  ['1st Security Group, Capital Defense Command', '1ST SEC GP', 37.57433, 126.95349, 'guard', 84, 62, 0.42, 1291643837],
+  ['1st Airborne Special Forces Brigade', '1ST SF BDE', 37.54207, 126.82026, 'sf', 220, 170, -0.89, 475625910],
+  ['11th Aviation Group (Army)', '11TH AVN GP', 37.60018, 126.86957, 'aviation', 230, 160, -0.86, 405794219],
+  ['56th Infantry Division', '56TH DIV', 37.65599, 126.92955, 'army', 240, 190, -0.89, 689880116],
+];
+// What stands inside each kind of compound, in its own frame: x along the long side w, z across it, the gate in
+// the middle of the +z fence. Parts are [mesh, style, dx, dy, dz, yaw, w, h, d, color] as for the landmarks.
+function basePlan(kind, w, d) {
+  var P = [], hw = w / 2, hd = d / 2, gate = 16, side = (w - gate) / 2;
+  var box = function (st, x, z, bw, bh, bd, col, dy) { P.push([MESH.BOX, st, x, dy || 0, z, 0, bw, bh, bd, col || 0]); };
+  var slab = function (st, x, z, bw, bd, top) { P.push([MESH.BOX, st, x, (top || 0.25) - 0.5, z, 0, bw, 1.5, bd, 0]); };   // flat paving, its top `top` m up
+  var barracks = function (n, x, z0, dz) { for (var i = 0; i < n; i++) box(S.BASE, x, z0 + i * dz, Math.min(48, w * 0.24), 12, 13, 0); };
+  var motorPool = function (n, x, z0, dz) {   // vehicle sheds, each with a row of vehicles parked in front
+    for (var i = 0; i < n; i++) {
+      var sz = z0 + i * dz, sw = Math.min(64, w * 0.26);
+      box(S.WAREHOUSE, x, sz, sw, 7, 16, 1);
+      for (var v = 0; v < Math.floor(sw / 9); v++) box(S.MILVEH, x - sw / 2 + 4.5 + v * 9, sz + 14, 3.4, 2.6, 7, 0, 1);
+    }
+  };
+  var helipad = function (x, z) { slab(S.HELIPAD, x, z, 22, 22, 0.35); };
+  var dome = function (x, z) { box(S.BASE, x, z, 12, 5, 12); P.push([MESH.DOME, S.RADAR, x, 4, z, 0, 12, 12, 12, 0]); };
+  // fence, gate pillars, guard post, the drive in and the flagpole
+  P.push([MESH.BOX, S.WALL, 0, 0, -hd, 0, w, 3, 1.2, 0], [MESH.BOX, S.WALL, -hw, 0, 0, 0, 1.2, 3, d, 0], [MESH.BOX, S.WALL, hw, 0, 0, 0, 1.2, 3, d, 0],
+    [MESH.BOX, S.WALL, -(gate + side) / 2, 0, hd, 0, side, 3, 1.2, 0], [MESH.BOX, S.WALL, (gate + side) / 2, 0, hd, 0, side, 3, 1.2, 0],
+    [MESH.BOX, S.WALL, -gate / 2 - 1.2, 0, hd, 0, 2.4, 5, 2.4, 0], [MESH.BOX, S.WALL, gate / 2 + 1.2, 0, hd, 0, 2.4, 5, 2.4, 0],
+    [MESH.CYL, S.PYLON, -gate / 2 - 9, 0, hd - 9, 0, 0.5, 18, 0.5, 0]);
+  box(S.BASE, gate / 2 + 6, hd - 6, 6, 4, 5);
+  slab(S.WALL, 0, hd * 0.55, 12, hd * 0.9);
+  if (kind === 'hq') {                 // a command headquarters
+    box(S.OFFICE, 0, -hd + 45, 80, 24, 32, 4); box(S.BASE, -72, -hd + 45, 40, 14, 22); box(S.BASE, 72, -hd + 45, 40, 14, 22);
+    slab(S.WALL, 0, 5, 120, 70); box(S.BASE, 0, -38, 28, 4, 6);
+    barracks(5, -hw + 50, -hd + 100, 34); motorPool(3, hw - 55, -hd + 100, 40);
+    helipad(hw - 30, -hd + 30); dome(-hw + 24, -hd + 24);
+  } else if (kind === 'ministry') {    // the defence ministry and the joint staff: two office blocks, an annex, a pad
+    box(S.OFFICE, 35, -12, 60, 46, 28, 0); box(S.OFFICE, -45, -14, 50, 40, 26, 5); box(S.BASE, -62, 32, 40, 10, 16);
+    helipad(hw - 22, hd - 24);
+  } else if (kind === 'academy') {     // a military academy: parade field with its stand, cadet halls, classrooms
+    box(S.OFFICE, 0, -hd + 40, 64, 20, 26, 0); box(S.STAND, 0, -33, 60, 8, 10);
+    for (var i = 0; i < 4; i++) box(S.BASE, -hw + 70, -hd + 60 + i * 40, 70, 20, 16);
+    for (var i = 0; i < 3; i++) box(S.OFFICE, hw - 70, -hd + 60 + i * 50, 70, 18, 22, 1);
+    box(S.WAREHOUSE, -hw + 70, hd - 50, 50, 14, 36, 1); box(S.COTTAGE, hw - 70, hd - 45, 40, 10, 24, 3);
+    helipad(-hw + 150, hd - 40);
+  } else if (kind === 'guard') {       // a guard unit: HQ and two barracks
+    box(S.BASE, 0, -hd + 14, 34, 12, 14); box(S.BASE, -22, 6, 28, 10, 11); box(S.BASE, 22, 6, 28, 10, 11);
+  } else if (kind === 'sf') {          // airborne special forces: barracks, a jump tower, pads
+    box(S.BASE, 0, -hd + 30, 50, 14, 20); barracks(4, -hw + 40, -hd + 70, 30);
+    P.push([MESH.BOX, S.PYLON, hw - 40, 0, 0, 0, 8, 34, 8, 0], [MESH.BOX, S.STEEL, hw - 40, 34, 0, 0, 12, 1, 12, 0]);
+    helipad(hw - 28, -hd + 28); helipad(hw - 28, -hd + 56); motorPool(1, 20, 30, 0);
+  } else if (kind === 'aviation') {    // army aviation: apron with a row of pads, hangars, tower, fuel
+    slab(S.WALL, -15, 18, w - 70, 70);
+    for (var i = 0; i < 4; i++) helipad(-80 + i * 40, 32);
+    for (var i = 0; i < 3; i++) P.push([MESH.ARCH, S.HANGAR, -70 + i * 50, -0.5, -hd + 30, 0, 40, 14, 34, 0]);
+    box(S.TOWER, hw - 25, -hd + 25, 6, 18, 6); P.push([MESH.BOX, S.CAB, hw - 25, 18, -hd + 25, 0, 9, 4, 9, 0]);
+    box(S.BASE, hw - 28, 10, 30, 10, 14);
+    for (var i = 0; i < 2; i++) P.push([MESH.CYL, S.TANK, hw - 40 + i * 14, 0, hd - 30, 0, 9, 7, 9, 0]);
+  } else {                             // an infantry division: HQ, parade ground, barracks, motor pool
+    box(S.BASE, 0, -hd + 30, 46, 14, 18); slab(S.WALL, 0, 0, 80, 50);
+    barracks(4, -hw + 40, -hd + 70, 30); motorPool(3, hw - 45, -hd + 40, 42);
+    helipad(hw - 25, hd - 30);
+  }
+  return P;
+}
 function buildLayout() {
   var L = {};
   L.coast = { cx: 8600, cz: 7300, hx: 6100, hz: 6500, r: 1600 };   // land reaches north to Dobongsan
@@ -357,16 +473,39 @@ function buildLayout() {
   // water besides the Han: islands in it, the Saetgang behind Yeouido, Seokchon lake, the Cheonggyecheon
   L.islands = [geo(37.5175, 126.9580).concat(48, 22), geo(37.5435, 126.8995).concat(60, 32), geo(37.5394, 126.9270).concat(40, 16)];
   L.lakes = [geo(37.5090, 127.1030).concat(70, 40)];
+  // Yeouido, raised back out of the Han; the Saetgang runs 30 m off its south shore, from the Han at the west tip
+  // round to the Han again by the 63 Building
+  var yd = geoPts(YEOUIDO), ybb = [1e9, 1e9, -1e9, -1e9], ycx = 0, ycz = 0;
+  yd.forEach(function (q) { ybb[0] = Math.min(ybb[0], q[0]); ybb[1] = Math.min(ybb[1], q[1]); ybb[2] = Math.max(ybb[2], q[0]); ybb[3] = Math.max(ybb[3], q[1]); ycx += q[0] / yd.length; ycz += q[1] / yd.length; });
+  L.isles = [{ name: 'Yeouido', pts: yd, bb: ybb }];
+  var saet = [];
+  for (var i = 0; i < YEOUIDO_SOUTH; i++) {
+    var qa = yd[Math.max(0, i - 1)], qb = yd[Math.min(YEOUIDO_SOUTH - 1, i + 1)], tx = qb[0] - qa[0], tz = qb[1] - qa[1], tl = Math.hypot(tx, tz) || 1;
+    var nx = tz / tl, nz = -tx / tl;
+    if (nx * (yd[i][0] - ycx) + nz * (yd[i][1] - ycz) < 0) { nx = -nx; nz = -nz; }   // outward, away from the island
+    saet.push([yd[i][0] + nx * 30, yd[i][1] + nz * 30]);
+  }
+  saet.unshift([saet[0][0] - 50, saet[0][1] - 40]); saet.push([saet[saet.length - 1][0] + 40, saet[saet.length - 1][1] - 50]);
   L.channels = [
-    { hw: 18, pts: catmull(geoPts([[37.5330, 126.9000], [37.5260, 126.9080], [37.5205, 126.9250], [37.5215, 126.9420], [37.5290, 126.9520]]), 30) },
+    { hw: 18, pts: catmull(saet, 30) },
     { hw: 6, pts: catmull(geoPts([[37.5693, 126.9780], [37.5705, 127.0000], [37.5680, 127.0300], [37.5550, 127.0450], [37.5380, 127.0560]]), 30) },
   ];
-  // the Han River from the West Sea to the eastern hills: lat, lon, width here (m)
-  var riv = catmull(geoPts([[37.630, 126.730, 1400], [37.615, 126.765, 1100], [37.598, 126.795, 900], [37.585, 126.818, 760], [37.570, 126.851, 700],
-    [37.556, 126.880, 660], [37.546, 126.900, 640], [37.538, 126.918, 600], [37.535, 126.935, 600], [37.528, 126.950, 600], [37.519, 126.962, 600],
-    [37.514, 126.980, 620], [37.513, 126.995, 640], [37.521, 127.010, 640], [37.531, 127.024, 620], [37.533, 127.040, 620], [37.526, 127.056, 640],
-    [37.521, 127.072, 660], [37.522, 127.088, 680], [37.532, 127.103, 680], [37.542, 127.117, 640], [37.553, 127.132, 600], [37.564, 127.150, 560],
-    [37.572, 127.170, 480], [37.567, 127.200, 380]]).reverse(), 120);
+  // the Han River from the West Sea to the eastern hills: lat, lon, width here (m on this map). The line runs midway
+  // between the real banks and the width is the real bank-to-bank width put through the same projection, both
+  // measured every kilometre from OpenStreetMap (waterway relation 5488151 and the river's water areas 152336
+  // and 3769500; © OpenStreetMap contributors, ODbL), so riverside places stay on their own side of the bank.
+  var riv = catmull(geoPts([
+    [37.6469, 126.7237, 390], [37.6424, 126.7318, 355], [37.6374, 126.7414, 355], [37.6316, 126.7513, 375], [37.6267, 126.7617, 365],
+    [37.6236, 126.7726, 355], [37.6187, 126.7826, 400], [37.6129, 126.7918, 410], [37.6077, 126.8014, 295], [37.6002, 126.8093, 265],
+    [37.5925, 126.8185, 295], [37.5875, 126.8284, 340], [37.5826, 126.8383, 340], [37.5775, 126.8481, 310], [37.5719, 126.8574, 300],
+    [37.5664, 126.8668, 300], [37.5605, 126.8759, 315], [37.5554, 126.8857, 330], [37.5494, 126.8948, 305], [37.5433, 126.9039, 285],
+    [37.539, 126.9144, 300], [37.5381, 126.927, 375], [37.5338, 126.9368, 400], [37.5269, 126.9454, 395], [37.5188, 126.9548, 280],
+    [37.5135, 126.9672, 285], [37.5106, 126.9824, 300], [37.5155, 126.9963, 255], [37.5229, 127.0069, 245], [37.5305, 127.0162, 235],
+    [37.5374, 127.0241, 265], [37.5365, 127.036, 215], [37.5329, 127.048, 215], [37.5284, 127.0593, 235], [37.524, 127.0705, 280],
+    [37.5226, 127.083, 285], [37.5265, 127.095, 320], [37.5336, 127.1033, 320], [37.5412, 127.1102, 245], [37.5507, 127.1156, 250],
+    [37.5613, 127.1212, 255], [37.5688, 127.1321, 230], [37.5714, 127.1453, 245], [37.5758, 127.1573, 215], [37.581, 127.1678, 200],
+    [37.5851, 127.1781, 215], [37.5879, 127.1912, 275], [37.5832, 127.2031, 245], [37.5757, 127.2112, 270], [37.5721, 127.2153, 345]
+  ]).reverse(), 120);
   L.river = riv;
   // acceleration grid for river distance (256 m cells, segments within 1.6 km)
   L.rcell = 256; L.rgrid = [];
@@ -378,20 +517,20 @@ function buildLayout() {
   }
   // roads: type 0 expressway, 1 arterial, 2 rural / mountain road
   var R = [];
-  var road = function (type, ctrl) { R.push({ type: type, w: [28, 18, 9][type], pts: catmull(ctrl, 40) }); };
+  var road = function (type, ctrl, opt) { var rd = { type: type, w: [28, 18, 9][type], pts: catmull(ctrl, 40) }; for (var k in opt || {}) rd[k] = opt[k]; R.push(rd); };
   // riverside expressways on both banks (Gangbyeon-buk-ro and Olympic-daero)
   var north = [], south = [];
   for (var i = 0; i < riv.length; i++) {
     var p = riv[i]; if (p[0] < 4500 || p[0] > 13400) continue;
     var q = riv[Math.min(riv.length - 1, i + 1)], o = riv[Math.max(0, i - 1)];
-    var tx = q[0] - o[0], tz = q[1] - o[1], tl = Math.hypot(tx, tz) || 1, nx = -tz / tl, nz = tx / tl, off = p[2] / 2 + 75;
+    var tx = q[0] - o[0], tz = q[1] - o[1], tl = Math.hypot(tx, tz) || 1, nx = -tz / tl, nz = tx / tl, off = p[2] / 2 + 45;   // just behind the riverside parks, as on Yeouido
     north.push([p[0] - nx * off, p[1] - nz * off]); south.push([p[0] + nx * off, p[1] + nz * off]);
   }
   R.push({ type: 0, w: 28, pts: catmull(north, 40) }, { type: 0, w: 28, pts: catmull(south, 40) });
   var groad = function (type, list) { road(type, geoPts(list)); };
   road(0, [[5850, 8640], [6400, 8700], [7000, 8640], [7600, 8520], [8200, 8420]]);                       // airbase to the city
   road(0, [[7150, 2200], [7100, 3800], [7300, 5300], [7150, 6400], [7250, 7900], [7150, 9400], [7350, 11000], [7500, 12450]]);   // over the Mapo bridge
-  groad(0, [[37.517, 127.017], [37.505, 127.019], [37.488, 127.032], [37.468, 127.040], [37.440, 127.050], [37.415, 127.060]]);   // Gyeongbu Expressway
+  groad(0, [[37.517, 127.017], [37.505, 127.0165], [37.492, 127.019], [37.478, 127.030], [37.468, 127.040], [37.440, 127.050], [37.415, 127.060]]);   // Gyeongbu Expressway (west of Gangnam Station)
   groad(0, [[37.485, 126.870], [37.490, 126.950], [37.484, 127.030], [37.487, 127.105]]);                                       // Nambu ring road
   groad(0, [[37.592, 126.930], [37.601, 126.990], [37.604, 127.040], [37.585, 127.065], [37.553, 127.055]]);                     // Naebu Expressway
   road(1, [[4800, 12300], [6200, 12650], [7300, 12420], [9000, 12380], [10700, 12420], [12200, 12650], [13500, 12150], [14000, 11300]]);
@@ -400,10 +539,11 @@ function buildLayout() {
   groad(1, [[37.4979, 127.0276], [37.5000, 127.0360], [37.5090, 127.0630], [37.5130, 127.1000]]);                         // Teheran-ro
   groad(1, [[37.5330, 127.0070], [37.5160, 127.0200], [37.4979, 127.0276], [37.4840, 127.0340]]);                         // Gangnam-daero over the Hannam bridge
   // the Han bridges, west to east: Seongsan, Yanghwa, Wonhyo, Dongjak, Banpo, Dongho, Seongsu, Yeongdong, Cheongdam, Jamsil, Olympic, Gwangjin
-  [126.891, 126.902, 126.948, 126.981, 126.996, 127.021, 127.035, 127.055, 127.065, 127.094, 127.103, 127.115].forEach(function (lon) {
-    var x = geo(37.52, lon)[0], best = 1e9, zr = 7800;
+  // Seongsu is a steel truss bridge, Banpo carries the low Jamsu Bridge under it, the Olympic Bridge has its four-pylon tower
+  [[126.891], [126.902], [126.948], [126.981], [126.996, { double: true }], [127.021], [127.035, { truss: 1 }], [127.055], [127.065], [127.094], [127.103, { pylons: true }], [127.115]].forEach(function (bl) {
+    var x = geo(37.52, bl[0])[0], best = 1e9, zr = 7800;
     for (var i = 0; i < riv.length; i++) { var d = Math.abs(riv[i][0] - x); if (d < best) { best = d; zr = riv[i][1]; } }
-    road(1, [[x, zr - 620], [x, zr - 200], [x, zr + 200], [x, zr + 620]]);
+    road(1, [[x, zr - 620], [x, zr - 200], [x, zr + 200], [x, zr + 620]], bl[1]);
   });
   road(2, [[3600, 3900], [5200, 3800], [7100, 3800], [9000, 3600], [11200, 3400], [12600, 3800]]);
   road(2, [[9500, 2300], [9400, 3600], [9450, 4800], [9400, 5800]]);
@@ -416,7 +556,8 @@ function buildLayout() {
   var line2 = geoPts([[37.557, 126.925], [37.555, 126.937], [37.5657, 126.977], [37.5657, 127.008], [37.561, 127.037], [37.5446, 127.056], [37.535, 127.067],
     [37.520, 127.080], [37.513, 127.100], [37.509, 127.063], [37.4979, 127.0276], [37.4767, 126.9816], [37.484, 126.929], [37.509, 126.891], [37.534, 126.903], [37.549, 126.914], [37.557, 126.925]]);
   L.rails = [
-    { pts: catmull(geoPts([[37.600, 126.965], [37.5547, 126.9707], [37.5298, 126.9648], [37.521, 126.957], [37.5133, 126.9425], [37.5155, 126.9076], [37.503, 126.882]]).concat([[4900, 9380]]), 40),
+    // the Gyeongbu line crosses the Han on the Hangang Railway Bridge: four parallel steel through-truss bridges
+    { truss: 4, pts: catmull(geoPts([[37.600, 126.965], [37.5547, 126.9707], [37.5298, 126.9648], [37.521, 126.957], [37.5133, 126.9425], [37.5155, 126.9076], [37.503, 126.882]]).concat([[4900, 9380]]), 40),
       stations: geoPts([[37.5547, 126.9707], [37.5298, 126.9648], [37.5155, 126.9076]]) },
     { pts: catmull(line2, 40), stations: geoPts([[37.5657, 126.977], [37.4979, 127.0276], [37.513, 127.100], [37.509, 126.891], [37.557, 126.925]]) },
   ];
@@ -432,6 +573,8 @@ function buildLayout() {
     L.dseeds.push([sx, sz, a * Math.PI / 180]);
   }
   L.DG = DG;
+  // military compounds, each on a graded pad (SEOUL_BASES); the pad height is found on first use
+  L.bases = SEOUL_BASES.map(function (b) { var g = geo(b[2], b[3]); return { name: b[0], label: b[1], x: g[0], z: g[1], kind: b[4], w: b[5], d: b[6], yaw: b[7], r: Math.hypot(b[5], b[6]) / 2 + PAD_REACH, h: null }; });
   return L;
 }
 function segDist(x, z, a, b) {
@@ -456,6 +599,44 @@ function riverAt(x, z) {
     if (d < RIV.d) { RIV.d = d; RIV.hw = (a[2] + (b[2] - a[2]) * t) / 2; }
   }
   return RIV;
+}
+// how far inside an island outline (m); negative outside
+function isleDepth(x, z) {
+  var L = lay(), best = -1e9;
+  for (var q = 0; q < L.isles.length; q++) {
+    var il = L.isles[q], bb = il.bb;
+    if (x < bb[0] - 60 || x > bb[2] + 60 || z < bb[1] - 60 || z > bb[3] + 60) continue;
+    var pts = il.pts, inside = false, dmin = 1e9;
+    for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      var a = pts[i], b = pts[j];
+      if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+      dmin = Math.min(dmin, segDist(x, z, a, b));
+    }
+    best = Math.max(best, inside ? dmin : -dmin);
+  }
+  return best;
+}
+// A military compound is graded flat inside its fence at the height of its lowest natural corner (cut into a
+// hillside, never perched on fill), with cut and fill slopes of 1 : 0.6 running out to the natural ground.
+var PADLESS = false, PAD_SLOPE = 0.6, PAD_REACH = 300;
+function padHeight(b) {
+  if (b.h === null) {
+    PADLESS = true;
+    var o = [0, 0, 0, 0], c = Math.cos(b.yaw), s = Math.sin(b.yaw), lo = 1e9;
+    for (var u = -1; u <= 1; u++) for (var v = -1; v <= 1; v++) {
+      var lx = u * b.w / 2, lz = v * b.d / 2;
+      terrainAt(b.x + lx * c + lz * s, b.z - lx * s + lz * c, o); lo = Math.min(lo, o[0]);
+    }
+    PADLESS = false; b.h = Math.max(lo, 6);
+  }
+  return b.h;
+}
+// how far (x, z) lies outside compound b's fence (m; negative inside)
+function padOut(b, x, z) {
+  var bx = x - b.x, bz = z - b.z;
+  if (bx * bx + bz * bz > b.r * b.r) return 1e9;
+  var c = Math.cos(b.yaw), s = Math.sin(b.yaw), ex = Math.abs(bx * c - bz * s) - b.w / 2, ez = Math.abs(bx * s + bz * c) - b.d / 2;
+  return ex > 0 || ez > 0 ? Math.hypot(Math.max(ex, 0), Math.max(ez, 0)) : Math.max(ex, ez);
 }
 function districtAngle(x, z) {
   var L = lay(), c = L.dcell, DG = L.DG, cx = Math.floor(x / c), cz = Math.floor(z / c), best = 1e18, ang = 0;
@@ -526,6 +707,9 @@ function terrainAt(x, z, o) {
     h = mixf(h, Math.max(4, Math.min(h, 11)), bank);
     if (rd < hw) h = -3 - 13 * sstep(hw, hw * 0.55, rd) + n2 * 0.8;
   }
+  // Yeouido: its own shoreline, behind its embankments
+  var yi = isleDepth(x, z);
+  if (yi > 0) h = Math.max(h, -3 + (12 + n2 * 1.5) * sstep(0, 26, yi));
   // islands in the Han, then the smaller waters
   for (var q = 0; q < L.islands.length; q++) { var is = L.islands[q], e = Math.pow((x - is[0]) / is[2], 2) + Math.pow((z - is[1]) / is[3], 2); if (e < 1) h = Math.max(h, 6 + 3 * (1 - e)); }
   for (var q = 0; q < L.lakes.length; q++) { var lk = L.lakes[q], e2 = Math.pow((x - lk[0]) / lk[2], 2) + Math.pow((z - lk[1]) / lk[3], 2); if (e2 < 1) h = -2.5 - 3 * (1 - e2); }
@@ -554,6 +738,15 @@ function terrainAt(x, z, o) {
     h = mixf(h, target, pm * sstep(port.z0 - 300, port.z0, z));
   }
   h = mixf(h, ab.h, am);
+  // military compounds: flat inside the fence, cut and fill slopes outside it fading back into the natural ground
+  var bm = 0;
+  if (!PADLESS) for (var q = 0; q < L.bases.length; q++) {
+    var bs = L.bases[q], dout = padOut(bs, x, z);
+    if (dout >= PAD_REACH) continue;
+    var ph = padHeight(bs);
+    if (dout <= 6) { h = ph; bm = 1; }
+    else { var lim = (dout - 6) * PAD_SLOPE; h = mixf(Math.min(Math.max(h, ph - lim), ph + lim), h, sstep(PAD_REACH - 60, PAD_REACH, dout)); }
+  }
   if (h < -60) h = -60;
   // forest density and autumn hue
   var f = fbm(u, v, 22, 4, 77, 0.55) * 1.6 + 0.5 + sstep(40, 220, h) * 0.45 + hill * 0.35;
@@ -561,6 +754,7 @@ function terrainAt(x, z, o) {
   // zone
   var zone = Z.NATURE;
   if (am > 0.5) zone = Z.AIRBASE;
+  else if (bm > 0.5) zone = Z.BASE;
   else if (h < 0.05) zone = (tidal && h > -1.4) ? Z.TIDAL : Z.WATER;
   else if (rm > 0.5) zone = Z.RANGE;
   else if (inPort && x > port.x0 && x < port.x1 && z > port.z0) zone = Z.PORT;
@@ -571,7 +765,7 @@ function terrainAt(x, z, o) {
     for (var q = 0; q < L.parks.length; q++) { var pk2 = L.parks[q]; if (Math.pow((x - pk2[0]) / pk2[2], 2) + Math.pow((z - pk2[1]) / pk2[3], 2) < 1) inPark = true; }
     var pal = L.palace; if (Math.abs(x - pal.x) < pal.w / 2 + 20 && Math.abs(z - pal.z) < pal.d / 2 + 20) inPark = true;
     if (inStadium) zone = Z.STADIUM;
-    else if (rd < hw + 95) zone = Z.RIVERPARK;
+    else if (rd < hw + 95 && yi < 45) zone = Z.RIVERPARK;   // Yeouido's riverside park is its shore, not the whole island
     else if (inPark) zone = Z.PARK;
     else {
       var pk = fbm(u, v, 40, 3, 133, 0.5), cm = fbm(u, v, 28, 3, 141, 0.5), best = 1e9;
@@ -631,7 +825,7 @@ function genFeatures(H, Zn, N, prog) {
       var wet = gh[i] < 0.6 || gh[i + 1] < 0.6, tun = rd.type === 2 && gh[i] > grade[i] + 22 && gh[i + 1] > grade[i + 1] + 22;
       if (tun) { if (tunnels.length < 40 && (i === 0 || !(gh[i - 1] > grade[i - 1] + 22))) tunnels.push([pts[i][0], grade[i], pts[i][1], Math.atan2(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]), rd.w]); continue; }
       if (wet) { if (run < 0) run = i; continue; }
-      if (run >= 0) { bridges.push({ pts: pts.slice(Math.max(0, run - 1), i + 2), w: rd.w, rail: false }); run = -1; }
+      if (run >= 0) { bridges.push({ pts: pts.slice(Math.max(0, run - 1), i + 2), w: rd.w, rail: false, truss: rd.truss, double: rd.double, pylons: rd.pylons }); run = -1; }
       var x0 = Math.floor((Math.min(pts[i][0], pts[i + 1][0]) - half - 24) / cell), x1 = Math.ceil((Math.max(pts[i][0], pts[i + 1][0]) + half + 24) / cell);
       var z0 = Math.floor((Math.min(pts[i][1], pts[i + 1][1]) - half - 24) / cell), z1 = Math.ceil((Math.max(pts[i][1], pts[i + 1][1]) + half + 24) / cell);
       for (var zz = Math.max(0, z0); zz <= Math.min(N - 1, z1); zz++) for (var xx = Math.max(0, x0); xx <= Math.min(N - 1, x1); xx++) {
@@ -639,7 +833,7 @@ function genFeatures(H, Zn, N, prog) {
         if (dd < roadD[kk]) { roadD[kk] = dd; roadC[kk] = rd.type; }
       }
     }
-    if (run >= 0) bridges.push({ pts: pts.slice(Math.max(0, run - 1)), w: rd.w, rail: false });
+    if (run >= 0) bridges.push({ pts: pts.slice(Math.max(0, run - 1)), w: rd.w, rail: false, truss: rd.truss, double: rd.double, pylons: rd.pylons });
   }
   if (prog) prog(0.2);
   for (var li = 0; li < L.rails.length; li++) {
@@ -647,7 +841,7 @@ function genFeatures(H, Zn, N, prog) {
     for (var i = 0; i < rp.length - 1; i++) {
       var g0 = groundAt(rp[i][0], rp[i][1]), g1 = groundAt(rp[i + 1][0], rp[i + 1][1]);
       if (g0 < 0.6 || g1 < 0.6) { if (rrun < 0) rrun = i; continue; }
-      if (rrun >= 0) { bridges.push({ pts: rp.slice(Math.max(0, rrun - 1), i + 2), w: 12, rail: true }); rrun = -1; }
+      if (rrun >= 0) { bridges.push({ pts: rp.slice(Math.max(0, rrun - 1), i + 2), w: 12, rail: true, truss: L.rails[li].truss || 0 }); rrun = -1; }
       var x0 = Math.floor((Math.min(rp[i][0], rp[i + 1][0]) - 30) / cell), x1 = Math.ceil((Math.max(rp[i][0], rp[i + 1][0]) + 30) / cell);
       var z0 = Math.floor((Math.min(rp[i][1], rp[i + 1][1]) - 30) / cell), z1 = Math.ceil((Math.max(rp[i][1], rp[i + 1][1]) + 30) / cell);
       for (var zz = Math.max(0, z0); zz <= Math.min(N - 1, z1); zz++) for (var xx = Math.max(0, x0); xx <= Math.min(N - 1, x1); xx++) {
@@ -666,11 +860,30 @@ function genFeatures(H, Zn, N, prog) {
   bridges.forEach(function (b) {
     var p = b.pts, ends = [groundAt(p[0][0], p[0][1]), groundAt(p[p.length - 1][0], p[p.length - 1][1])];
     var deckY = Math.max(9, Math.max(ends[0], ends[1]) + 2);
+    var lanes = b.rail && b.truss > 1 ? b.truss : 1;           // the Hangang Railway Bridge is four bridges side by side
     for (var i = 0; i < p.length - 1; i++) {
       var a = p[i], c = p[i + 1], mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, len = Math.hypot(c[0] - a[0], c[1] - a[1]), yaw = Math.atan2(c[0] - a[0], c[1] - a[1]);
-      add(MESH.BOX, S.DECK, mx, deckY - 2.5, mz, yaw, b.w + 4, 2.5, len + 1.5, b.rail ? 1 : 0, 0, 0);
-      if (i % 3 === 1) add(MESH.BOX, S.PIER, mx, -10, mz, yaw, b.w * 0.6, deckY + 7.5, 6, 0, 0, 0);
-      if (i % 2 === 0) for (var sgn = -1; sgn <= 1; sgn += 2) lights.push(mx + Math.cos(yaw) * sgn * (b.w / 2 + 1.5), deckY + 1.5, mz - Math.sin(yaw) * sgn * (b.w / 2 + 1.5), 5);
+      var px = Math.cos(yaw), pz = -Math.sin(yaw);
+      for (var k = 0; k < lanes; k++) {
+        var off = (k - (lanes - 1) / 2) * 24, lx = mx + px * off, lz = mz + pz * off;
+        add(MESH.BOX, S.DECK, lx, deckY - 2.5, lz, yaw, b.w + 4, 2.5, len + 1.5, b.rail ? 1 : 0, 0, 0);
+        if (b.truss) add(MESH.TRUSS, S.STEEL, lx, deckY, lz, yaw, b.rail ? b.w : b.w + 2, b.rail ? 10 : 13, len + 0.4, 0, 0, 0);   // a through truss over the deck
+        if (i % 3 === 1) add(MESH.BOX, S.PIER, lx, -10, lz, yaw, b.w * 0.6, deckY + 7.5, 6, 0, 0, 0);
+      }
+      if (b.double) {                                            // Jamsu Bridge: a low deck just above the water, under Banpo
+        add(MESH.BOX, S.DECK, mx, 3.2, mz, yaw, b.w * 0.7, 1.4, len + 1.5, 0, 0, 0);
+        if (i % 2 === 0) add(MESH.BOX, S.PIER, mx, -10, mz, yaw, b.w * 0.5, 13.2, 3, 0, 0, 0);
+      }
+      if (i % 2 === 0) for (var sgn = -1; sgn <= 1; sgn += 2) lights.push(mx + px * sgn * (b.w * lanes * 0.7 / 2 + 1.5), deckY + 1.5, mz + pz * sgn * (b.w * lanes * 0.7 / 2 + 1.5), 5);
+    }
+    if (b.pylons) {                                              // Olympic Bridge: four pylons gathered into an 88 m tower with a torch, cables fanning out
+      var m = Math.floor(p.length / 2), q = p[m], q2 = p[Math.min(p.length - 1, m + 1)], by = Math.atan2(q2[0] - q[0], q2[1] - q[1]), fx = Math.sin(by), fz = Math.cos(by);
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (s4) { add(MESH.BOX, S.PIER, q[0] + Math.cos(by) * s4[0] * 3 + fx * s4[1] * 3, deckY - 1, q[1] - Math.sin(by) * s4[0] * 3 + fz * s4[1] * 3, by, 2.6, 88, 2.6, 0, 0, 0); });
+      add(MESH.CYL, S.LANDMARK, q[0], deckY + 86, q[1], 0, 9, 9, 9, 0, 0, 0); lights.push(q[0], deckY + 97, q[1], 7);
+      for (var dir = -1; dir <= 1; dir += 2) for (var cb = 1; cb <= 7; cb++) {
+        var dd = dir * cb * 22, ex = q[0] + fx * dd, ez = q[1] + fz * dd;
+        for (var sd = -1; sd <= 1; sd += 2) lines.push(q[0], deckY + 82 - cb * 3, q[1], ex + Math.cos(by) * sd * 9, deckY + 1, ez - Math.sin(by) * sd * 9, 0);
+      }
     }
   });
   tunnels.forEach(function (t) { add(MESH.BOX, S.PORTAL, t[0], t[1] - 2, t[2], t[3], t[4] + 8, 14, 10, 0, 0, 0); });
@@ -731,13 +944,6 @@ function genFeatures(H, Zn, N, prog) {
   add(MESH.CYL, S.CAB, ch.x, cg + 118, ch.z, 0, 27, 20, 27, 0, 0, 0);
   add(MESH.CYL, S.PYLON, ch.x, cg + 137, ch.z, 0, 3, 99, 3, 0, 0, 0);
   footprint(ch.x, ch.z, 0, 40, 40, true); lights.push(ch.x, cg + 238, ch.z, 6);
-  // 63 Building on Yeouido (249 m) and the National Assembly with its dome
-  var b63 = at(37.5198, 126.9403), g63 = groundAt(b63[0], b63[1]);
-  add(MESH.BOX, S.LANDMARK, b63[0], g63 - 2, b63[1], 0.35, 46, 251, 30, 0, 0, 0); footprint(b63[0], b63[1], 0.35, 50, 36, true); lights.push(b63[0], g63 + 252, b63[1], 6);
-  var na = at(37.5317, 126.9145), gna = groundAt(na[0], na[1]);
-  add(MESH.BOX, S.OFFICE, na[0], gna - 2, na[1], 0, 122, 26, 86, 5, 0, 0);
-  add(MESH.DOME, S.LANDMARK, na[0], gna + 23, na[1], 0, 62, 28, 62, 0, 0, 0);
-  footprint(na[0], na[1], 0, 130, 94, true);
   // Gyeongbokgung: walls, Gwanghwamun gate and a few halls on the north-south axis
   var pal = L.palace, pg = groundAt(pal.x, pal.z);
   [[0, -pal.d / 2, pal.w, 4], [0, pal.d / 2, pal.w, 4], [-pal.w / 2, 0, 4, pal.d], [pal.w / 2, 0, 4, pal.d]].forEach(function (wl) { add(MESH.BOX, S.WALL, pal.x + wl[0], pg - 1, pal.z + wl[1], 0, wl[2], 6, wl[3], 0, 0, 0); });
@@ -749,6 +955,51 @@ function genFeatures(H, Zn, N, prog) {
   // Seoul Station
   var ss = at(37.5547, 126.9707), gss = groundAt(ss[0], ss[1]);
   add(MESH.BOX, S.STATION, ss[0] + 40, gss - 1, ss[1], 0.15, 110, 22, 48, 0, 0, 0); footprint(ss[0] + 40, ss[1], 0.15, 116, 54, true);
+  // the rest of Seoul's landmarks (SEOUL_LANDMARKS) and the military compounds (SEOUL_BASES)
+  var riverBank = function (x, z, side, inset) {   // `inset` m out from the Han's south (+1) or north (-1) bank nearest (x, z)
+    var riv = L.river, best = 1e18, k = 0, tt = 0;
+    for (var i = 0; i < riv.length - 1; i++) {
+      var a = riv[i], b = riv[i + 1], vx = b[0] - a[0], vz = b[1] - a[1], t = ((x - a[0]) * vx + (z - a[1]) * vz) / (vx * vx + vz * vz || 1); t = t < 0 ? 0 : t > 1 ? 1 : t;
+      var ex = a[0] + vx * t - x, ez = a[1] + vz * t - z;
+      if (ex * ex + ez * ez < best) { best = ex * ex + ez * ez; k = i; tt = t; }
+    }
+    var a = riv[k], b = riv[k + 1], vx = b[0] - a[0], vz = b[1] - a[1], vl = Math.hypot(vx, vz) || 1, nx = -vz / vl, nz = vx / vl;
+    if (nz * side < 0) { nx = -nx; nz = -nz; }
+    var hwr = (a[2] + (b[2] - a[2]) * tt) / 2;
+    return { x: a[0] + vx * tt + nx * (hwr - inset), z: a[1] + vz * tt + nz * (hwr - inset), yaw: Math.atan2(nx, nz) };
+  };
+  var partAt = function (cx, cz, yaw0, pt) { var c = Math.cos(yaw0), s = Math.sin(yaw0); return [cx + pt[2] * c + pt[4] * s, cz - pt[2] * s + pt[4] * c]; };
+  var placeParts = function (cx, cz, yaw0, parts, base) {
+    parts.forEach(function (pt) { var q = partAt(cx, cz, yaw0, pt); add(pt[0], pt[1], q[0], base - 1 + pt[3], q[1], yaw0 + pt[5], pt[6], pt[7], pt[8], pt[9], 0, 0); });
+  };
+  // one base level for a whole landmark: the lowest ground under its parts, but no more than 4 m under its centre
+  var baseUnder = function (cx, cz, yaw0, parts) {
+    var g0 = groundAt(cx, cz), lo = g0;
+    parts.forEach(function (pt) {
+      var q = partAt(cx, cz, yaw0, pt), c = Math.cos(yaw0 + pt[5]), s = Math.sin(yaw0 + pt[5]);
+      [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (k) { var u = k[0] * pt[6] / 2, v = k[1] * pt[8] / 2; lo = Math.min(lo, groundAt(q[0] + u * c + v * s, q[1] - u * s + v * c)); });
+    });
+    return Math.max(lo, g0 - 4);
+  };
+  var named = [];
+  SEOUL_LANDMARKS.forEach(function (lmk) {
+    var c = at(lmk[1], lmk[2]), yaw0 = lmk[4] ? lmk[4][2] : 0, where = lmk[6];
+    if (where && where.bank) { var bk = riverBank(c[0], c[1], where.bank, where.inset); c = [bk.x, bk.z]; yaw0 = bk.yaw; }
+    else if (where && where.lake !== undefined) { var lk = L.lakes[where.lake]; c = [lk[0] + where.u * lk[2], lk[1] + where.v * lk[3]]; }
+    var water = !!(where && (where.bank || where.lake !== undefined));
+    var base = water ? 0 : baseUnder(c[0], c[1], yaw0, lmk[3]);   // afloat or on an islet: the water line
+    placeParts(c[0], c[1], yaw0, lmk[3], base);
+    if (lmk[4]) footprint(c[0], c[1], yaw0, lmk[4][0], lmk[4][1], true);
+    if (lmk[5]) lights.push(c[0], base + lmk[5], c[1], 6);
+    named.push({ name: lmk[0], x: c[0], z: c[1], yaw: yaw0, base: base, water: water });
+  });
+  L.bases.forEach(function (b) {
+    var base = groundAt(b.x, b.z);
+    placeParts(b.x, b.z, b.yaw, basePlan(b.kind, b.w, b.d), base);
+    footprint(b.x, b.z, b.yaw, b.w + 8, b.d + 8, true);
+    lights.push(b.x, base + 20, b.z, 6);
+    named.push({ name: b.name, x: b.x, z: b.z, yaw: b.yaw, base: base, water: false, military: true });
+  });
   // stadiums: Jamsil Olympic Stadium and the Seoul World Cup Stadium
   L.stadiums.forEach(function (st) {
     var sg = groundAt(st.x, st.z);
@@ -946,7 +1197,7 @@ function genFeatures(H, Zn, N, prog) {
   var oc = TILE / M;
   for (var b = 0; b < inst.length; b += 12) {
     var x = inst[b], y = inst[b + 1], z = inst[b + 2], yaw = inst[b + 3], w = inst[b + 4], h = inst[b + 5], d = inst[b + 6], style = inst[b + 7];
-    if (style === S.DECK || style === S.PIER || style === S.WALL || style === S.TRUCK || style === S.TARGET || style === S.CONTAINER) continue;
+    if (style === S.DECK || style === S.PIER || style === S.WALL || style === S.TRUCK || style === S.TARGET || style === S.CONTAINER || style === S.MILVEH || style === S.HELIPAD) continue;
     var top = y + h, c = Math.cos(yaw), s = Math.sin(yaw), r = Math.hypot(w, d) / 2;
     for (var ii = Math.floor((z - r) / oc); ii <= Math.ceil((z + r) / oc); ii++) for (var jj = Math.floor((x - r) / oc); jj <= Math.ceil((x + r) / oc); jj++) {
       if (ii < 0 || jj < 0 || ii >= M || jj >= M) continue;
@@ -955,7 +1206,7 @@ function genFeatures(H, Zn, N, prog) {
     }
   }
   if (prog) prog(1);
-  return { LU: LU, Occ: Occ, M: M, inst: new Float32Array(inst), lights: new Float32Array(lights), lines: new Float32Array(lines), targets: targets, radars: radars };
+  return { LU: LU, Occ: Occ, M: M, inst: new Float32Array(inst), lights: new Float32Array(lights), lines: new Float32Array(lines), targets: targets, radars: radars, named: named };
 }
 
 // sun horizon height per cell: a point at height y in the cell is sunlit when y is above it.
@@ -1377,7 +1628,7 @@ const AIRSPACE = [
   { id: 'coast', name: 'COASTAL PATROL ZONE', test: (x, z) => z >= 11600 },
   { id: 'outer', name: 'OUTER COMBAT ZONE', test: () => true },
 ];
-const ZONE = { WATER: 0, NATURE: 1, FARM: 2, AIRBASE: 3, DOWNTOWN: 4, APART: 5, RESID: 6, COMM: 7, IND: 8, PORT: 9, PARK: 10, TIDAL: 11, RANGE: 12, TOWN: 13, RIVERPARK: 14, STADIUM: 15 };
+const ZONE = { WATER: 0, NATURE: 1, FARM: 2, AIRBASE: 3, DOWNTOWN: 4, APART: 5, RESID: 6, COMM: 7, IND: 8, PORT: 9, PARK: 10, TIDAL: 11, RANGE: 12, TOWN: 13, RIVERPARK: 14, STADIUM: 15, BASE: 16 };   // BASE: inside a military compound's fence (not civilian)
 const CIVIL_ZONES = new Set([ZONE.DOWNTOWN, ZONE.APART, ZONE.RESID, ZONE.COMM, ZONE.IND, ZONE.PORT, ZONE.PARK, ZONE.TOWN, ZONE.RIVERPARK, ZONE.STADIUM, ZONE.AIRBASE]);
 
 class World {
@@ -1579,6 +1830,7 @@ uniform vec4 uFoam[8];
 uniform vec4 uBlast;
 uniform vec4 uRwy, uTwy;     // runway x0 x1 z width; taxiway x0 x1 z width
 uniform vec4 uApron[3];      // x0 x1 z0 z1
+uniform vec4 uStad[2];       // stadiums: x z rx rz (Jamsil, Sangam)
 uniform float uLinks[5];
 uniform vec4 uSpot;          // first spot x, spacing, z, count
 uniform vec2 uTargets[6];
@@ -1863,7 +2115,8 @@ vec3 urban(vec3 p, int zone, float x, float ang, float foot, inout vec3 emis) {
   vec2 q = vec2(p.x * ca + p.z * sa, -p.x * sa + p.z * ca);
   vec3 c;
   if (zone == 15) {                                  // stadium: pitch and running track
-    vec2 d = (p.xz - vec2(11300.0, 9750.0)) / vec2(105.0, 72.0);
+    vec4 st = length(p.xz - uStad[1].xy) < length(p.xz - uStad[0].xy) ? uStad[1] : uStad[0];
+    vec2 d = (p.xz - st.xy) / (st.zw * vec2(0.875, 0.8));
     float r = length(d);
     if (r < 0.78) c = fract(d.x * 6.0) < 0.5 ? R4(#25402c, #3a6038, #55803e, #74a04c, x) : R4(#223a28, #335634, #4c7638, #689444, x);
     else if (r < 1.0) c = R4(#5a2a26, #8a3c30, #b4553c, #d0704a, x);
@@ -1982,7 +2235,7 @@ vec3 shadeGround(vec3 p, vec3 n, vec4 T, bool lit, float shade, float foot, inou
   else if (zone == 2) c = farm(p, x);
   else if (zone == 11) c = tidalFlat(p, T, x);
   else if (zone == 12) c = range(p, x);
-  else if (zone == 1 || zone == 10 || zone == 14 || zone == 0) {
+  else if (zone == 1 || zone == 10 || zone == 14 || zone == 0 || zone == 16) {   // 16: inside a military compound's fence, mown grass
     c = natural(p, T, n, x, foot);
     if (zone == 14 && abs(fract(p.x / 37.0 + p.z / 211.0) - 0.5) < 0.04) c = R4(#5a4a50, #8e7e7a, #b8a69a, #d8c8b6, x);
   } else c = urban(p, zone, x, ang, foot, emis);
@@ -2245,6 +2498,16 @@ void main() {
     win = false;
   } else if (style == 27) { base = fract(u / 3.0) < 0.5 ? #f0f0f0 : #e85a2a; win = false; }
   else if (style == 28) { base = #e8c040; if (v > sz.y * 0.6) base = #d8d4dc; win = false; }
+  else if (style == 32) { base = n.y > 0.6 ? #9aa2b0 : #6e7686; win = false; }   // painted steel truss
+  else if (style == 33) { base = v > sz.y * 0.55 ? #4e5a36 : #5e6a40; if (roof) base = #46512f; win = false; }   // military vehicles, olive drab
+  else if (style == 34) {                            // helipad: a white ring and H on dark concrete
+    base = #6e6a74; win = false;
+    if (roof) {
+      vec2 q = vLP.xz / (min(sz.x, sz.z) * 0.5);
+      base = #4a4652;
+      if (abs(length(q) - 0.8) < 0.05 || (abs(abs(q.x) - 0.26) < 0.07 && abs(q.y) < 0.42) || (abs(q.x) < 0.26 && abs(q.y) < 0.06)) base = #ecebef;
+    }
+  }
   else if(style == 31) {base = pick6(floor(vLP.x / 3.0 + vLP.z / 3.0), #4d4648, #685d59, #3c373d, #827267, #554b48, #655e62);win=false;}
   else { base = #a8a4ac; }
 
@@ -2254,7 +2517,7 @@ void main() {
     if (v > sz.y - 0.9) base = mix(base, #f4f0ea, 0.55);
     else if (!win && v > 2.6 && v < sz.y - 1.4 && wq.x > 0.1 && wq.x < 0.9 && wq.y > 0.22 && wq.y < 0.9 && (style != 1 || faceW > 24.0)) base *= 0.74;
   }
-  if (roof && style != 16 && style != 2 && style != 20 && style != 23 && style != 3 && style != 5 && style != 6 && style != 21 && style != 25) base = mix(base, #7c7884, 0.55);
+  if (roof && style != 16 && style != 2 && style != 20 && style != 23 && style != 3 && style != 5 && style != 6 && style != 21 && style != 25 && style != 33 && style != 34) base = mix(base, #7c7884, 0.55);
   if (roof && masonry && min(sz.x * 0.5 - abs(vLP.x), sz.z * 0.5 - abs(vLP.z)) < 0.9) base = #d8d4d0;
   vec3 c = tone(base, x);
   if (win && !far && flags >= 0.0) {
@@ -2754,6 +3017,7 @@ class WorldPass {
         ab.hasArea.x0, ab.hasArea.x1, ab.hasArea.z0, ab.hasArea.z1]),
       links: new Float32Array(ab.links), spot: [ab.spots[0][0], ab.spots[1][0] - ab.spots[0][0], ab.spots[0][1], ab.spots.length],
       targets: new Float32Array(d.targets.flatMap(t => [t[0], t[2]])),
+      stadiums: new Float32Array(L.stadiums.flatMap(s => [s.x, s.z, s.rx, s.rz])),
     };
   }
   setShadow(S) { this.pendingShadow = S; }   // uploaded on the next draw
@@ -2812,7 +3076,7 @@ class WorldPass {
       .f1('uTime', f.time).f1('uPix', c.pix).f1('uHMax', this.data.hmax)
       .f4('uCloud', env.u.cloud).v3('uCloudC', env.u.cloudC)
       .f4v('uScorch', f.scorch).f4v('uFoam', f.foam).f4('uBlast', f.blastLight)
-      .f4('uRwy', ab.rwy).f4('uTwy', ab.twy).f4v('uApron', ab.apron).f1v('uLinks', ab.links).f4('uSpot', ab.spot).v2('uTargets', ab.targets);
+      .f4('uRwy', ab.rwy).f4('uTwy', ab.twy).f4v('uApron', ab.apron).f1v('uLinks', ab.links).f4('uSpot', ab.spot).v2('uTargets', ab.targets).f4v('uStad', ab.stadiums);
     gl.bindVertexArray(r.emptyVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
@@ -2857,7 +3121,27 @@ const PropMeshes = {
     for (let i = 0; i < 4; i++) { const a = S4[i], b = S4[(i + 1) % 4]; py.quad([a[0] * tp, yt, a[1] * tp], [b[0] * tp, yt, b[1] * tp], [0, 1, 0], [0, 1, 0], ref); }
     out.pylon = py.v;
     const hull = mk(); prism(hull, [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.25], [0.0, 0.5], [-0.5, 0.25]], 0, 1, true, false); out.hull = hull.v;
-    return [out.box, out.arch, out.dome, out.cyl, out.pylon, out.hull].map(a => new Float32Array(a));
+    // a through truss: two side trusses (chords, verticals, Warren diagonals), top bracing and end portals;
+    // unit span along z (-0.5..0.5), sides at x = ±0.5, height 0..1
+    const truss = mk(), beam = (a, b, o1, o2) => {
+      const P = (p, s1, s2) => [p[0] + o1[0] * s1 + o2[0] * s2, p[1] + o1[1] * s1 + o2[1] * s2, p[2] + o1[2] * s1 + o2[2] * s2], mid = mul(add(a, b), 0.5);
+      const ca = [P(a, -1, -1), P(a, 1, -1), P(a, 1, 1), P(a, -1, 1)], cb = [P(b, -1, -1), P(b, 1, -1), P(b, 1, 1), P(b, -1, 1)];
+      for (let i = 0; i < 4; i++) truss.quad(ca[i], ca[(i + 1) % 4], cb[(i + 1) % 4], cb[i], mid);
+    };
+    const NP = 6, X = [0.028, 0, 0], Y = [0, 0.035, 0], Z = [0, 0, 0.006];
+    for (const sx of [-0.5, 0.5]) {
+      beam([sx, 0, -0.5], [sx, 0, 0.5], X, Y);                                         // bottom chord
+      beam([sx, 1, -0.5 + 1 / NP], [sx, 1, 0.5 - 1 / NP], X, Y);                     // top chord
+      beam([sx, 0, -0.5], [sx, 1, -0.5 + 1 / NP], X, Z); beam([sx, 0, 0.5], [sx, 1, 0.5 - 1 / NP], X, Z);   // end posts
+      for (let k = 1; k < NP; k++) {
+        const z = -0.5 + k / NP;
+        if (k < NP - 1) beam([sx, 0, z], [sx, 1, z], X, Z);                              // verticals
+        if (k < NP - 1) beam(k % 2 ? [sx, 0, z] : [sx, 1, z], k % 2 ? [sx, 1, z + 1 / NP] : [sx, 0, z + 1 / NP], X, Z);   // Warren diagonals
+      }
+    }
+    for (let k = 1; k < NP; k++) { const z = -0.5 + k / NP; beam([-0.5, 1, z], [0.5, 1, z], Y, Z); }   // top lateral bracing
+    out.truss = truss.v;
+    return [out.box, out.arch, out.dome, out.cyl, out.pylon, out.hull, out.truss].map(a => new Float32Array(a));
   },
 };
 
@@ -4175,23 +4459,35 @@ class TopCamera {
   }
 }
 class ChaseCamera {
-  constructor() { this.id = 'chase'; this.rel = null; this.fov = 0; this.t = 0; }
-  // Sits behind and above the jet, half in its frame (so loops and rolls read) and half level with the
-  // world. It lags a little in turns, the jet rises in the frame as g builds, the view widens with speed
-  // and afterburner, and buffet near maximum lift shakes it.
+  constructor() { this.id = 'chase'; this.rel = null; this.fov = 0; this.t = 0; this.U = null; }
+  // Sits behind and above the jet. Its "up" is mostly the world's up with a small share of the jet's up:
+  // that sum can never vanish, so it stays continuous through any roll — the horizon stays nearly level
+  // (tilting at most ~8° with the bank) and the view never spins back when the jet rolls through inverted.
+  // Looking straight up or down (in a loop) it keeps its last up. It lags a little in turns, the jet rises
+  // in the frame as g builds, the view widens with speed and afterburner, and buffet shakes it.
   compute(jet, dt) {
     dt = dt || 0; this.t += dt;
-    const up = norm(add(mul([0, 1, 0], 0.45), mul(jet.bU || [0, 1, 0], 0.55))), n = jet.n ?? 1;
-    const want = add(add(mul(jet.bF, -30), mul(up, 7.5)), mul(jet.bU || up, -0.5 * clamp(n - 1, -2, 8)));
+    const bU = jet.bU || [0, 1, 0], ref = norm(add(mul([0, 1, 0], 0.88), mul(bU, 0.12))), n = jet.n ?? 1;
+    const want = add(add(mul(jet.bF, -30), mul(ref, 7.5)), mul(bU, -0.5 * clamp(n - 1, -2, 8)));
     this.rel = this.rel ? vlerp(this.rel, want, expk(3.2, dt)) : want;
     const shake = 0.05 * (jet.ab || 0) + 0.18 * (jet.buffet || 0), w = this.t * 61;
     const p = add(add(jet.p, this.rel), [Math.sin(w) * shake, Math.sin(w * 1.37 + 1) * shake, Math.sin(w * 0.83 + 2) * shake]);
-    const b = basisLook(norm(sub(add(jet.p, mul(jet.bF, 26)), p)));
-    const r = jet.bank * 0.45, U = norm(add(mul(b.U, Math.cos(r)), mul(b.R, Math.sin(r))));
+    const F = norm(sub(add(jet.p, mul(jet.bF, 26)), p));
+    let U = sub(ref, mul(F, dot(F, ref)));
+    if (vlen(U) < 0.15 && this.U) U = sub(this.U, mul(F, dot(F, this.U)));
+    U = norm(U);
+    if (this.U && dt > 0) {
+      // ease toward the new up, but never roll the view faster than 150°/s (over the top of a loop the
+      // level horizon has to turn half a turn once: it does so as a smooth roll, not a snap)
+      const cur = norm(sub(this.U, mul(F, dot(F, this.U)))), ang = Math.acos(clamp(dot(cur, U), -1, 1));
+      const step = Math.min(ang * expk(8, dt), 2.6 * dt), sgn = Math.sign(dot(cross(cur, U), F)) || 1;
+      this.U = ang > 1e-4 ? norm(add(mul(cur, Math.cos(step * sgn)), mul(cross(F, cur), Math.sin(step * sgn)))) : cur;
+    } else this.U = U;
+    U = norm(sub(this.U, mul(F, dot(F, this.U))));
     const c = jet.cfg, speedK = c ? clamp((jet.speed - c.cruise) / Math.max(c.maxSpeed - c.cruise, 1), 0, 1) : 0;
     const fov = CFG.render.fovChase + 9 * speedK + 4 * (jet.ab || 0);
     this.fov = this.fov ? this.fov + (fov - this.fov) * expk(2.5, dt) : fov;
-    return { p, R: cross(b.F, U), U, F: b.F, fov: this.fov * DEG, shift: 0 };
+    return { p, R: cross(F, U), U, F, fov: this.fov * DEG, shift: 0 };
   }
   shift(dx, dz) { /* relative offset: nothing to move */ }
 }
@@ -5350,7 +5646,7 @@ class StructureSystem extends GameSystem {
   }
   refreshOcclusion() {
     if(!this.dirtyCells.size)return;
-    const w=this.world,excluded=new Set([16,17,24,28,27,7]);
+    const w=this.world,excluded=new Set([16,17,24,28,27,7,32,33,34]);
     for(const k of this.dirtyCells){
       const z=Math.floor(k/w.M),x=k%w.M,wx=(x+.5)*w.ocell,wz=(z+.5)*w.ocell,a=(2*z)*w.N+2*x;
       let top=Math.max(0,w.H[a],w.H[a+1],w.H[a+w.N],w.H[a+w.N+1]);
@@ -5597,8 +5893,10 @@ class CombatSystem extends GameSystem {
       DamageSmoke.emit(g,n,dt);
     }
     const fired=g.guns.trigger(j,'player',g.controls.cannon&&j.engine&&j.health>0,dt,this.ammo);
-    if(fired){this.ammo-=fired;this.shots++;}
-    if(j.health<40&&j.health>0&&Math.random()<dt*15)g.particles.spawn(...j.p,0,3,0,3,1,8,RAMP.DARK);
+    if(fired){this.ammo-=fired;this.shots++;this.gunIdle=0;}
+    // free flight and air combat: the gun refills like the missiles — once the trigger has been off for 1.5 s,
+    // the drum is topped up at a full load per 2.5 s (missions keep a finite load; the ground crew rearms)
+    else if(!g.session?.def){const cap=j.def.weapons.cannon;this.gunIdle=(this.gunIdle||0)+dt;if(this.gunIdle>1.5&&this.ammo<cap)this.ammo=Math.min(cap,this.ammo+Math.max(1,Math.round(cap*dt/2.5)));}
     this.incoming=g.missiles.flying.some(m=>m.owner==='enemy'&&m.track===j);
     if(this.incoming && Math.floor(g.time*2)!==Math.floor((g.time-dt)*2))g.audio.blip(400,0.08);
   }
@@ -5783,10 +6081,10 @@ class FlightOperations extends GameSystem {
 // a drogue chute steadies the seat, the pilot separates from the seat, the main canopy streams out and
 // inflates, and the pilot comes down at about 6–7 m/s under a round canopy that sways and drifts with the
 // wind. The abandoned aircraft flies on, rolls off and falls burning until it hits the ground.
-// The first second runs in slow motion so the action reads; the camera eases from the flight view into a
-// side shot (like the classic ejection photographs), then swings round to follow the parachute.
+// The seat tops out about when the main canopy opens. The first moments run in gentle slow motion; the camera
+// eases from the flight view to a side shot (like the classic ejection photographs), then follows the parachute.
 // =====================================================================
-const EJECT = { canopy: 0, catapult: 0.3, rocket: 0.42, burnout: 0.9, drogue: 0.95, separation: 1.45, inflate: 1.85, open: 2.3, end: 9 };
+const EJECT = { canopy: 0, catapult: 0.25, rocket: 0.33, burnout: 0.58, drogue: 0.65, separation: 1.25, inflate: 1.55, open: 2.1, end: 9 };
 const EJECT_STAGES = [['CANOPY', EJECT.canopy], ['CATAPULT', EJECT.catapult], ['ROCKET', EJECT.rocket], ['DROGUE', EJECT.drogue], ['SEAT SEP', EJECT.separation], ['CHUTE', EJECT.inflate]];
 
 // rotate v about the unit axis k by angle a (Rodrigues)
@@ -5870,8 +6168,8 @@ class EjectionSystem extends GameSystem {
     this.count = 0; this.reset();
   }
   reset() { this.active = false; this.count = 0; this.age = 0; this.phase = 'IDLE'; this.stage = ''; this.landed = false; this.p = null; this.v = null; this.wreck = null; document.body.classList.remove('ejecting'); }
-  // slow motion for the first second, easing back to real time by the time the chute opens
-  get timeScale() { const s = this.age; return !this.active ? 1 : s < 0.08 ? lerp(1, 0.45, s / 0.08) : s < 1 ? 0.45 : s < 2 ? 0.45 + 0.55 * (s - 1) : 1; }
+  // gentle slow motion while the seat fires, easing back to real time before the chute opens
+  get timeScale() { const s = this.age; return !this.active ? 1 : s < 0.06 ? lerp(1, 0.6, s / 0.06) : s < 0.7 ? 0.6 : s < 1.4 ? 0.6 + 0.4 * (s - 0.7) / 0.7 : 1; }
   canopyMesh(def) {
     if (!this.canopies.has(def.id)) { const [L, W, H] = def.points.canopy || [3.3, 1.05, 0.6]; this.canopies.set(def.id, new Mesh(this.g.renderer.gl, EjectionMeshes.canopy(L, W, H), [[0, 3], [1, 3], [2, 1]])); }
     return this.canopies.get(def.id);
@@ -5913,7 +6211,7 @@ class EjectionSystem extends GameSystem {
     const side = this._sideOffset(); this.orbit0 = Math.atan2(side[0], side[2]);
     this.camera(0);
   }
-  _sideOffset() { const f = this.frame0; return add(add(mul(f.R, -16), mul(f.U, 1.5)), mul(f.F, 9)); }   // left, slightly ahead
+  _sideOffset() { const f = this.frame0; return add(add(mul(f.R, -24), mul(f.U, 3)), mul(f.F, 6)); }   // off the left side, a little ahead: jet and rising seat both in frame
   chuteOpen(s = this.age) {
     const T = EJECT;
     if (s < T.separation) return 0;
@@ -5930,7 +6228,7 @@ class EjectionSystem extends GameSystem {
     }
     if (crossed(T.rocket)) { g.bus.emit('eject:rocket'); g.shake = Math.max(g.shake, 0.35); }
     if (crossed(T.drogue)) g.bus.emit('eject:chute', { small: true });
-    if (crossed(T.separation)) { this.seat.free = true; this.seat.w = [rnd(2, 4), rnd(-1, 1), rnd(-1.5, 1.5)]; this.p = add(this.seat.p, mul(this.seat.U, 0.05)); this.v = this.seat.v.slice(); }
+    if (crossed(T.separation)) { this.sepU = this.seat.U.slice(); this.sepF = this.seat.F.slice(); this.seat.free = true; this.seat.w = [rnd(1.5, 3), rnd(-0.8, 0.8), rnd(-1, 1)]; this.p = add(this.seat.p, mul(this.seat.U, 0.05)); this.v = this.seat.v.slice(); }
     if (crossed(T.inflate)) g.bus.emit('eject:chute', { small: false });
     this._wreck(dt, g); this._canopy(dt, g); this._seat(dt, g, s); this._pilot(dt, g, s);
     this.stage = this.landed ? 'ON THE GROUND' : EJECT_STAGES.reduce((a, [n, t]) => (s >= t ? n : a), 'CANOPY');
@@ -5969,13 +6267,13 @@ class EjectionSystem extends GameSystem {
     }
     if (s < T.rocket) {                                    // the catapult stroke up the rails (about 1.3 m)
       const k = (s - T.catapult) / (T.rocket - T.catapult);
-      st.p = madd(inCockpit(), this.axis, 1.3 * k * k); st.v = add(w && !w.down ? w.v : [0, 0, 0], mul(this.axis, 26 * k));
+      st.p = madd(inCockpit(), this.axis, 1.3 * k * k); st.v = add(w && !w.down ? w.v : [0, 0, 0], mul(this.axis, 14 * k));   // catapult: about 14 m/s off the rails
       return;
     }
-    // free flight: rocket thrust (about 12 g for half a second), gravity and drag; the drogue steadies it
+    // free flight: rocket thrust (about 14 g for a quarter second), gravity and drag; the drogue steadies it
     let a = [0, -9.81, 0];
     const burning = s < T.burnout;
-    if (burning) a = madd(a, this.thrustAxis, 120);
+    if (burning) a = madd(a, this.thrustAxis, 140);
     const k = st.free ? 0.006 : lerp(0.006, 0.02, smoothstep(T.drogue, T.drogue + 0.25, s));
     st.v = madd(st.v, a, dt); st.v = mul(st.v, Math.max(0, 1 - k * vlen(st.v) * dt));
     const from = st.p; st.p = madd(st.p, st.v, dt);
@@ -5988,8 +6286,8 @@ class EjectionSystem extends GameSystem {
       const noz = this._seatWorld([0, -0.3, -0.1]), back = mul(this.thrustAxis, -1);
       for (let n = 0; n < 4; n++) P.spawn(noz[0] + rnd(-0.15, 0.15), noz[1], noz[2] + rnd(-0.15, 0.15), back[0] * rnd(45, 75) + st.v[0] * 0.4, back[1] * rnd(45, 75) + st.v[1] * 0.4, back[2] * rnd(45, 75) + st.v[2] * 0.4,
         rnd(0.06, 0.14), rnd(0.5, 0.8), rnd(1.6, 2.8), n ? RAMP.BLAZE : RAMP.FLASH, SHAPE.DISC, 1, 0, 1);
-      st.smoke += vlen(sub(st.p, from)) / 0.8;
-      for (let n = 0; st.smoke > 1 && n < 10; n++) { st.smoke--; const q = vlerp(from, noz, Math.random()); P.spawn(q[0], q[1], q[2], rnd(-0.8, 0.8), rnd(-0.5, 0.8), rnd(-0.8, 0.8), rnd(4, 7), 1.2, rnd(5, 8), RAMP.SMOKE, SHAPE.DISC, 0.8, -0.2, 0.9); }
+      st.smoke += vlen(sub(st.p, from)) / 0.45;   // a fine, dense trail rather than separate puffs
+      for (let n = 0; st.smoke > 1 && n < 14; n++) { st.smoke--; const q = vlerp(from, noz, Math.random()); P.spawn(q[0], q[1], q[2], rnd(-0.5, 0.5), rnd(-0.3, 0.6), rnd(-0.5, 0.5), rnd(3, 5), 0.5, rnd(2.5, 4), RAMP.SMOKE, SHAPE.DISC, 0.9, -0.15, 0.8); }
     }
     const floor = g.world.obstacle(st.p[0], st.p[2]) + 0.5;
     if (st.p[1] < floor) { st.p[1] = floor; if (st.free) st.down = true; else st.v[1] = Math.max(st.v[1], 0); }
@@ -6009,14 +6307,14 @@ class EjectionSystem extends GameSystem {
     const g = this.g, s = this.age, T = EJECT, w = this.wreck;
     const cockpit = w && !w.down && s < T.rocket + 0.4 ? add(w.p, mul(w.U, 1)) : this.seat.p;
     const subject = s < T.separation ? this.seat.p : add(this.p, mul(this.chuteUp, 5.5 * this.chuteOpen(s)));   // between the pilot and the canopy
-    const target = vlerp(cockpit, subject, smoothstep(0.35, 1.0, s));
-    const open = this.chuteOpen(s), a = this.orbit0 + 0.07 * Math.max(0, s - 1.5), dist = lerp(15, 32, open);
+    const target = add(vlerp(cockpit, subject, smoothstep(0.3, 0.9, s)), [0, 6 * smoothstep(0.25, 0.6, s) * (1 - smoothstep(1.2, 2.2, s)), 0]);   // look up as the seat climbs
+    const open = this.chuteOpen(s), a = this.orbit0 + 0.04 * Math.max(0, s - 1.5), dist = lerp(15, 30, open);
     const orbit = [Math.sin(a) * dist, lerp(2, -1.5, open), Math.cos(a) * dist];   // a little below: the canopy against the sky
     const want = this.landed ? vlerp(orbit, [orbit[0] * 0.8, 2.5, orbit[2] * 0.8], smoothstep(this.landT, this.landT + 2, s)) : vlerp(this._sideOffset(), orbit, smoothstep(1.0, 2.4, s));
-    this.cam.off = vlerp(this.cam.off, want, expk(s < 0.3 ? 3.5 : 2.2, rdt));
+    this.cam.off = vlerp(this.cam.off, want, expk(s < 0.4 ? 2.2 : 1.8, rdt));   // a soft camera move
     const p = add(target, this.cam.off);
     p[1] = Math.max(p[1], g.world.obstacle(p[0], p[2]) + 3);
-    this.cam.fov += (52 * DEG - this.cam.fov) * expk(1.5, rdt);
+    this.cam.fov += (52 * DEG - this.cam.fov) * expk(1, rdt);
     g.rig.cam = { p, ...basisLook(norm(sub(target, p))), fov: this.cam.fov, shift: 0 };
   }
   collect(f, g) {
@@ -6043,14 +6341,18 @@ class EjectionSystem extends GameSystem {
       const sway = (0.3 * Math.exp(-0.6 * tOpen) * Math.sin(2.4 * tOpen) + 0.05 * Math.sin(1.3 * s)) * smoothstep(0.6, 1, open);
       up = norm(rotAxis(up, side, sway));
     }
-    const fwd0 = norm([WIND[0], 0, WIND[2]]), fwd = norm(sub(fwd0, mul(up, dot(fwd0, up)))), right = cross(fwd, up);
-    f.meshes.push({ mesh: this.mesh.hanging, model: M4.model(this.p, right, up, fwd), livery: this.suit });
+    const fwd0 = norm([WIND[0], 0, WIND[2]]);
+    // out of the seat the pilot swings round from the seated attitude to hang under the lines
+    const ks = smoothstep(T.separation, T.separation + 0.8, s), pu = this.sepU ? norm(vlerp(this.sepU, up, ks)) : up;
+    let pf = this.sepF ? norm(vlerp(this.sepF, fwd0, ks)) : fwd0; pf = norm(sub(pf, mul(pu, dot(pf, pu))));
+    const fwd = norm(sub(fwd0, mul(up, dot(fwd0, up)))), right = cross(fwd, up);
+    f.meshes.push({ mesh: ks < 0.45 ? this.mesh.seated : this.mesh.hanging, model: M4.model(this.p, cross(pf, pu), pu, pf), livery: this.suit });
     const conf = add(this.p, mul(up, 1.2));                              // where the risers meet the lines
     let cu = up, sy = lerp(2.2, 1, smoothstep(0.08, 1, open)), sx = open, base = add(conf, mul(up, 7));
     if (this.landed) {                                                   // the canopy collapses and lies down downwind
       const t = smoothstep(this.landT, this.landT + 1.5, s);
       cu = norm(vlerp(up, fwd0, t * 0.92)); sy = lerp(1, 0.25, t); base = add(add(conf, mul(fwd0, 7 * t)), mul(cu, 7 * (1 - t) + 1));
-    } else if (tOpen > 0) { sx *= 1 + 0.025 * Math.sin(s * 7.5); sy *= 1 - 0.03 * Math.sin(s * 7.5); }   // the canopy breathes
+    } else if (tOpen > 0) { sx *= 1 + 0.02 * Math.sin(s * 3.2); sy *= 1 - 0.025 * Math.sin(s * 3.2); }   // the canopy breathes slowly
     const cf = norm(sub(fwd0, mul(cu, dot(fwd0, cu)))), cr = cross(cf, cu);
     f.meshes.push({ mesh: this.mesh.chute, model: M4.chain(M4.model(base, cr, cu, cf), M4.S(sx, sy, sx)), livery: this.silk });
     for (let i = 0; i < 14; i++) {                                       // suspension lines from the skirt to the two risers
@@ -6065,8 +6367,8 @@ class EjectionSystem extends GameSystem {
 
 // The overlay while ejecting: the sequence as a row of steps (done green, now amber), altitude and sink rate.
 const EjectionHud = {
-  draw(pc, e, W) {
-    const w = 360, x = Math.round(W / 2 - w / 2), y = 24, h = 54;
+  draw(pc, e, W, H = 540) {
+    const w = 360, x = Math.round(W / 2 - w / 2), h = 54, y = H - h - 18;   // along the bottom, out of the action
     pc.frect(x, y, w, h, PAL.face); pc.rect(x, y, w, h, PAL.bezelHi);
     pc.text('EJECTION SEQUENCE', W / 2, y + 4, PAL.amber, 1);
     const n = EJECT_STAGES.length, cw = Math.floor((w - 12) / n);
@@ -6886,7 +7188,13 @@ class CombatHud {
     const P=(wx,wz)=>[x+wx/T*size,y+wz/T*size];
     const L=g.world.layout;
     if(L){const paths=[L.river,...L.roads?.map(r=>r.pts)||[]];for(const points of paths)for(let i=1;i<points.length;i++){const a=P(points[i-1][0],points[i-1][1]),b=P(points[i][0],points[i][1]);pc.line(...a,...b,PAL.frameHi);}}
-    for(const [name,wx,wz]of[['BASE',4200,8300],['JONGNO',8500,6280],['YEOUIDO',6800,8000],['GANGNAM',10300,9070],['JAMSIL',12300,8500],['NAMSAN',8820,7150],['BUKHANSAN',8500,3280],['GWANAKSAN',8000,10980],['COAST',9000,13500],['RANGE',5300,2900]]){const [a,b]=P(wx,wz);pc.text(name,a,b,PAL.amber,1);}
+    // the home airfield, the military compounds (green, with a marker), then the place names; a label that would overlap one
+    // already drawn tries below, above, right and left of its point and is left out if none is clear
+    const taken=[],label=(name,a,b,col)=>{const w=String(name).length*4+2;for(const [dx,dy]of[[0,0],[0,7],[0,-7],[w/2+4,-3],[-w/2-4,-3]]){const r=[a+dx-w/2,b+dy-1,a+dx+w/2,b+dy+6];if(taken.some(t=>r[0]<t[2]&&t[0]<r[2]&&r[1]<t[3]&&t[1]<r[3]))continue;taken.push(r);pc.text(name,a+dx,b+dy,col,1);return;}};
+    for(const b of L?.bases||[]){const [a,c]=P(b.x,b.z);pc.rect(Math.round(a)-1,Math.round(c)-1,3,3,PAL.green);taken.push([a-2,c-2,a+2,c+2]);}
+    {const [a,c]=P(4200,8300);label('BASE',a,c,PAL.amber);}   // home airfield first
+    for(const b of L?.bases||[]){const [a,c]=P(b.x,b.z);label(b.label,a,c+6,PAL.green);}
+    for(const [name,wx,wz]of[['CITY HALL',8470,6548],['DDP',9480,6548],['COEX',11067,8492],['RAIL BRIDGE',7840,8250],['SKY DOME',4977,9007],['JONGNO',8500,6280],['YEOUIDO',6800,8000],['GANGNAM',10300,9070],['JAMSIL',12300,8500],['NAMSAN',8820,7150],['BUKHANSAN',8500,3280],['GWANAKSAN',8000,10980],['COAST',9000,13500],['RANGE',5300,2900]]){const [a,b]=P(wx,wz);label(name,a,b,PAL.amber);}
     const route=g.session.route||[];for(let i=0;i<route.length;i++){const [a,b]=P(route[i][0],route[i][2]);pc.circle(Math.round(a),Math.round(b),4,PAL.green);pc.text(i+1,a+5,b,PAL.green);}
     for(const a of g.combat.entities){if(a.health<=0)continue;const p=P(a.jet.p[0],a.jet.p[2]);pc.rect(p[0]-1,p[1]-1,3,3,a.team==='enemy'?PAL.red:a.team==='friendly'?PAL.green:PAL.amber);}
     const p=P(g.jet.p[0],g.jet.p[2]);pc.circle(Math.round(p[0]),Math.round(p[1]),3,PAL.white);pc.text(`${g.key('form')} FORM  ${g.key('engage')} ENGAGE  ${g.key('break')} BREAK`,pc.w/2,y+size+10,PAL.white,1);
@@ -7355,7 +7663,7 @@ class Overlay {
     const pc = this.pc;
     pc.clear();
     if(s.game?.ejection.active){
-      EjectionHud.draw(pc,s.game.ejection,this.W);this.ctx.putImageData(this.img,0,0);return;
+      EjectionHud.draw(pc,s.game.ejection,this.W,this.H);this.ctx.putImageData(this.img,0,0);return;
     }
     if(this.aircraftId!==s.jet.def.id){this.aircraftId=s.jet.def.id;this.panel=(COCKPIT_PANELS[this.aircraftId]||(()=>new CockpitPanel()))();this.panel.layout(this.W,this.PH);}
     const k = s.cockpit;
@@ -7821,7 +8129,7 @@ function registerCoreScreens(menu, app) {
       h('div',{class:'main-body'},h('section',{class:'main-modes'},h('p',{class:'mlabel'},'Choose your flight'),h('div',{class:'mode-grid'},menu.modes.filter(m=>m.order<=6).map(card))),
         h('aside',{class:'main-aside'},h('p',{class:'mlabel'},'READY FOR DEPARTURE'),h('h2',{class:'mh'},AIRCRAFT[app.save.data.selected.aircraft]?.designation||'F-16'),h('p',{class:'brief'},'Start with Free Flight to explore at your own pace. Select your aircraft and departure point before launch.'),
           h('p',{class:'hint'},'Flying on a MacBook? Choose the Trackpad preset in Controls.'))),
-      h('footer',{class:'menu-footer'},h('div',{class:'row'},menu.modes.filter(m=>m.order>6).map(card)),h('span',{class:'hint'},'Progress & settings saved in this browser')));
+      h('footer',{class:'menu-footer'},h('div',{class:'row'},menu.modes.filter(m=>m.order>6).map(card)),h('span',{class:'hint'},'Progress & settings saved in this browser · Map data © OpenStreetMap contributors (ODbL)')));
   });
 
   // aircraft selection hangar; next(aircraftId, liveryId) continues the flow
