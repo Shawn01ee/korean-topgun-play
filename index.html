@@ -1064,7 +1064,8 @@ const CFG = {
     ceiling: 3000, clearLand: 18, clearWater: 4.5, floorLand: 6, floorWater: 2.6,
     rollTime: 1.35, rollRadius: 2.3, autoAlt: 450, gMax: 7, gPull: 9, gMin: 3,
     hardTurn: 0.6,    // high-G turn: how far the AoA limiter opens (CLmax × (1 + 0.4·hardTurn))
-    gComfort: 5,      // assist: the load factor of an ordinary full-stick turn (the high-G turn pulls to the limit)
+    gComfort: 4.2,    // assist: the load factor of an ordinary full-stick turn (the high-G turn pulls to the limit)
+    agility: 1.8,     // game turn gain: the flight path turns this much faster than the load factor alone gives (speed loss and G stay physical)
   },
   missile: { reload: 4.5, maxSpeed: 480, accel: 260, turnRate: 2.6, drop: 0.28, life: 12, range: 7000, levelAim: [600, 1100] },
   blast:  { scale: 2.4 },   // toy-scale explosions, so strikes read from cruise altitude
@@ -1256,6 +1257,7 @@ const Q = {
 };
 const LBF = 4.44822;      // newtons per pound-force
 const FT2 = 0.09290304;   // square metres per square foot
+const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // =====================================================================
 // 2. EVENT BUS — systems talk through events, not through each other
 // =====================================================================
@@ -3516,7 +3518,7 @@ const AIRCRAFT = {
       { id: 'rokaf', name: 'ROKAF Dark Grey', paint: ['#5f656d', '#4b5159', '#9aa0a8'], pattern: 2 },
       { id: 'lowvis', name: 'Low-Vis Two-Tone', paint: ['#7a808a', '#5a606a', '#c0c4ca'], pattern: 1, unlock: 'm3' },
     ],
-    points: { eye: [0, 1.18, 5.3], nose: [0, 0, 9.7], wingtips: [[-6.52, -0.05, -4.0], [6.52, -0.05, -4.0]],
+    points: { eye: [0, 1.18, 5.3], nose: [0, 0, 9.7], canopy: [5.2, 1.2, 0.62], wingtips: [[-6.52, -0.05, -4.0], [6.52, -0.05, -4.0]],
       nozzles: [{ p: [-0.7, 0, -9.45], r: 0.55 }, { p: [0.7, 0, -9.45], r: 0.55 }],
       rails: [[-3.55, -0.55, -2.0], [3.55, -0.55, -2.0], [-2.85, -0.55, -2.0], [2.85, -0.55, -2.0]],
       bay: null, gearHinge: -0.8, navLights: [[-6.5, 0, -3.8], [6.5, 0, -3.8], [0, 3.5, -8.6]] },
@@ -3612,7 +3614,7 @@ const AIRCRAFT = {
       { id: 'rokaf', name: 'ROKAF Grey', paint: ['#7d848e', '#5f666f', '#c4c9cf'], pattern: 2 },
       { id: 'light', name: 'Light Grey', paint: ['#9ca3ac', '#7b828c', '#dde1e5'], pattern: 1, unlock: 'm3' },
     ],
-    points: { eye: [0, 1.02, 3.6], nose: [0, 0.05, 6.6], wingtips: [[-4.65, -0.04, -3.0], [4.65, -0.04, -3.0]],
+    points: { eye: [0, 1.02, 3.6], nose: [0, 0.05, 6.6], canopy: [4.8, 0.95, 0.6], wingtips: [[-4.65, -0.04, -3.0], [4.65, -0.04, -3.0]],
       nozzles: [{ p: [0, 0, -6.45], r: 0.42 }],
       rails: [[-4.65, -0.12, -2.6], [4.65, -0.12, -2.6], [-3.6, -0.42, -2.2], [3.6, -0.42, -2.2]],
       bay: null, gearHinge: -0.62, navLights: [[-4.6, 0, -2.4], [4.6, 0, -2.4], [0, 3.5, -5.6]] },
@@ -3657,6 +3659,21 @@ class AircraftLibrary {
     }
     this.cache.set(id, m);
     return m;
+  }
+  // the same airframe with its canopy gone (after an ejection): a dark cockpit opening in its place
+  open(id) {
+    const key = id + ':open';
+    if (this.cache.has(key)) return this.cache.get(key);
+    const def = AIRCRAFT[id], mb = new MeshBuilder(), canopy = Airframe.canopy;
+    Airframe.canopy = (m, st, baseY) => {
+      for (let s = 0; s < st.length - 1; s++) { const [z0, w0] = st[s], [z1, w1] = st[s + 1], y = baseY + 0.02; m.quad([-w0, y, z0], [w0, y, z0], [w1, y, z1], [-w1, y, z1], MAT.DARK, [0, baseY - 1, (z0 + z1) / 2]); }
+    };
+    try { def.build(mb); } finally { Airframe.canopy = canopy; }
+    const [gx, gy, gz] = def.weapons.cannonPos;
+    mb.box(gx - .14, gx + .14, gy - .12, gy + .12, gz - .8, gz, MAT.METAL, MAT.DARK);
+    const mesh = new Mesh(this.gl, mb.build(), [[0, 3], [1, 3], [2, 1]]);
+    this.cache.set(key, mesh);
+    return mesh;
   }
 }
 
@@ -3910,6 +3927,22 @@ class Jet {
   inverseModel() { return M4.inverseModel(this.rp, this.R, this.U, this.F); }
   shift(dx, dz) { for (const v of [this.p, this.rp, this._prevP]) if (v) { v[0] += dx; v[2] += dz; } }
   teleport(p, yaw) { this.p = p.slice(); this.rp = p.slice(); this.yaw = yaw; this.pitch = 0; this.bank = 0; this._prevP = null; this._prevV = null; this.acc = [0, 0, 0]; this.trim(); }
+  // the flight-path frame: d along the velocity, l the lift direction (perpendicular to d). Code that sets
+  // yaw / pitch / bank directly (teleports, takeoff, tests) is honoured: the frame is rebuilt from them.
+  _frame() {
+    const y = this._ypr;
+    if (!this.d || !y || y[0] !== this.yaw || y[1] !== this.pitch || y[2] !== this.bank) {
+      const b = basisYPR(this.yaw, this.pitch, this.bank); this.d = b.F.slice(); this.l = b.U.slice(); this._ypr = [this.yaw, this.pitch, this.bank];
+    }
+  }
+  // heading, flight-path angle and bank back out of the frame
+  _derive() {
+    const d = this.d, up = [-d[0] * d[1], 1 - d[1] * d[1], -d[2] * d[1]], ul = vlen(up);
+    this.pitch = Math.asin(clamp(d[1], -1, 1));
+    if (Math.hypot(d[0], d[2]) > 1e-4) this.yaw = Math.atan2(d[0], -d[2]);
+    if (ul > 1e-3) { const u0 = mul(up, 1 / ul), r0 = cross(d, u0); this.bank = Math.atan2(dot(this.l, r0), dot(this.l, u0)); }
+    this._ypr = [this.yaw, this.pitch, this.bank];
+  }
   // steady level flight at the current airspeed: 1 g, thrust equal to drag
   trim() { this.n = 1; this.thrust = this.engine && !this.grounded ? this.aero.drag(Math.max(this.speed, 25), this.p[1], 1, this.aero.gearCD * this.gear).D : 0; }
 
@@ -3917,27 +3950,27 @@ class Jet {
     const c = this.cfg;if(this.health<=0)return;
     const from=this.p.slice();
     if (this.grounded) { this.groundStep(dt, cmd, boost, world); return; }
+    this._frame();
     // high-G turn: held, the flight controls pull to the full available g (and the AoA limiter opens up);
     // the turn tightens and induced drag bleeds airspeed, as in a real maximum-performance turn
     this.hard += ((this.hardInput ? 1 : 0) - this.hard) * expk(this.hardInput ? 7 : 3.5, dt);
-    const hk = this.hard, A = this.aero, G0 = 9.81, h = this.p[1], V = Math.max(this.speed, 25);
+    const hk = this.hard, A = this.aero, G0 = 9.81, h = this.p[1], V = Math.max(this.speed, 25), K = c.agility ?? 1;   // K: game turn gain
     const nTop = Math.min(c.gMax, A.nAvail(V, h, A.CLmax * (1 + 0.4 * (c.hardTurn ?? 0.6) * hk)));   // below 1 when the wing is stalled
     const nLine = Math.min(c.gComfort, A.nAvail(V, h)), nUse = Math.max(1.05, lerp(nLine, nTop, hk));
-    // roll: assist flies to a bank angle (full stick = the steepest bank a level turn can hold at nUse);
-    // manual commands a roll rate. Either way no faster than the aircraft's roll performance.
-    const roll = A.rollRate * dt;
-    if (this.assist) {
-      // lateral stick asks for a turn at a load factor: half stick ≈ 3 g, full stick = nUse, each held level
-      const st = clamp(Math.abs(cmd.turn), 0, 1), nT = 1 + lerp(st, 1, hk * (st > 0.05 ? 1 : 0)) * (nUse - 1);
-      const mu = Math.sign(cmd.turn) * Math.acos(clamp(Math.cos(this.pitch) / Math.max(nT, 1), 0, 1));
-      this.bank += clamp((mu - this.bank) * expk(c.bankRate * (1 + hk), dt), -roll, roll);
-    } else this.bank = wrapA(this.bank + clamp(cmd.turn, -1, 1) * roll);
-    // pitch: assist turns the stick into a flight-path target (with ceiling and terrain protection);
-    // manual stick is a g command, neutral = 1 g. The result is the load factor to fly.
-    let target = cmd.climb * c.pitchMax;
-    if (this.assist && this.p[1] > c.ceiling) target = Math.min(target, -0.002 * (this.p[1] - c.ceiling));
+    if (Math.abs(cmd.turn) > 0.05) this.lastTurn = Math.sign(cmd.turn);
+    // Control laws. The player's own stick with assist on flies like a real fly-by-wire fighter: lateral
+    // stick commands a roll rate and the bank is held when it is released; longitudinal stick adds g and
+    // neutral stick holds the flight path. Autopilot, guides, wingmen and bandits fly to a commanded bank
+    // and climb angle instead. H starts a wings-level recovery (like the Eurofighter's recovery button).
+    if (this.recover > 0 && (Math.abs(cmd.turn) > 0.05 || Math.abs(cmd.climb) > 0.05)) this.recover = 0;
+    this.recover = Math.max(0, (this.recover || 0) - dt);
+    if (this.recover > 0.3 && Math.abs(this.bank) < 0.08 && this.pitch > 0.03) this.recover = 0.3;   // wings level and climbing: hand back
+    const rateLaw = this.assist && cmd.law === 'rate' && !(this.recover > 0);
+    // terrain look-ahead: SAFE pulls up by itself (rolling wings level first, like Auto-GCAS), STANDARD warns
+    let target = rateLaw ? this.pitch : this.recover > 0 ? 0.06 : cmd.climb * c.pitchMax;
+    if (this.assist && !rateLaw && this.p[1] > c.ceiling) target = Math.min(target, -0.002 * (this.p[1] - c.ceiling));
     const fx = Math.sin(this.yaw), fz = -Math.cos(this.yaw);
-    let need = -2;   // terrain look-ahead: SAFE pulls up by itself, STANDARD only warns
+    let need = -2;
     for (let k = 1; k <= (this.assist && !(this.gearTarget && this.onApproach()) ? 14 : 0); k++) {
       const d = k * Math.max(this.speed, 80) * 0.26;
       const ax = this.p[0] + fx * d, az = this.p[2] + fz * d, g = world.ground(ax, az);
@@ -3947,17 +3980,45 @@ class Jet {
     this.pullUp = need > target + 0.03 && need > -0.25;
     const autoPull = this.protect && this.pullUp;
     if (autoPull) target = need;
-    const cg = Math.cos(this.pitch), cm = Math.cos(this.bank);
-    let nCmd, nHi = autoPull ? nTop : nUse;
-    if (this.assist) {
-      const gdot = (target - this.pitch) * (autoPull ? c.pullRate : c.pitchRate) * (1 + hk);
-      nCmd = (cg + V * gdot / G0) / (Math.abs(cm) > 0.05 ? cm : 0.05 * Math.sign(cm || 1));
+    const attitude = this.assist && (!rateLaw || autoPull);
+    const cg = Math.cos(this.pitch), cm = Math.cos(this.bank), pmax = A.rollRate;
+    // roll rate
+    let p;
+    if (!this.assist) p = clamp(cmd.turn, -1, 1) * pmax;
+    else if (attitude) {
+      let mu = 0;
+      if (!autoPull && !(this.recover > 0)) {
+        // lateral stick asks for a turn at a load factor: half stick ≈ 3 g, full stick = nUse, each held level
+        const st = clamp(Math.abs(cmd.turn), 0, 1), nT = 1 + lerp(st, 1, hk * (st > 0.05 ? 1 : 0)) * (nUse - 1);
+        mu = Math.sign(cmd.turn) * Math.acos(clamp(cg / Math.max(nT, 1), 0, 1));
+      }
+      p = clamp(wrapA(mu - this.bank) * c.bankRate * (1 + hk), -pmax, pmax);
     } else {
+      p = clamp(cmd.turn, -1, 1) * pmax;
+      if (hk > 0.05) {   // Z: break turn — roll to the max-rate bank toward the held direction (or the current bank) and hold it
+        const dir = Math.abs(cmd.turn) > 0.05 ? Math.sign(cmd.turn) : Math.sign(this.bank) || this.lastTurn || 1;
+        const muT = dir * Math.acos(clamp(cg / Math.max(nUse, 1.01), 0, 1));
+        p = lerp(p, clamp(wrapA(muT - this.bank) * c.bankRate * 2, -pmax, pmax), hk);
+      }
+    }
+    // load factor
+    const nLo = Math.max(A.nMin, -0.6 * A.nAvail(V, h));                 // a wing makes less lift upside down
+    let nCmd, nHi = autoPull ? nTop : nUse;
+    if (!this.assist) {
       const s = clamp(cmd.climb, -1, 1);
       nCmd = s >= 0 ? 1 + s * (lerp(c.gComfort, nTop, hk) - 1) : 1 + s * (1 - A.nMin);
       nHi = nTop;
+    } else if (attitude) {
+      const gdot = (target - this.pitch) * (autoPull ? c.pullRate : c.pitchRate) * (1 + hk);
+      nCmd = (cg + V * gdot / (G0 * K)) / (Math.abs(cm) > 0.05 ? cm : 0.05 * Math.sign(cm || 1));
+    } else {
+      // path hold: the g that keeps the flight path straight in this bank (1 g once past ~70° to inverted)
+      const w = smoothstep(1.2, 1.57, Math.abs(this.bank)), hold = lerp(cg / Math.max(cm, 0.22), 1, w);
+      const s = clamp(cmd.climb, -1, 1);
+      nCmd = s >= 0 ? hold + s * (nUse - hold) : hold + s * (hold - Math.max(nLo, -2));
+      if (hk > 0.05) nCmd = lerp(nCmd, nTop, hk);
+      if (this.p[1] > c.ceiling && this.d[1] > 0.02 && Math.abs(this.bank) < 1.4) nCmd = Math.min(nCmd, hold - 0.4);   // ceiling: ease the climb (not when inverted)
     }
-    const nLo = Math.max(A.nMin, -0.6 * A.nAvail(V, h));                 // a wing makes less lift upside down
     nCmd = clamp(nCmd, nLo, Math.min(nHi, nTop));
     // g onset: the flight controls ease the load on and off (about 12 g/s at most)
     this.n += clamp((nCmd - this.n) * expk(9, dt), -12 * dt, 12 * dt);
@@ -3969,26 +4030,33 @@ class Jet {
     let Tcmd = 0;
     if (this.engine) {
       if (this.assist) {
-        const Vt = Math.min(c.maxSpeed, c.cruise * this.throttle / 0.72), want = aero.D + A.W * Math.sin(this.pitch) + A.mass * 0.5 * (Vt - V);
+        const Vt = Math.min(c.maxSpeed, c.cruise * this.throttle / 0.72), want = aero.D + A.W * this.d[1] + A.mass * 0.5 * (Vt - V);
         const burner = Math.max(this.ab, this.speed < c.minSpeed ? 1 : 0);   // assist lights the burner below minimum speed
         Tcmd = (burner > 0.05 ? A.mil(1, h) : clamp(want, A.mil(0, h), A.mil(1, h))) + A.reheat(burner, h);
       } else Tcmd = A.mil(this.throttle, h) + A.reheat(this.ab, h);
       Tcmd *= 0.65 + this.health * 0.0035;
     }
     this.thrust += (Tcmd - this.thrust) * expk(1 / A.spool, dt);         // spool-up lag
-    // equations of motion
-    this.speed += ((this.thrust - aero.D) / A.mass - G0 * Math.sin(this.pitch)) * dt;
+    // equations of motion in vector form (loops and inverted flight have no singularity):
+    //   V̇ = (T − D)/m − g·d_y,  ḋ = (g·n·l + g⊥)/V,  l rolls about d at the roll rate
+    this.speed += ((this.thrust - aero.D) / A.mass - G0 * this.d[1]) * dt;
     this.speed = clamp(this.speed, this.assist ? 35 : 0, this.assist ? c.maxSpeed : c.maxSpeed * 1.25);
-    this.pitch = clamp(this.pitch + G0 * (this.n * cm - cg) / V * dt, -1.45, 1.45);
-    this.yawRate = G0 * this.n * Math.sin(this.bank) / (V * Math.max(cg, 0.1));
-    this.yaw = wrapA(this.yaw + this.yawRate * dt);
+    this.pr = (this.pr || 0) + (p - (this.pr || 0)) * expk(Math.abs(p) < Math.abs(this.pr || 0) ? 9 : 5, dt);   // roll mode lag; the FBW stops a roll crisply
+    const th = this.pr * dt, dl = cross(this.d, this.l);
+    this.l = norm(add(mul(this.l, Math.cos(th)), mul(dl, Math.sin(th))));
+    const dy = this.d[1], gperp = [G0 * this.d[0] * dy, -G0 + G0 * dy * dy, G0 * this.d[2] * dy];
+    const prevYaw = this.yaw;
+    // K scales only the net turning acceleration (level flight still balances at the physical 1 g)
+    this.d = norm(madd(this.d, add(mul(this.l, G0 * this.n), gperp), K * dt / Math.max(this.speed, 25)));
+    this.l = norm(sub(this.l, mul(this.d, dot(this.l, this.d))));
+    this._derive();
+    this.yawRate = dt > 0 ? wrapA(this.yaw - prevYaw) / dt : 0;
     this.mach = aero.M; this.cl = aero.CL;
+    this.buffet = clamp((aero.CL / (A.CLmax * (1 + 0.4 * (c.hardTurn ?? 0.6) * hk)) - 0.78) / 0.22, 0, 1);   // airframe buffet near maximum lift
     this.aoaT = clamp(aero.CL / A.CLa, -0.06, 0.24);                   // body attitude above the flight path
     this.sink = 0;
     // Assisted floor protection is separate from actual unassisted contact.
-    const b = basisYPR(this.yaw, this.pitch, this.bank);
-    this.p = madd(this.p, b.F, this.speed * dt);
-    this.p[1]-=this.sink*dt;
+    this.p = madd(this.p, this.d, this.speed * dt);
     const g = world.ground(this.p[0], this.p[2]);
     const floor = world.obstacle(this.p[0], this.p[2]) + (g > 0 ? c.floorLand : c.floorWater);
     const runway = this.onRunway(), wheel = world.surface(this.p[0], this.p[2]) + this.wheelHeight();
@@ -3997,6 +4065,8 @@ class Jet {
     } else if (this.protect && this.p[1] < floor && !(runway && this.gearTarget)) {
       this.p[1] = floor; if (this.pitch < 0.05) this.pitch = 0.05;
     } else if (this.protect && this.p[1] < wheel - 0.6) { this.p[1] = floor; this.pitch = 0.12; }
+    this._frame();
+    const b = { F: this.d, U: this.l, R: cross(this.d, this.l) };
     this.bR = b.R; this.bU = b.U; this.bF = b.F;
     // barrel roll: extra roll about the flight path along a small helix
     let ra = 0;
@@ -4005,7 +4075,7 @@ class Jet {
       if (this.rollT >= 1) this.rollT = -1;
       else { const t = this.rollT; ra = (t - 0.7 * Math.sin(TAU * t) / TAU) * TAU * this.rollDir; }
     }
-    const rr = basisYPR(this.yaw, this.pitch, this.bank + ra);
+    const rU = add(mul(b.U, Math.cos(ra)), mul(b.R, Math.sin(ra))), rr = { F: b.F, U: rU, R: cross(b.F, rU) };
     const ca = Math.cos(this.aoa), sa = Math.sin(this.aoa);
     this.F = norm(add(mul(rr.F, ca), mul(rr.U, sa)));
     this.U = norm(sub(mul(rr.U, ca), mul(rr.F, sa)));
@@ -4105,14 +4175,23 @@ class TopCamera {
   }
 }
 class ChaseCamera {
-  constructor() { this.id = 'chase'; this.rel = null; }
+  constructor() { this.id = 'chase'; this.rel = null; this.fov = 0; this.t = 0; }
+  // Sits behind and above the jet, half in its frame (so loops and rolls read) and half level with the
+  // world. It lags a little in turns, the jet rises in the frame as g builds, the view widens with speed
+  // and afterburner, and buffet near maximum lift shakes it.
   compute(jet, dt) {
-    const want = add(mul(jet.bF, -30), [0, 7.5, 0]);
+    dt = dt || 0; this.t += dt;
+    const up = norm(add(mul([0, 1, 0], 0.45), mul(jet.bU || [0, 1, 0], 0.55))), n = jet.n ?? 1;
+    const want = add(add(mul(jet.bF, -30), mul(up, 7.5)), mul(jet.bU || up, -0.5 * clamp(n - 1, -2, 8)));
     this.rel = this.rel ? vlerp(this.rel, want, expk(3.2, dt)) : want;
-    const p = add(jet.p, this.rel);
+    const shake = 0.05 * (jet.ab || 0) + 0.18 * (jet.buffet || 0), w = this.t * 61;
+    const p = add(add(jet.p, this.rel), [Math.sin(w) * shake, Math.sin(w * 1.37 + 1) * shake, Math.sin(w * 0.83 + 2) * shake]);
     const b = basisLook(norm(sub(add(jet.p, mul(jet.bF, 26)), p)));
-    const r = jet.bank * 0.3, U = norm(add(mul(b.U, Math.cos(r)), mul(b.R, Math.sin(r))));
-    return { p, R: cross(b.F, U), U, F: b.F, fov: CFG.render.fovChase * DEG, shift: 0 };
+    const r = jet.bank * 0.45, U = norm(add(mul(b.U, Math.cos(r)), mul(b.R, Math.sin(r))));
+    const c = jet.cfg, speedK = c ? clamp((jet.speed - c.cruise) / Math.max(c.maxSpeed - c.cruise, 1), 0, 1) : 0;
+    const fov = CFG.render.fovChase + 9 * speedK + 4 * (jet.ab || 0);
+    this.fov = this.fov ? this.fov + (fov - this.fov) * expk(2.5, dt) : fov;
+    return { p, R: cross(b.F, U), U, F: b.F, fov: this.fov * DEG, shift: 0 };
   }
   shift(dx, dz) { /* relative offset: nothing to move */ }
 }
@@ -4132,7 +4211,9 @@ class CockpitCamera {
     const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     const F = norm(add(add(mul(jet.F, cy * cp), mul(jet.R, sy * cp)), mul(jet.U, sp)));
     const R = norm(add(mul(jet.R, cy), mul(jet.F, -sy))), U = cross(R, F);
-    return { p: jet.toWorld(this.eye), R, U, F, fov: CFG.render.fovPit * DEG, shift: ctx.cockpitShift * (1 - this.away) };
+    // the pilot sinks into the seat under g, and the airframe buffets near maximum lift
+    const n = jet.n ?? 1, bf = 0.012 * (jet.buffet || 0), w = (ctx.time || 0) * 57, eye = [this.eye[0] + Math.sin(w) * bf, this.eye[1] - 0.012 * clamp(n - 1, -2, 8) + Math.sin(w * 1.3) * bf, this.eye[2]];
+    return { p: jet.toWorld(eye), R, U, F, fov: CFG.render.fovPit * DEG, shift: ctx.cockpitShift * (1 - this.away) };
   }
 }
 
@@ -4181,9 +4262,86 @@ function cameraView(cam, W, H) {
 }
 
 // =====================================================================
+// 10a. BLAST — explosion physics: how big a fireball is, how long it burns, how strong the blast is,
+//      and when its shock and sound reach the listener (the camera).
+//
+// References
+//  - G. I. Taylor, "The formation of a blast wave by a very intense explosion", Proc. R. Soc. A 201 (1950),
+//    and L. I. Sedov, "Similarity and Dimensional Methods in Mechanics" (1959): a strong blast wave's radius
+//    R(t) = ξ (E t² / ρ)^(1/5), ξ ≈ 1.03 for air. Its speed 0.4 R/t falls to the speed of sound a few metres
+//    to a few tens of metres out; beyond that the shock travels as sound.
+//  - B. Hopkinson (1915) and C. Cranz (1926): cube-root scaling — blast lengths and times scale with W^(1/3).
+//  - M. A. Sadovsky (1952), as used in blast-engineering texts: peak overpressure of a free-air burst
+//    ΔP = 0.085/Z + 0.3/Z² + 0.8/Z³ MPa, Z = R / W^(1/3) (m/kg^(1/3)), 1 ≤ Z ≤ 15 (a surface burst counts
+//    double the charge); positive-phase duration t+ ≈ 1.5·10⁻³ W^(1/6) R^(1/2) s. Past Z = 15 the wave is
+//    acoustic and its pressure falls as 1/R.
+//  - CCPS, "Guidelines for Evaluating the Characteristics of Vapor Cloud Explosions, Flash Fires, and
+//    BLEVEs" (AIChE, 1994): a fuel fireball of M kg is D = 5.8 M^(1/3) m across and lasts 0.45 M^(1/3) s.
+//  - ISO 9613-1 (atmospheric absorption): high frequencies die out over distance, so far blasts are a rumble.
+//  - TNT: 4.184 MJ/kg. Speed of sound and air density from the U.S. Standard Atmosphere 1976 (ISA).
+// A high-explosive charge's visible fireball (with aluminised afterburn) is taken as radius ≈ 1.9 W^(1/3) m
+// lasting ≈ 0.06 W^(1/3) + 0.08 s — an estimate scaled to the ~30 m fireball of a Mk 84 in test footage.
+// =====================================================================
+const TNT_J = 4.184e6;
+const BlastPhysics = {
+  // ξ (E/ρ)^(1/5): R(t) = k·t^0.4
+  _k(W, h) { return 1.03 * Math.pow(Math.max(W, 1e-3) * TNT_J / ISA.rho(h), 0.2); },
+  // where and when the Sedov–Taylor shock slows to the speed of sound
+  transition(W, h = 0) { const k = this._k(W, h), c = ISA.a(h), t = Math.pow(k / (2.5 * c), 5 / 3); return { t, R: k * Math.pow(t, 0.4) }; },
+  // time for the shock (and the sound) to travel R metres
+  arrival(W, R, h = 0) {
+    const k = this._k(W, h), x = this.transition(W, h);
+    return R <= x.R ? Math.pow(R / k, 2.5) : x.t + (R - x.R) / ISA.a(h);
+  },
+  // peak overpressure in kPa at range R
+  overpressure(W, R, surface = false) {
+    const w = Math.max((surface ? 2 : 1) * W, 1e-3), c = Math.cbrt(w), Z = Math.max(R / c, 1);
+    const sad = z => (0.085 / z + 0.3 / (z * z) + 0.8 / (z * z * z)) * 1000;
+    return Z <= 15 ? sad(Z) : sad(15) * 15 / Z;
+  },
+  positivePhase(W, R) { return 1.5e-3 * Math.pow(Math.max(W, 1e-3), 1 / 6) * Math.sqrt(Math.max(R, 1)); },
+  spl(kPa) { return 20 * Math.log10(Math.max(kPa * 1000, 2e-5) / 2e-5); },   // dB re 20 µPa
+  fireballHE(W) { const c = Math.cbrt(Math.max(W, 0.01)); return { r: 1.9 * c, t: 0.06 * c + 0.08 }; },
+  fireballFuel(M) { const c = Math.cbrt(Math.max(M, 1)); return { r: 2.9 * c, t: 0.45 * c }; },
+  // One explosion from an 'impact' event: e.charge = kg TNT equivalent, e.fuel = kg of jet fuel (a crash),
+  // e.crater only (older callers) = a size class. W drives the blast and sound; the fireball drives the look.
+  describe(e) {
+    if (e.fuel) { const fb = this.fireballFuel(e.fuel); return { W: e.fuel * 0.05, fuel: e.fuel, ...fb }; }   // a fuel fireball has a weak blast
+    if (e.collapse) return { W: 4, r: 0, t: 0, collapse: true };                                                // a building coming down: a rumble, no fireball
+    const W = e.charge ?? 40 * Math.pow(Math.max(e.crater ?? 1, 0.3), 3);
+    return { W, ...this.fireballHE(W) };
+  },
+};
+
+// Shock and sound on their way out from each explosion. Every step the expanding front is compared with the
+// listener's current position, so flying away from a blast delays it (and outrunning sound never hears it),
+// flying toward it brings it sooner, and pausing the game holds it.
+class BlastWaves {
+  constructor() { this.list = []; }
+  reset() { this.list.length = 0; }
+  add(p, info, time, surface) { this.list.push({ p: p.slice(), t0: time, W: info.W, fuel: info.fuel || 0, collapse: !!info.collapse, surface }); }
+  update(g) {
+    if (!this.list.length) return;
+    const ear = g.rig.cam?.p || g.jet.p;
+    this.list = this.list.filter(w => {
+      const R = vlen(sub(ear, w.p)), h = (ear[1] + w.p[1]) / 2, age = g.time - w.t0;
+      if (age < BlastPhysics.arrival(w.W, R, h)) return age < 90;   // still travelling (sound crosses the whole map in under a minute)
+      const kPa = BlastPhysics.overpressure(w.W, R, w.surface), tPlus = BlastPhysics.positivePhase(w.W, R);
+      g.audio.blast?.({ R, W: w.W, kPa, tPlus, fuel: w.fuel, collapse: w.collapse });
+      if (!w.collapse) g.shake = Math.max(g.shake, clamp(Math.log10(Math.max(kPa * 10, 1)) / 2.5, 0, 1.2));
+      return false;
+    });
+  }
+  shift(dx, dz) { for (const w of this.list) { w.p[0] += dx; w.p[2] += dz; } }
+}
+// =====================================================================
 // 10b. WEAPONS — air-launched weapons in service with the ROKAF / USAF, their published data and how they fly here.
 //   `published` holds only figures stated by the sources listed; everything under `sim` is this game's model:
 //   ranges are scaled to the 16 km map, speeds and g limits are typical of the weapon class.
+//   ccm = an infrared seeker's resistance to flares (imaging seekers high, older reticle seekers low).
+//   charge = explosive fill in kg TNT equivalent (blast, fireball and sound in BlastPhysics): Mk 84 / Mk 83 / Mk 82
+//   bombs carry about 429 / 202 / 87 kg of Tritonal (×1.07 TNT); missile fills are estimated at ~40% of the
+//   published warhead weight (AIM-120: 40 lb, AGM-65G/K: 300 lb); KEPD 350's MEPHISTO is mostly penetrator case.
 //   Guidance (all missiles): proportional navigation, N = 4, acceleration limited to sim.g
 //   (Zarchan, "Tactical and Strategic Missile Guidance", AIAA). Motors boost to sim.speed, then coast with drag.
 // =====================================================================
@@ -4192,7 +4350,7 @@ const WEAPONS = {
     name: 'AIM-9X Sidewinder', kind: 'aam', guidance: 'ir', label: 'SRM',
     published: [['Role', 'Short-range air-to-air'], ['Guidance', 'Passive infrared, proportional navigation'], ['Warhead', 'Annular blast fragmentation'], ['Range', 'More than 10 miles']],
     sources: [['ACC fact sheet AIM-9M/9X', 'https://www.acc.af.mil/Portals/92/Docs/Fact%20Sheets%20-%202020%20Update/Facts%20Sheets%202022%20Final/AIM-9M9X_final.pdf']],
-    sim: { speed: 850, accel: 420, burn: 5, drag: 0.00012, g: 50, life: 14, lockRange: 6500, cone: 1.2, lockTime: 0.6, blast: 14, damage: 110, crater: 0.6, smoke: 0.35 },
+    sim: { ccm: 0.75, speed: 850, accel: 420, burn: 5, drag: 0.00012, g: 50, life: 14, lockRange: 6500, cone: 1.2, lockTime: 0.6, blast: 14, damage: 110, crater: 0.6, charge: 4, smoke: 0.35 },
     model: { len: 3.0, dia: 0.13, nose: 'seeker', wings: [0.18, 0.3, 0.32], tail: [0.28, 0.32] },
   },
   'AIM-9M': {
@@ -4200,71 +4358,71 @@ const WEAPONS = {
     published: [['Role', 'Short-range air-to-air (all-aspect infrared)'], ['Guidance', 'Passive infrared'], ['Carried by', 'FA-50 (KAI: AIM-9)']],
     sources: [['ACC fact sheet AIM-9M/9X', 'https://www.acc.af.mil/Portals/92/Docs/Fact%20Sheets%20-%202020%20Update/Facts%20Sheets%202022%20Final/AIM-9M9X_final.pdf'], ['KAI FA-50', 'https://m.koreaaero.com/en/business/FA50.aspx']],
     // the older seeker looks less far off the nose and the missile pulls less than the 9X
-    sim: { speed: 820, accel: 400, burn: 5, drag: 0.00013, g: 35, life: 13, lockRange: 5500, cone: 0.5, lockTime: 0.9, blast: 12, damage: 105, crater: 0.6, smoke: 0.45 },
+    sim: { ccm: 0.25, speed: 820, accel: 400, burn: 5, drag: 0.00013, g: 35, life: 13, lockRange: 5500, cone: 0.5, lockTime: 0.9, blast: 12, damage: 105, crater: 0.6, charge: 4, smoke: 0.45 },
     model: { len: 2.87, dia: 0.127, nose: 'seeker', wings: [0.82, 0.18, 0.28], tail: [0.3, 0.38] },
   },
   'AIM-120C': {
     name: 'AIM-120C AMRAAM', kind: 'aam', guidance: 'radar', label: 'MRM',
     published: [['Role', 'Medium-range air-to-air'], ['Guidance', 'Inertial midcourse, active radar terminal'], ['Speed', 'Mach 4 (USAF museum)'], ['Range', '20+ miles (USAF) / over 30 miles (museum)'], ['Warhead', '40 lb blast fragmentation']],
     sources: [['USAF AIM-120 fact sheet', 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104576/aim-120-amraam/'], ['National Museum of the USAF', 'https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196742/hughes-aim-120-amraam/']],
-    sim: { speed: 1300, accel: 380, burn: 7, drag: 0.00009, g: 35, life: 22, lockRange: 13000, cone: 0.42, lockTime: 1.1, blast: 18, damage: 120, crater: 0.7, smoke: 0.25 },
+    sim: { speed: 1300, accel: 380, burn: 7, drag: 0.00009, g: 35, life: 22, lockRange: 13000, cone: 0.42, lockTime: 1.1, blast: 18, damage: 120, crater: 0.7, charge: 7, smoke: 0.25 },
     model: { len: 3.65, dia: 0.178, nose: 'radome', wings: [0.52, 0.32, 0.4], tail: [0.32, 0.36] },
   },
   'Meteor': {
     name: 'MBDA Meteor', kind: 'aam', guidance: 'radar', label: 'BVR',
     published: [['Role', 'Beyond-visual-range air-to-air'], ['Propulsion', 'Solid-fuel ducted-rocket ramjet, thrust to intercept'], ['Speed', 'In excess of Mach 4 for most of its flight'], ['Weight / length', '190 kg / 3.7 m'], ['Integrated on', 'KF-21 (first flight with four Meteors)']],
     sources: [['MBDA Meteor datasheet', 'https://www.mbda-systems.com/sites/mbda/files/2024-06/2023%20METEOR%20datasheet.pdf'], ['MBDA: Meteoric success in Korea', 'https://www.mbda-systems.com/meteoric-success-korea']],
-    sim: { speed: 1400, accel: 360, burn: 30, drag: 0.00006, g: 35, life: 30, lockRange: 15000, cone: 0.42, lockTime: 1.2, blast: 18, damage: 120, crater: 0.7, smoke: 0.08 },
+    sim: { speed: 1400, accel: 360, burn: 30, drag: 0.00006, g: 35, life: 30, lockRange: 15000, cone: 0.42, lockTime: 1.2, blast: 18, damage: 120, crater: 0.7, charge: 7, smoke: 0.08 },
     model: { len: 3.7, dia: 0.178, nose: 'radome', tail: [0.3, 0.34], intakes: true },
   },
   'IRIS-T': {
     name: 'IRIS-T', kind: 'aam', guidance: 'ir', label: 'SRM',
     published: [['Role', 'Short-range infrared air-to-air (KF-21 armament)']],
     sources: [['DAPA: KF-21 combat suitability', 'https://www.dapa.go.kr/dapa/doc/selectDoc.do?docSeq=58560&menuSeq=3069&bbsSeq=326&currentPageNo=1&recordCountPerPage=10']],
-    sim: { speed: 900, accel: 440, burn: 5, drag: 0.00012, g: 55, life: 14, lockRange: 6500, cone: 1.2, lockTime: 0.6, blast: 14, damage: 110, crater: 0.6, smoke: 0.35 },
+    sim: { ccm: 0.75, speed: 900, accel: 440, burn: 5, drag: 0.00012, g: 55, life: 14, lockRange: 6500, cone: 1.2, lockTime: 0.6, blast: 14, damage: 110, crater: 0.6, charge: 4.5, smoke: 0.35 },
     model: { len: 2.94, dia: 0.127, nose: 'seeker', wings: [0.55, 0.22, 0.6], tail: [0.24, 0.3] },
   },
   'AGM-65': {
     name: 'AGM-65 Maverick', kind: 'agm', guidance: 'tv', label: 'AGM',
     published: [['Role', 'Tactical air-to-surface guided missile'], ['Speed', 'Supersonic'], ['Range', '17 nautical miles (Navy) / to 13 nautical miles at medium altitude (USAF)']],
     sources: [['U.S. Navy AGM-65 fact file', 'https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2168374/agm-65-maverick-guided-missile/'], ['ACC AGM-65 fact sheet', 'https://www.acc.af.mil/Portals/92/Docs/Fact%20Sheets%20-%202020%20Update/AGM-65_Formatted.pdf']],
-    sim: { speed: 480, accel: 260, burn: 4, drag: 0.00008, g: 18, life: 30, lockRange: 9000, cone: 0.35, lockTime: 1.0, blast: 30, damage: 200, crater: 1.0, smoke: 1.0 },
+    sim: { speed: 480, accel: 260, burn: 4, drag: 0.00008, g: 18, life: 30, lockRange: 9000, cone: 0.35, lockTime: 1.0, blast: 30, damage: 200, crater: 1.0, charge: 39, smoke: 1.0 },
     model: { len: 2.49, dia: 0.305, nose: 'seeker', wings: [0.35, 0.36, 0.5], tail: [0.3, 0.2] },
   },
   'GBU-31': {
     name: 'GBU-31 JDAM (2,000 lb)', kind: 'bomb', guidance: 'gps', label: 'JDAM',
     published: [['Role', 'GPS/INS-guided bomb (tail kit on a 2,000 lb bomb)'], ['Range', 'Up to 15 miles (24 km)']],
     sources: [['U.S. Navy JDAM fact file', 'https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2166820/'], ['National Museum of the USAF', 'https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/197589/gbu-3132-joint-direct-attack-munitions-jdam/']],
-    sim: { speed: 0, accel: 0, burn: 0, drag: 0.00003, g: 3, life: 60, lockRange: 12000, cone: 0.9, lockTime: 0.3, blast: 55, damage: 420, crater: 2.2, smoke: 0 },
+    sim: { speed: 0, accel: 0, burn: 0, drag: 0.00003, g: 3, life: 60, lockRange: 12000, cone: 0.9, lockTime: 0.3, blast: 55, damage: 420, crater: 2.2, charge: 460, smoke: 0 },
     model: { len: 3.88, dia: 0.46, nose: 'blunt', tail: [0.34, 0.5], bomb: true },
   },
   'GBU-32': {
     name: 'GBU-32 JDAM (1,000 lb)', kind: 'bomb', guidance: 'gps', label: 'JDAM',
     published: [['Role', 'GPS/INS-guided bomb (tail kit on a 1,000 lb bomb)'], ['Carried by', 'F-22A: two internally in the air-to-ground configuration']],
     sources: [['National Museum of the USAF', 'https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/197589/gbu-3132-joint-direct-attack-munitions-jdam/'], ['U.S. Air Force F-22 fact sheet', 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104506/f-22-raptor/']],
-    sim: { speed: 0, accel: 0, burn: 0, drag: 0.00003, g: 3, life: 60, lockRange: 11000, cone: 0.9, lockTime: 0.3, blast: 40, damage: 300, crater: 1.7, smoke: 0 },
+    sim: { speed: 0, accel: 0, burn: 0, drag: 0.00003, g: 3, life: 60, lockRange: 11000, cone: 0.9, lockTime: 0.3, blast: 40, damage: 300, crater: 1.7, charge: 216, smoke: 0 },
     model: { len: 3.03, dia: 0.36, nose: 'blunt', tail: [0.28, 0.5], bomb: true },
   },
   'GBU-38': {
     name: 'GBU-38 JDAM (500 lb)', kind: 'bomb', guidance: 'gps', label: 'JDAM',
     published: [['Role', 'GPS/INS-guided bomb (tail kit on a 500 lb bomb)'], ['Range', 'Up to 15 miles (24 km)'], ['Carried by', 'FA-50 (KAI: JDAM)']],
     sources: [['U.S. Navy JDAM fact file', 'https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2166820/'], ['KAI FA-50', 'https://m.koreaaero.com/en/business/FA50.aspx']],
-    sim: { speed: 0, accel: 0, burn: 0, drag: 0.00003, g: 3, life: 60, lockRange: 10000, cone: 0.9, lockTime: 0.3, blast: 28, damage: 200, crater: 1.2, smoke: 0 },
+    sim: { speed: 0, accel: 0, burn: 0, drag: 0.00003, g: 3, life: 60, lockRange: 10000, cone: 0.9, lockTime: 0.3, blast: 28, damage: 200, crater: 1.2, charge: 93, smoke: 0 },
     model: { len: 2.38, dia: 0.27, nose: 'blunt', tail: [0.22, 0.5], bomb: true },
   },
   'KEPD 350': {
     name: 'TAURUS KEPD 350', kind: 'cruise', guidance: 'ins', label: 'ALCM',
     published: [['Role', 'Stand-off precision strike cruise missile (F-15K)'], ['Range', 'More than 500 km'], ['Flight', 'Low-level, high subsonic cruise']],
     sources: [['TAURUS Systems KEPD 350E', 'https://taurus-systems.de/wp-content/uploads/2016/10/TAURUS_KEPD_350E-EN-Aug2014.pdf']],
-    sim: { speed: 260, accel: 60, burn: 90, drag: 0, g: 6, life: 90, lockRange: 15000, cone: 1.0, lockTime: 0.4, blast: 60, damage: 480, crater: 2.4, smoke: 0, cruiseAlt: 45 },
+    sim: { speed: 260, accel: 60, burn: 90, drag: 0, g: 6, life: 90, lockRange: 15000, cone: 1.0, lockTime: 0.4, blast: 60, damage: 480, crater: 2.4, charge: 110, smoke: 0, cruiseAlt: 45 },
     model: { len: 5.1, dia: 0.63, nose: 'blunt', wings: [0.45, 1.0, 0.25], tail: [0.4, 0.3], box: true },
   },
 };
 // The opposing force is fictional, so are its missiles: an infrared dogfight missile and a radar-guided one.
 WEAPONS['KITE-IR'] = { name: 'Bandit IR missile (fictional)', kind: 'aam', guidance: 'ir', label: 'IR', fictional: true, published: [], sources: [],
-  sim: { speed: 780, accel: 400, burn: 4.5, drag: 0.00013, g: 40, life: 12, lockRange: 5000, cone: 0.8, lockTime: 0.8, blast: 12, damage: 45, crater: 0.5, smoke: 0.5 }, model: WEAPONS['AIM-9X'].model };
+  sim: { ccm: 0.2, charge: 4, speed: 780, accel: 400, burn: 4.5, drag: 0.00013, g: 40, life: 12, lockRange: 5000, cone: 0.8, lockTime: 0.8, blast: 12, damage: 45, crater: 0.5, smoke: 0.5 }, model: WEAPONS['AIM-9X'].model };
 WEAPONS['KITE-RF'] = { name: 'Bandit radar missile (fictional)', kind: 'aam', guidance: 'radar', label: 'RF', fictional: true, published: [], sources: [],
-  sim: { speed: 1050, accel: 360, burn: 6, drag: 0.0001, g: 28, life: 18, lockRange: 9000, cone: 0.4, lockTime: 1.2, blast: 14, damage: 45, crater: 0.5, smoke: 0.4 }, model: WEAPONS['AIM-120C'].model };
+  sim: { charge: 6, speed: 1050, accel: 360, burn: 6, drag: 0.0001, g: 28, life: 18, lockRange: 9000, cone: 0.4, lockTime: 1.2, blast: 14, damage: 45, crater: 0.5, smoke: 0.4 }, model: WEAPONS['AIM-120C'].model };
 const WEAPON_DEFAULT = 'AIM-120C';   // spec for missiles created without one (bandit launches, tests)
 const weaponSpec = id => WEAPONS[id] || WEAPONS[WEAPON_DEFAULT];
 
@@ -4294,11 +4452,14 @@ const WeaponMeshes = {
 
 // The stores on one aircraft: stations from the aircraft definition, the selected weapon, rearming.
 class Loadout {
-  // role: 'air' (air-superiority load) or 'strike' (air-to-ground load); aircraft list both in def.loadouts
-  constructor(def, role = 'air') {
-    this.role = role;
+  // role: 'air' (air-superiority load) or 'strike' (air-to-ground load); aircraft list both in def.loadouts.
+  // spares: reloads left for the whole load (Infinity in free flight and air combat; set by difficulty in
+  // missions). An empty station is reloaded RELOAD seconds after it fires while spares remain.
+  static get RELOAD() { return CFG.missile.reload; }
+  constructor(def, role = 'air', spares = 0) {
+    this.role = role; this.spares = this.spares0 = spares;
     const list = def.loadouts?.[role] || def.loadouts?.air || def.points.rails.map(p => [WEAPON_DEFAULT, p]);
-    this.stations = list.map(([w, p]) => ({ w, p, ready: true, slide: 1 }));
+    this.stations = list.map(([w, p]) => ({ w, p, ready: true, slide: 1, reload: 0 }));
     this.types = [...new Set(this.stations.map(s => s.w))];
     this.sel = 0;
   }
@@ -4312,10 +4473,20 @@ class Loadout {
     if (!list.length) return null;
     const side = this.lastX === undefined ? -1 : -Math.sign(this.lastX);       // left first, then alternate
     const st = list.find(s => Math.sign(s.p[0]) === side) || list[0];
-    st.ready = false; st.slide = 0; this.lastX = st.p[0];
+    st.ready = false; st.slide = 0; st.reload = Loadout.RELOAD; this.lastX = st.p[0];
     return st;
   }
-  rearm() { for (const s of this.stations) { s.ready = true; s.slide = 1; } }
+  rearm() { for (const s of this.stations) { s.ready = true; s.slide = 1; s.reload = 0; } this.spares = this.spares0; }   // the ground crew reloads everything
+  // count down the empty stations; returns true when one was reloaded
+  tick(dt) {
+    let done = false;
+    for (const s of this.stations) {
+      if (s.ready || this.spares <= 0) continue;
+      s.reload -= dt;
+      if (s.reload <= 0) { s.ready = true; s.slide = 0; this.spares--; done = true; }
+    }
+    return done;
+  }
 }
 // =====================================================================
 // 11. EFFECT SYSTEMS — every system is a GameSystem:
@@ -4331,10 +4502,10 @@ class GameSystem {
 }
 const ramp = (hexes, alpha) => ({ c: hexes.split(' ').map(hexRGB), a: alpha });
 // Fire and smoke palettes follow pixelfx's explosions (MIT, github.com/patch-gg/pixelfx).
-const RAMP = { FIRE: 0, SMOKE: 1, DARK: 2, SPRAY: 3, EMBER: 4, FLAME: 5, WAKE: 6, FLASH: 7, DEBRIS: 8, MIST: 9, SPARK: 10, DUST: 11, SOIL: 12, CLOD: 13, TRACER: 14, ETRACER: 15, SOOT: 16, BLAZE: 17 };
+const RAMP = { FIRE: 0, SMOKE: 1, DARK: 2, SPRAY: 3, EMBER: 4, FLAME: 5, WAKE: 6, FLASH: 7, DEBRIS: 8, MIST: 9, SPARK: 10, DUST: 11, SOIL: 12, CLOD: 13, TRACER: 14, ETRACER: 15, SOOT: 16, BLAZE: 17, GLARE: 18, MGSMOKE: 19, CHAFF: 20 };
 // Smoke, dust and mist drift with a light westerly breeze; debris and clods bounce once, then settle.
 const WIND = [3.2, 0, 1.3];
-const DRIFTS = new Set([RAMP.SMOKE, RAMP.DARK, RAMP.MIST, RAMP.DUST, RAMP.SOIL, RAMP.SOOT]);
+const DRIFTS = new Set([RAMP.SMOKE, RAMP.DARK, RAMP.MIST, RAMP.DUST, RAMP.SOIL, RAMP.SOOT, RAMP.MGSMOKE, RAMP.CHAFF]);
 const SHAPE = { SQUARE: 0, DISC: 1, STREAK: 2 };
 const RAMPS = [
   ramp('#ffffff #fff3a6 #ffe26b #ffc23d #ff8a2a #f2561d #c9281f #4a1712', f => 1 - f * f * f),
@@ -4357,6 +4528,9 @@ const RAMPS = [
   ramp('#0d0b0f #141116 #1c181e #252027 #2f2a31 #3a353c #47424a', f => Math.min(1, f * 5) * Math.pow(1 - f, 0.8) * 0.97),
   // a big flame tongue: white-yellow base, orange body, dark red tip
   ramp('#fff8d0 #ffe07a #ffb83a #ff8a24 #f2561a #c42e14 #6e1a10', f => Math.min(1, f * 10) * (1 - f * f)),
+  ramp('#fffdf4 #fff6d8 #ffedb8', () => 1),                                                   // glare around a burning flare (alpha from a0)
+  ramp('#ffffff #f7f6f4 #eceaec #dcd8de #c8c3cc', f => Math.min(1, f * 6) * Math.pow(1 - f, 1.2)),   // magnesium-oxide smoke: bright white, dense
+  ramp('#f6faff #d6dee8 #a6b0c0', f => (1 - f) * (0.45 + 0.55 * Math.abs(Math.sin(f * 70)))),       // chaff fibres glinting
 ];
 
 class ParticleSystem extends GameSystem {
@@ -4540,17 +4714,18 @@ class MissileSystem extends GameSystem {
     this.loadout = null; this.flying = []; this.internal = false;
   }
   mesh(id) { return this.meshes[id] || this.meshes[WEAPON_DEFAULT] || Object.values(this.meshes)[0]; }
-  configure(def, role = this.loadout?.role || 'air') {
+  configure(def, role = this.loadout?.role || 'air', spares = this.loadout?.spares ?? Infinity) {
     this.internal = def.weapons.internal;
     this.nose = def.points.nose;
-    this.loadout = new Loadout(def, role);
+    this.loadout = new Loadout(def, role, spares);
   }
+  get spares() { return this.loadout?.spares ?? 0; }
   get selected() { return this.loadout?.selected; }
   get spec() { return this.loadout?.spec || weaponSpec(); }
   get ready() { return this.loadout ? this.loadout.stations.filter(s => s.w === this.loadout.selected).map(s => s.ready) : []; }
   get readyCount() { return this.loadout ? this.loadout.count() : 0; }
   cycle() { const w = this.loadout?.cycle(); this.bus.emit('weapon:selected', { weapon: w, ready: this.ready }); return w; }
-  rearm() { this.loadout?.rearm(); this.bus.emit('missile:armed', { ready: this.ready }); }
+  rearm() { this.loadout?.rearm(); this.bus.emit('missile:armed', { spares: this.spares, ready: this.ready }); }
   fire(g) {
     const st = this.loadout?.take();
     if (!st) { this.bus.emit('missile:empty'); return; }
@@ -4561,7 +4736,7 @@ class MissileSystem extends GameSystem {
     const target = track ? (track.jet || track).p.slice() : air ? madd(j.p, j.F, w.sim.lockRange) : this.target(j, g.world, w.sim.lockRange);
     this.flying.push({ id: st.w, w, p: j.toWorld(st.p), v: madd(j.vel, j.U, this.internal ? -9 : -6), F: j.F.slice(), age: this.internal ? -0.12 : 0, target, track, owner: 'player', smoke: 0 });
     if (c) c.shots++;
-    this.bus.emit('missile:fired', { ready: this.ready, weapon: st.w });
+    this.bus.emit('missile:fired', { spares: this.spares, ready: this.ready, weapon: st.w });
   }
   // where the nose points on the ground, or the ground ahead when flying level (bombs and air-to-ground missiles)
   target(j, w, range = this.cfg.range) {
@@ -4582,9 +4757,37 @@ class MissileSystem extends GameSystem {
     const x = j.p[0] + h[0] * D, z = j.p[2] + h[2] * D;
     return [x, w.surface(x, z), z];
   }
+  // An infrared seeker follows the brightest source in its track gate (about 4°). A classic seeker (AIM-9L/M
+  // class) jumps to a hotter flare; an imaging seeker (AIM-9X, IRIS-T: sim.ccm) judges shape and motion and
+  // rarely does — and can pick the aircraft up again as the flare drifts away. The aircraft is brightest
+  // seen up its tailpipe and in afterburner; a hard turn while dispensing drags it out of the gate.
+  _irSeeker(m, dt, g) {
+    const ccm = m.w.sim.ccm ?? 0.3, t = m.track;
+    if (!t) return;
+    if (t instanceof Flare) {
+      const o = m.orig, oj = o && (o.jet || o);
+      // an imaging seeker sees the flare stop dead in the air while the aircraft flies on, and goes back to it
+      const kin = oj ? clamp(vlen(t.v) / Math.max(vlen(oj.vel || [0, 0, 0]), 1), 0, 1) : 1;
+      if (oj && o.health > 0 && ccm > 0.5 && Math.acos(clamp(dot(norm(sub(oj.p, m.p)), m.F), -1, 1)) < 0.5 &&
+          Math.random() < dt * ccm * 4 * (1 - kin)) { m.track = o; m.decoy = false; }
+      return;
+    }
+    const jet = t.jet || t; m.orig = t;
+    const los = norm(sub(jet.p, m.p)), tail = Math.max(0, dot(jet.F || los, los));
+    const tI = (0.45 + 0.55 * tail) * (1 + 1.5 * (jet.ab || 0)) * (jet.engine === false ? 0.3 : 1);
+    const evade = 1 + 1.6 * clamp(((jet.n ?? 1) - 2) / 6, 0, 1);
+    for (const e of g.impacts.effects) {
+      if (!(e instanceof Flare)) continue;
+      const I = e.intensity;
+      if (I <= 0 || Math.acos(clamp(dot(norm(sub(e.p, m.p)), los), -1, 1)) > 0.07) continue;
+      const kin = clamp(vlen(e.v) / Math.max(vlen(jet.vel || [0, 0, 0]), 1), 0, 1);   // flares slow at once; the jet does not
+      if (Math.random() < dt * 7 * (I / (I + tI)) * (1 - ccm) * (1 - ccm) * lerp(1, kin, ccm) * evade) { m.track = e; m.decoy = true; return; }
+    }
+  }
   // one round's flight: boost / sustain / coast, then proportional navigation toward its target
   _fly(m, dt, g) {
     const w = m.w || (m.w = weaponSpec(m.id)), S = w.sim, P = g.particles;
+    if (w.guidance === 'ir') this._irSeeker(m, dt, g);
     if (m.track?.health > 0) { const t = m.track.jet || m.track; m.target = t.p.slice(); m.tv = (t.vel || [0, 0, 0]).slice(); }
     else { if (m.track) m.track = null; m.tv = null; }
     m.age += dt;
@@ -4637,6 +4840,7 @@ class MissileSystem extends GameSystem {
   }
   update(dt, g) {
     for (const st of this.loadout?.stations || []) if (st.slide < 1) st.slide = Math.min(1, st.slide + dt / 0.4);
+    if (this.loadout?.tick(dt)) this.bus.emit('missile:armed', { spares: this.spares, ready: this.ready });
     this.flying = this.flying.filter(m => {
       const np = this._fly(m, dt, g), w = m.w, S = w.sim;
       if (g.combat?.missileHit(m, m.p, np)) return false;
@@ -4645,10 +4849,10 @@ class MissileSystem extends GameSystem {
         g.structures.blast(m.target, S.blast * 1.6, S.damage * 1.5);
         g.combat?.splash(m.target, S.blast, S.damage, m.owner);
         const air = m.target[1] > g.world.surface(m.target[0], m.target[2]) + 3;
-        this.bus.emit('impact', { p: m.target, air, crater: air ? undefined : S.crater, dist: vlen(sub(m.target, g.jet.p)) });
+        this.bus.emit('impact', { p: m.target, air, crater: air ? undefined : S.crater, charge: S.charge, dist: vlen(sub(m.target, g.jet.p)) });
         return false;
       }
-      if (m.age > S.life) { this.bus.emit('impact', { p: np, air: true, dist: vlen(sub(np, g.rig.cam.p)) }); return false; }
+      if (m.age > S.life) { this.bus.emit('impact', { p: np, air: true, charge: S.charge, dist: vlen(sub(np, g.rig.cam.p)) }); return false; }   // self-destruct
       m.p = np;
       return true;
     });
@@ -4683,18 +4887,28 @@ class Effect {
 
 // One detonation: a white flash, fireball puffs (half of them cool into soot) and spark streaks.
 const Detonation = {
-  beat(P, S, p, rad, power, main) {
+  // life: how long the fireball burns (BlastPhysics); its puffs live about that long
+  beat(P, S, p, rad, power, main, life = 0.45) {
+    const lk = clamp(life / 0.45, 0.35, 3);
     P.spawn(p[0], p[1] + rad * 0.3, p[2], 0, 3, 0, main ? 0.14 : 0.08, rad * 3.4, rad * 4.2, RAMP.FLASH, SHAPE.DISC);
     for (let i = 0; i < Math.round(30 * power); i++) {
       const d = randDir(); d[1] = Math.abs(d[1]) * 0.85 + 0.15;
       const sp = rnd(14, 48) * power * S;
       P.spawn(p[0] + d[0] * rad * 0.3, p[1] + d[1] * rad * 0.3, p[2] + d[2] * rad * 0.3, d[0] * sp, d[1] * sp + rnd(6, 18), d[2] * sp,
-        rnd(0.55, 1.25), rnd(0.35, 0.6) * rad, rnd(0.8, 1.2) * rad, Math.random() < 0.4 ? RAMP.BLAZE : RAMP.FIRE, SHAPE.DISC, 2.4, -6, 1, Math.random() < 0.55 ? RAMP.SOOT : -1);
+        rnd(0.55, 1.25) * lk, rnd(0.35, 0.6) * rad, rnd(0.8, 1.2) * rad, Math.random() < 0.4 ? RAMP.BLAZE : RAMP.FIRE, SHAPE.DISC, 2.4, -6, 1, Math.random() < 0.55 ? RAMP.SOOT : -1);
     }
     for (let i = 0; i < (main ? 70 : 28); i++) {
       const d = randDir(); d[1] = Math.abs(d[1]) * 0.9 + 0.05;
       const sp = rnd(60, 200) * S;
       P.spawn(p[0], p[1] + 1, p[2], d[0] * sp, d[1] * sp, d[2] * sp, rnd(0.25, 0.75), 1, 1, RAMP.SPARK, SHAPE.STREAK, 1.4, 9.81 * S);
+    }
+  },
+  // a fuel fireball (a crashed aircraft): a rolling ball of flame that rises on its own heat and turns to soot
+  fuelball(P, p, rad, life) {
+    for (let i = 0; i < 46; i++) {
+      const d = randDir(), r = rnd(0, rad * 0.55);
+      P.spawn(p[0] + d[0] * r, p[1] + Math.abs(d[1]) * r * 0.6 + rad * 0.2, p[2] + d[2] * r, d[0] * rnd(2, 8), rnd(4, 12), d[2] * rnd(2, 8),
+        life * rnd(0.45, 1), rad * rnd(0.3, 0.45), rad * rnd(0.6, 0.9), Math.random() < 0.6 ? RAMP.BLAZE : RAMP.FIRE, SHAPE.DISC, 0.6, -2.5, 1, RAMP.SOOT);
     }
   },
   // the earth thrown up by a ground burst: a geyser of clods, a brown column, dirt spray and a base surge
@@ -4852,26 +5066,68 @@ class FallingWreck extends Effect {
     const gnd = w.surface(this.p[0], this.p[2]);
     if (this.p[1] > gnd && this.age < 30) return true;
     const hit = [this.p[0], Math.max(gnd, 0), this.p[2]];
-    g.bus.emit('impact', { p: hit, air: false, crater: 1.2, dist: vlen(sub(hit, g.jet.p)) });
+    g.bus.emit('impact', { p: hit, air: false, crater: 1.2, fuel: 1200, dist: vlen(sub(hit, g.jet.p)) });
     return false;
   }
 }
 
-// A decoy flare: ejected from a dispenser, it burns white-hot for a few seconds while it slows and falls,
-// trailing white smoke. It has health while burning, so a heat-seeker that takes it keeps chasing it.
+// A decoy flare (MJU-7/MJU-10 class): a magnesium–Teflon–Viton pellet kicked out of a dispenser. It lights
+// about a tenth of a second later and burns at roughly 2,000 °C — far hotter than a fighter's tailpipe
+// (about 900–1,200 °C) — for a few seconds, trailing dense white magnesium-oxide smoke and shedding burning
+// droplets. Its drag is high, so it drops behind the jet almost at once. `intensity` is its infrared output
+// relative to a fighter's engine seen from behind (peaks at about five).
 class Flare extends Effect {
-  constructor(p, v, life = rnd(3.6, 4.6)) { super(p); this.v = v.slice(); this.life = life; this.health = 1; this.acc = 0; }
+  constructor(p, v, life = rnd(3.5, 4.5)) { super(p); this.v = v.slice(); this.life = life; this.health = 1; this.acc = 0; this.ign = rnd(0.08, 0.15); this.lit = false; }
+  get vel() { return this.v; }
+  get intensity() {
+    const t = this.age - this.ign, burn = this.life - this.ign;
+    if (t < 0 || t >= burn) return 0;
+    return 5 * Math.min(1, t / 0.12) * (1 - (t / burn) * (t / burn));
+  }
+  update(dt, { g, P }) {
+    this.age += dt;
+    const v = this.v, d = Math.max(0, 1 - 0.012 * vlen(v) * dt);   // quadratic drag: terminal speed about 29 m/s
+    v[0] *= d; v[1] = v[1] * d - 9.81 * dt; v[2] *= d;
+    const from = this.p; this.p = madd(this.p, v, dt); const p = this.p;
+    if (this.age < this.ign) return true;
+    const cam = g.rig.cam?.p || g.jet.p, vis = Math.max(1, vlen(sub(p, cam)) / 220), I = this.intensity / 5;
+    if (!this.lit) {                                   // ignition: a bright pop and a spray of sparks
+      this.lit = true;
+      P.spawn(p[0], p[1], p[2], 0, 0, 0, 0.07, 3 * vis, 7 * vis, RAMP.FLASH, SHAPE.DISC);
+      for (let k = 0; k < 10; k++) P.spawn(p[0], p[1], p[2], v[0] * 0.3 + rnd(-14, 14), rnd(-6, 10), v[2] * 0.3 + rnd(-14, 14), rnd(0.3, 0.6), 0.5 * vis, 0.2, RAMP.SPARK, SHAPE.STREAK, 1, 9.8);
+    }
+    if (I > 0.01) {
+      P.spawn(p[0], p[1], p[2], 0, 0, 0, 0.04, (0.9 + 1.4 * I) * vis, (0.7 + 1.1 * I) * vis, RAMP.FLASH, SHAPE.DISC);                       // white-hot core
+      P.spawn(p[0], p[1], p[2], 0, 0, 0, 0.04, (3 + 5 * I) * vis, (2.6 + 4 * I) * vis, RAMP.GLARE, SHAPE.DISC, 0, 0, 0.12 + 0.3 * I);       // glare
+      if (Math.random() < dt * 40 * I) P.spawn(p[0], p[1], p[2], v[0] * 0.5 + rnd(-5, 5), v[1] * 0.5 + rnd(-3, 2), v[2] * 0.5 + rnd(-5, 5), rnd(0.4, 0.9), 0.4 * vis, 0.15, RAMP.SPARK, SHAPE.STREAK, 0.8, 9.8);   // burning droplets
+    }
+    // dense white magnesium-oxide smoke laid about every metre, so the trail reads as one ribbon
+    this.acc += vlen(sub(p, from)) / 1.3 + dt * 5 * I;
+    for (let n = 0; this.acc > 1 && n < 6; n++) {
+      this.acc--;
+      const q = vlerp(from, p, Math.random());
+      P.spawn(q[0], q[1], q[2], rnd(-0.5, 0.5), rnd(0.2, 1), rnd(-0.5, 0.5), rnd(4, 6.5), 0.7, rnd(3.5, 5.5), RAMP.MGSMOKE, SHAPE.DISC, 0.7, -0.25, 0.85 * (0.4 + 0.6 * I));
+    }
+    if (this.age < this.life) return true;
+    this.health = 0;
+    return false;
+  }
+  collect(f) {   // a burning flare lights the ground and clouds around it
+    const I = this.intensity / 5, d = vlen(sub(this.p, f.cam.p));
+    if (I > 0.05 && d < 3000) Effect.light(f, this.p, 0.35 * I * (1 - d / 3000));
+  }
+}
+
+// A chaff cartridge: thousands of aluminium-coated glass fibres cut to radar half-wavelengths bloom into a
+// glittering cloud that hangs almost still in the air; a radar seeker may take its echo for the aircraft's.
+class Chaff extends Effect {
+  constructor(p, v) { super(p); this.v = v.slice(); this.life = 4; this.health = 1; }
   get vel() { return this.v; }
   update(dt, { P }) {
     this.age += dt;
-    const d = Math.exp(-1.3 * dt), v = this.v;
-    v[0] *= d; v[2] *= d; v[1] = v[1] * d - 9.81 * 0.55 * dt;
-    this.p = madd(this.p, v, dt);
-    const k = Math.max(0, 1 - this.age / this.life), p = this.p;
-    P.spawn(p[0], p[1], p[2], 0, 0, 0, 0.05, 1.2 + 2.6 * k, 0.8 + 1.6 * k, RAMP.FLASH, SHAPE.DISC);              // the burning core
-    if (Math.random() < 0.5) P.spawn(p[0], p[1], p[2], rnd(-6, 6), rnd(-2, 6), rnd(-6, 6), rnd(0.15, 0.35), 1, 1, RAMP.SPARK, SHAPE.STREAK, 1, 6);
-    this.acc += dt * 34 * (0.4 + 0.6 * k);
-    while (this.acc > 1) { this.acc--; P.spawn(p[0], p[1], p[2], rnd(-0.6, 0.6), rnd(0.4, 1.4), rnd(-0.6, 0.6), rnd(2.2, 3.4), 0.5, rnd(1.8, 3), RAMP.SMOKE, SHAPE.DISC, 0.7, -0.3, 0.7); }
+    this.v = mul(this.v, Math.exp(-3 * dt)); this.v[1] -= 0.8 * dt; this.p = madd(this.p, this.v, dt);
+    const p = this.p;
+    if (this.age < 0.5) for (let k = 0; k < 6; k++) P.spawn(p[0] + rnd(-2, 2), p[1] + rnd(-2, 2), p[2] + rnd(-2, 2), this.v[0] * 0.3 + rnd(-6, 6), rnd(-3, 3), this.v[2] * 0.3 + rnd(-6, 6), rnd(2.5, 4), 0.25, 0.18, RAMP.CHAFF, SHAPE.SQUARE, 2.2, 0.6, 0.9);
     if (this.age < this.life) return true;
     this.health = 0;
     return false;
@@ -4905,7 +5161,7 @@ class Cookoff extends Effect {        // a secondary detonation: fuel or ammunit
     const p = this.p;
     Detonation.beat(P, S, p, 8 * S, 0.55, false);
     for (let i = 0; i < 18; i++) { const d = randDir(), sp = rnd(25, 70) * S; P.spawn(p[0], p[1], p[2], d[0] * sp, Math.abs(d[1]) * sp + 10, d[2] * sp, rnd(0.6, 1.4), 1, 1, RAMP.EMBER, SHAPE.STREAK, 0.8, 18); }
-    g.bus.emit('cookoff', { dist: vlen(sub(p, g.jet.p)) });
+    g.bus.emit('cookoff', { p: p.slice(), charge: 6, dist: vlen(sub(p, g.jet.p)) });
     return false;
   }
 }
@@ -4925,10 +5181,15 @@ class ImpactSystem extends GameSystem {
   count(type) { let n = 0; for (const e of this.effects) if (e instanceof type) n++; return n; }
   addWreck(p, v) { return this.add(new FallingWreck(p, v)); }
   _explode(e, g) {
-    const S = this.S, P = g.particles, p = e.p, size = e.crater ?? 1, water = !e.air && g.world.isWater(p[0], p[2]), rad = 16 * S * Math.max(0.8, Math.sqrt(size || 1));
-    Detonation.beat(P, S, p, rad, 1.25, true);
-    P.spawn(p[0], p[1] + rad * 0.4, p[2], 0, 0, 0, 0.32, rad * 1.5, rad * 9, RAMP.MIST, SHAPE.DISC, 0, 0, 0.55);   // the shock front
-    for (let i = 0; i < 8; i++) {                       // early soot pushed out of the blast
+    const S = this.S, P = g.particles, p = e.p, size = e.crater ?? 1, water = !e.air && g.world.isWater(p[0], p[2]), info = BlastPhysics.describe(e);
+    // fireball radius and burn time from the charge (or the fuel) — see BlastPhysics
+    const rad = info.collapse ? 10 * S : Math.max(2, info.r), life = Math.max(0.15, info.t || 0.3);
+    if (!info.collapse) {
+      Detonation.beat(P, S, p, rad, 1.25, true, life);
+      if (info.fuel) Detonation.fuelball(P, p, rad, life);
+      if (info.W > 25) { const x = BlastPhysics.transition(info.W, p[1]); P.spawn(p[0], p[1] + rad * 0.4, p[2], 0, 0, 0, 0.3, rad * 1.2, Math.max(rad * 3, x.R * 2 + ISA.a(p[1]) * 0.6), RAMP.MIST, SHAPE.DISC, 0, 0, 0.5); }   // the shock front, at sound speed
+    }
+    for (let i = 0; i < (info.collapse ? 0 : 8); i++) {                       // early soot pushed out of the blast
       const d = randDir();
       P.spawn(p[0] + d[0] * 8 * S, p[1] + Math.abs(d[1]) * 8 * S + 2, p[2] + d[2] * 8 * S, d[0] * 12 * S, rnd(6, 14) * S, d[2] * 12 * S, rnd(2.4, 4), rnd(8, 12) * S, rnd(24, 36) * S, water ? RAMP.MIST : RAMP.SOOT, SHAPE.DISC, 0.9, -1, 0.95);
     }
@@ -5079,7 +5340,7 @@ class StructureSystem extends GameSystem {
     for(const i of b.lights){this.world.data.lights[i*4+1]=-10000;this.lights.updateLight(i);}
     const P=this.g.particles;
     for(let i=0;i<28;i++)P.spawn(b.rec[0]+rnd(-b.rec[4]/2,b.rec[4]/2),b.base+rnd(0,b.height),b.rec[2]+rnd(-b.rec[6]/2,b.rec[6]/2),rnd(-25,25),rnd(8,35),rnd(-25,25),rnd(1.2,3),rnd(1,3),.4,RAMP.DEBRIS,SHAPE.SQUARE,.3,24);
-    if(!b.parent&&this.g.impacts.queue.length<12&&this.g.impacts.count(Blast)<24)this.g.bus.emit('impact',{p:[b.rec[0],b.floor+2,b.rec[2]],air:false,crater:0,fire:Math.max(b.rec[4],b.rec[6])*.5,dist:vlen(sub(p||[b.rec[0],b.floor,b.rec[2]],this.g.jet.p))});
+    if(!b.parent&&this.g.impacts.queue.length<12&&this.g.impacts.count(Blast)<24)this.g.bus.emit('impact',{p:[b.rec[0],b.floor+2,b.rec[2]],air:false,crater:0,collapse:true,fire:Math.max(b.rec[4],b.rec[6])*.5,dist:vlen(sub(p||[b.rec[0],b.floor,b.rec[2]],this.g.jet.p))});
     for(const child of b.children)this.destroy(child,p);
     this.markOcclusion(b);
   }
@@ -5193,16 +5454,17 @@ class CombatSystem extends GameSystem {
   }
   // one flare out of the aft dispensers: down and to the side; missiles chasing `tracked` may take it
   _dispense(jet, tracked, side) {
-    const g = this.g, p = jet.toWorld([side * 0.8, -0.8, -4]);
+    // dispensers on the aft fuselage: the cartridge kicks the flare down and outward at about 25 m/s
+    const g = this.g, nz = jet.def.points.nozzles?.[0]?.p[2] ?? -6, p = jet.toWorld([side * 0.75, -0.85, nz + 2.5]);
     const v = add(add(mul(jet.vel, 0.92), mul(jet.U, -rnd(18, 26))), add(mul(jet.R, side * rnd(10, 18)), [rnd(-3, 3), 0, rnd(-3, 3)]));
-    const flare = g.impacts.add(new Flare(p, v));
-    // flares decoy infrared seekers; the chaff cut with them can break a radar missile's track
-    for (let k = 0; k < 6; k++) g.particles.spawn(p[0], p[1], p[2], v[0] * 0.5 + rnd(-8, 8), v[1] * 0.5 + rnd(-4, 4), v[2] * 0.5 + rnd(-8, 8), rnd(1.5, 2.5), 0.4, rnd(2, 3.5), RAMP.MIST, SHAPE.SQUARE, 1.5, 0.5, 0.5);
+    g.impacts.add(new Flare(p, v));
+    g.impacts.add(new Chaff(jet.toWorld([-side * 0.75, -0.85, nz + 2.5]), add(mul(jet.vel, 0.9), mul(jet.U, -12))));
+    // chaff: a radar missile is most easily fooled while the aircraft is beaming (flying across its line of
+    // sight), when its Doppler shift is as slow as the hanging cloud's
     for (const m of g.missiles.flying) {
-      if (m.track !== tracked) continue;
-      const d = vlen(sub(m.p, jet.p)), guid = (m.w || weaponSpec(m.id)).guidance;
-      if (guid === 'ir' && (d < 1800 || Math.random() < 0.55)) { m.track = flare; m.decoy = true; }   // close in, the hotter flare always wins
-      else if (guid === 'radar' && Math.random() < 0.18) { m.track = null; m.target = p.slice(); m.decoy = true; }
+      if (m.track !== tracked || (m.w || weaponSpec(m.id)).guidance !== 'radar') continue;
+      const los = norm(sub(jet.p, m.p)), beam = 1 - Math.abs(dot(norm(jet.vel), los));
+      if (Math.random() < 0.05 + 0.3 * beam * beam) { m.track = null; m.target = p.slice(); m.decoy = true; }
     }
     g.bus.emit('flare', { dist: vlen(sub(p, g.rig.cam?.p || g.jet.p)) });
   }
@@ -5210,7 +5472,7 @@ class CombatSystem extends GameSystem {
     if (!a || a.health <= 0) return;
     const j = a.jet || a; a.health = Math.max(0,a.health-amount); j.health=a.health;
     if (a.health > 0) return;
-    const g=this.g;if(a===g.jet){g.ejection.start('AIRCRAFT DESTROYED');return;} g.bus.emit('impact',{p:j.p.slice(),air:!a.ground,crater:a.ground?1.3:1,dist:vlen(sub(j.p,g.jet.p))});
+    const g=this.g;if(a===g.jet){g.ejection.start('AIRCRAFT DESTROYED');return;} g.bus.emit('impact',{p:j.p.slice(),air:!a.ground,crater:a.ground?1.3:1,...(a.ground?{charge:15}:{fuel:1500}),dist:vlen(sub(j.p,g.jet.p))});
     if(!a.ground)g.impacts.addWreck(j.p,j.vel);   // shot down: the burning wreck falls and craters where it lands
     if (a === g.jet) this.message('AIRCRAFT LOST');
     else if (a.team === 'enemy') { if(credit) this.kills++; this.message(a.id+' DESTROYED'); }
@@ -5243,7 +5505,7 @@ class CombatSystem extends GameSystem {
     if(hit.type!=='entity')this.splash(hit.p,S.blast,S.damage,m.owner);   // struck the ground or a building: the warhead's blast still reaches nearby targets
     g.structures.blast(hit.p,S.blast*1.6,S.damage*1.5);
     const air=hit.type==='entity'||hit.p[1]>g.world.surface(hit.p[0],hit.p[2])+3;
-    g.bus.emit('impact',{p:hit.p,air,crater:air?undefined:S.crater,dist:vlen(sub(hit.p,g.jet.p))});
+    g.bus.emit('impact',{p:hit.p,air,crater:air?undefined:S.crater,charge:S.charge,dist:vlen(sub(hit.p,g.jet.p))});
     return true;
   }
   // a warhead went off at p: damage falls off with distance out to radius r (the other side's aircraft and targets only)
@@ -5513,62 +5775,311 @@ class FlightOperations extends GameSystem {
     else if(!this.guide)this.phase=j.grounded?(j.engine?(j.landed?'TAXI TO APRON':'TAXI / TAKEOFF'):'ENGINE OFF'):(j.gearTarget?'GEAR DOWN':'AIRBORNE');
   }
 }
-// Automatic arcade ejection is a loss sequence, never a recovery of the aircraft.
+// =====================================================================
+// 11e. EJECTION — when the aircraft is lost the pilot ejects. It is a loss sequence: the sortie fails.
+//
+// The sequence follows a modern rocket-assisted seat (ACES II class): the canopy is jettisoned, the catapult
+// drives the seat up its rails, the under-seat rocket motor fires (a long flame and a thick smoke trail),
+// a drogue chute steadies the seat, the pilot separates from the seat, the main canopy streams out and
+// inflates, and the pilot comes down at about 6–7 m/s under a round canopy that sways and drifts with the
+// wind. The abandoned aircraft flies on, rolls off and falls burning until it hits the ground.
+// The first second runs in slow motion so the action reads; the camera eases from the flight view into a
+// side shot (like the classic ejection photographs), then swings round to follow the parachute.
+// =====================================================================
+const EJECT = { canopy: 0, catapult: 0.3, rocket: 0.42, burnout: 0.9, drogue: 0.95, separation: 1.45, inflate: 1.85, open: 2.3, end: 9 };
+const EJECT_STAGES = [['CANOPY', EJECT.canopy], ['CATAPULT', EJECT.catapult], ['ROCKET', EJECT.rocket], ['DROGUE', EJECT.drogue], ['SEAT SEP', EJECT.separation], ['CHUTE', EJECT.inflate]];
+
+// rotate v about the unit axis k by angle a (Rodrigues)
+const rotAxis = (v, k, a) => { const c = Math.cos(a), s = Math.sin(a); return add(add(mul(v, c), mul(cross(k, v), s)), mul(k, dot(k, v) * (1 - c))); };
+// tumble a body frame by an angular velocity w = [about R, about U, about F] (rad/s)
+const tumble = (b, w, dt) => {
+  for (const [ax, a] of [[b.R, w[0] * dt], [b.U, w[1] * dt], [b.F, w[2] * dt]]) { const k = ax.slice(); b.R = rotAxis(b.R, k, a); b.U = rotAxis(b.U, k, a); b.F = rotAxis(b.F, k, a); }
+  b.F = norm(b.F); b.U = norm(sub(b.U, mul(b.F, dot(b.U, b.F)))); b.R = cross(b.F, b.U);
+};
+
+// Meshes: local +x right, +y up, +z forward; the pilot and seat origin is the seat reference point (hips).
+const EjectionMeshes = {
+  pilot(hanging) {
+    const m = new MeshBuilder();
+    m.box(-0.2, 0.2, 0.0, 0.58, -0.14, 0.14, MAT.PAINT);                                  // flight suit
+    m.box(-0.22, 0.22, 0.12, 0.55, 0.1, 0.2, MAT.PAINT2);                                 // harness and survival vest
+    m.box(-0.06, 0.06, 0.56, 0.64, -0.06, 0.06, MAT.PAINT);
+    const ring = (y, r) => Array.from({ length: 8 }, (_, k) => [r * Math.cos(k / 8 * TAU), y, r * Math.sin(k / 8 * TAU)]);
+    const hr = [ring(0.62, 0.13), ring(0.74, 0.15), ring(0.86, 0.13), ring(0.93, 0.07)];   // helmet, dark visor in front
+    m.loft(hr, (s, k) => (s === 1 && k >= 1 && k <= 3 ? MAT.DARK : MAT.GREY), () => [0, 0.77, 0]);
+    m.fan([0, 0.95, 0], hr[3], MAT.GREY, [0, 0.8, 0]);
+    if (!hanging) {
+      for (const x of [-1, 1]) {
+        m.box(x > 0 ? 0.04 : -0.2, x > 0 ? 0.2 : -0.04, -0.06, 0.12, 0.0, 0.5, MAT.PAINT);              // thighs
+        m.box(x > 0 ? 0.05 : -0.19, x > 0 ? 0.19 : -0.05, -0.55, -0.02, 0.4, 0.52, MAT.PAINT);         // shins
+        m.box(x > 0 ? 0.04 : -0.2, x > 0 ? 0.2 : -0.04, -0.62, -0.5, 0.38, 0.64, MAT.DARK);           // boots
+        m.box(x > 0 ? 0.2 : -0.3, x > 0 ? 0.3 : -0.2, 0.15, 0.52, -0.06, 0.06, MAT.PAINT);            // upper arms
+        m.box(x > 0 ? 0.06 : -0.18, x > 0 ? 0.18 : -0.06, 0.05, 0.16, 0.05, 0.42, MAT.PAINT);         // forearms down to the handle
+      }
+      m.box(-0.11, 0.11, 0.03, 0.13, 0.42, 0.5, MAT.ACCENT);                                            // the yellow ejection handle
+    } else {
+      for (const x of [-1, 1]) {
+        m.box(x > 0 ? 0.03 : -0.18, x > 0 ? 0.18 : -0.03, -0.88, 0.0, -0.09, 0.09, MAT.PAINT);        // legs hanging
+        m.box(x > 0 ? 0.03 : -0.18, x > 0 ? 0.18 : -0.03, -0.98, -0.88, -0.09, 0.2, MAT.DARK);
+        m.box(x > 0 ? 0.2 : -0.3, x > 0 ? 0.3 : -0.2, 0.45, 1.08, -0.06, 0.06, MAT.PAINT);            // arms up on the risers
+        m.box(x > 0 ? 0.19 : -0.31, x > 0 ? 0.31 : -0.19, 1.08, 1.16, -0.07, 0.07, MAT.DARK);         // gloves
+      }
+    }
+    return m.build();
+  },
+  seat() {
+    const m = new MeshBuilder();
+    m.box(-0.3, 0.3, -0.18, -0.02, -0.12, 0.5, MAT.DARK);           // seat bucket and survival kit
+    m.box(-0.3, 0.3, -0.18, 1.0, -0.32, -0.16, MAT.DARK);           // back
+    m.box(-0.22, 0.22, 0.0, 0.9, -0.17, -0.12, MAT.GREY);           // back cushion
+    m.box(-0.24, 0.24, 1.0, 1.3, -0.34, -0.1, MAT.GREY);            // headrest and drogue container
+    m.box(-0.25, 0.25, 1.12, 1.18, -0.1, -0.09, MAT.ACCENT);        // warning stripe
+    for (const x of [-1, 1]) {
+      m.box(x * 0.3 - 0.025, x * 0.3 + 0.025, -0.25, 1.15, -0.36, -0.28, MAT.METAL);   // catapult rails
+      m.box(x * 0.315 - 0.015, x * 0.315 + 0.015, -0.18, 0.2, -0.1, 0.5, MAT.DARK);     // side panels
+    }
+    m.box(-0.12, 0.12, -0.34, -0.18, -0.25, 0.0, MAT.METAL);        // rocket motor under the seat
+    return m.build();
+  },
+  // a jettisoned canopy: transparency on a frame, sill at y = 0
+  canopy(L, W, H) {
+    const m = new MeshBuilder(), st = [[L / 2, 0.05, 0.03], [L * 0.32, W * 0.42, H * 0.7], [L * 0.1, W * 0.5, H], [-L * 0.15, W * 0.48, H * 0.95], [-L * 0.38, W * 0.36, H * 0.6], [-L / 2, 0.06, 0.04]];
+    const arcs = st.map(([z, w, h]) => [0, 30, 60, 90, 120, 150, 180].map(d => [w * Math.cos(d * DEG), h * Math.sin(d * DEG), z]));
+    for (let s = 0; s < arcs.length - 1; s++) for (let k = 0; k < 6; k++) m.quad(arcs[s][k], arcs[s][k + 1], arcs[s + 1][k + 1], arcs[s + 1][k], MAT.CANOPY, [0, -0.3, (st[s][0] + st[s + 1][0]) / 2]);
+    for (const x of [-1, 1]) m.box(x * W / 2 - 0.035, x * W / 2 + 0.035, -0.05, 0.04, -L / 2, L / 2, MAT.FRAME);
+    return m.build();
+  },
+  // a round canopy of `gores` panel pairs in alternating colours (PAINT white, PAINT2 orange), skirt at y = 0
+  chute(r, h, gores, vent = 0.12) {
+    const m = new MeshBuilder(), N = gores * 2, rows = [vent, 0.3, 0.55, 0.78, 1], top = 1.45, ct = Math.cos(top);
+    const pt = (u, j) => { const a = j / N * TAU, phi = u * top, R = r * Math.sin(phi) / Math.sin(top) * (j % 2 ? 1.05 : 1); return [R * Math.cos(a), h * (Math.cos(phi) - ct) / (1 - ct), R * Math.sin(a)]; };
+    for (let s = 0; s < rows.length - 1; s++) for (let j = 0; j < N; j++) m.quad(pt(rows[s], j), pt(rows[s], j + 1), pt(rows[s + 1], j + 1), pt(rows[s + 1], j), Math.floor(j / 2) % 2 ? MAT.PAINT2 : MAT.PAINT, [0, -h, 0]);
+    return m.build();
+  },
+};
+
 class EjectionSystem extends GameSystem {
-  constructor(g){
-    super();this.g=g;this.active=false;this.count=0;
-    const pilot=new MeshBuilder();pilot.box(-.3,.3,-.6,.35,-.2,.2,MAT.PAINT2);pilot.box(-.23,.23,.35,.8,-.22,.22,MAT.GREY);
-    pilot.box(-.48,-.3,-.25,.38,-.14,.14,MAT.PAINT2);pilot.box(.3,.48,-.25,.38,-.14,.14,MAT.PAINT2);
-    pilot.box(-.3,-.04,-1.1,-.5,-.16,.16,MAT.DARK);pilot.box(.04,.3,-1.1,-.5,-.16,.16,MAT.DARK);
-    const seat=new MeshBuilder();seat.box(-.4,.4,-1,.3,-.4,.2,MAT.DARK);
-    const canopy=new MeshBuilder();
-    for(let i=0;i<12;i++){const a=i/12*TAU,b=(i+1)/12*TAU,m=i%3===0?MAT.ACCENT:MAT.GREY,point=(az,t)=>[Math.sin(az)*Math.sin(t)*5,Math.cos(t)*2.6,Math.cos(az)*Math.sin(t)*5];
-      for(let k=0;k<4;k++){const t=k*Math.PI/8,u=(k+1)*Math.PI/8;if(k===0)canopy.tri([0,2.6,0],point(a,u),point(b,u),m,[0,-1,0]);else canopy.quad(point(a,t),point(a,u),point(b,u),point(b,t),m,[0,-1,0]);}}
-    const layout=[[0,3],[1,3],[2,1]],gl=g.renderer.gl;
-    this.pilotMesh=new Mesh(gl,pilot.build(),layout);this.seatMesh=new Mesh(gl,seat.build(),layout);this.chuteMesh=new Mesh(gl,canopy.build(),layout);
-    this.livery={paint:['#728476','#344b45','#df834c'],pattern:0};
+  constructor(g) {
+    super(); this.g = g;
+    const L = [[0, 3], [1, 3], [2, 1]], mk = d => new Mesh(g.renderer.gl, d, L);
+    this.mesh = { seated: mk(EjectionMeshes.pilot(false)), hanging: mk(EjectionMeshes.pilot(true)), seat: mk(EjectionMeshes.seat()),
+      chute: mk(EjectionMeshes.chute(4.2, 3.0, 14)), drogue: mk(EjectionMeshes.chute(0.75, 0.55, 5, 0.2)) };
+    this.canopies = new Map();
+    this.suit = { paint: ['#5d6b55', '#3b4438', '#f0c23a'], pattern: 0 };    // sage flight suit, dark vest, yellow handle
+    this.silk = { paint: ['#f1ece2', '#ec6d2e', '#ec6d2e'], pattern: 0 };    // white and international-orange gores
+    this.count = 0; this.reset();
   }
-  reset(){this.active=false;this.count=0;this.age=0;this.phase='IDLE';this.landed=false;this.p=null;this.v=null;document.body.classList.remove('ejecting');}
-  start(reason='AIRCRAFT DESTROYED'){
-    const g=this.g,j=g.jet;if(this.active||g.session?.result||!g.session)return;
-    this.active=true;this.count++;this.age=0;this.phase='EJECTING';this.reason=reason;this.landed=false;
-    this.p=j.toWorld(j.def.points.eye);this.p[1]=Math.max(this.p[1],g.world.surface(this.p[0],this.p[2])+2);
-    this.v=add(mul(j.vel,.16),[0,32,0]);this.v[1]=Math.max(28,this.v[1]);this.yaw=j.yaw;this.origin=this.p.slice();
-    j.health=0;j.engine=false;j.ab=0;j.rpm=[0,0];j.speed=0;j.rollT=-1;g.auto=false;g.ops.guide=false;g.controls.cannon=false;g.combat.muzzleFlash=0;g.trails.reset();g.state='ejecting';g.input?.clear();g.ui.autopilot(false);
-    g.tactical=false;g.rig.i=1;g.rig.blend=1;g.rig.snap=null;g.ui.view('chase');document.body.classList.add('ejecting');
-    const impact=j.crash?.p||j.p;
-    if(j.crash?.b)g.structures.damage(j.crash.b,300,impact);
-    g.bus.emit('impact',{p:impact.slice(),air:!j.crash,crater:1.4,dist:0});
-    for(let i=0;i<30;i++)g.particles.spawn(...impact,rnd(-25,25),rnd(5,35),rnd(-25,25),rnd(1.5,3),rnd(.5,1.8),.3,RAMP.DEBRIS,SHAPE.SQUARE,.2,15);
-    this.camera();
+  reset() { this.active = false; this.count = 0; this.age = 0; this.phase = 'IDLE'; this.stage = ''; this.landed = false; this.p = null; this.v = null; this.wreck = null; document.body.classList.remove('ejecting'); }
+  // slow motion for the first second, easing back to real time by the time the chute opens
+  get timeScale() { const s = this.age; return !this.active ? 1 : s < 0.08 ? lerp(1, 0.45, s / 0.08) : s < 1 ? 0.45 : s < 2 ? 0.45 + 0.55 * (s - 1) : 1; }
+  canopyMesh(def) {
+    if (!this.canopies.has(def.id)) { const [L, W, H] = def.points.canopy || [3.3, 1.05, 0.6]; this.canopies.set(def.id, new Mesh(this.g.renderer.gl, EjectionMeshes.canopy(L, W, H), [[0, 3], [1, 3], [2, 1]])); }
+    return this.canopies.get(def.id);
   }
-  camera(){
-    const g=this.g,off=[Math.sin(this.yaw+.55)*-17,7,Math.cos(this.yaw+.55)*17],p=add(this.p,off),target=add(this.p,[0,3,0]);
-    p[1]=Math.max(p[1],g.world.surface(p[0],p[2])+3);
-    g.rig.cam={p,...basisLook(norm(sub(target,p))),fov:58*DEG,shift:0};
-  }
-  update(dt,g){
-    if(!this.active)return;this.age+=dt;
-    this.phase=this.landed?'PILOT ON GROUND':this.age<.75?'EJECTING':'PARACHUTE DEPLOYED';
-    if(!this.landed){
-      this.v[0]*=Math.exp(-dt*(this.age>.75?1.8:.15));this.v[2]*=Math.exp(-dt*(this.age>.75?1.8:.15));
-      this.v[1]=this.age<.75?this.v[1]-9.81*dt:lerp(this.v[1],-4.5,expk(2.4,dt));
-      this.p=madd(this.p,this.v,dt);const floor=g.world.obstacle(this.p[0],this.p[2])+1.1;
-      if(this.p[1]<=floor&&this.v[1]<0){this.p[1]=floor;this.v=[0,0,0];this.landed=true;}
-      if(this.age<.55)g.particles.spawn(...this.p,0,-12,0,.16,.5,.1,RAMP.FLAME);
+  start(reason = 'AIRCRAFT DESTROYED') {
+    const g = this.g, j = g.jet; if (this.active || g.session?.result || !g.session) return;
+    this.active = true; this.count++; this.age = 0; this.reason = reason; this.landed = false; this.phase = 'EJECTING'; this.stage = 'CANOPY';
+    const crash = !!j.crash, def = this.def = j.def, eye = def.points.eye;
+    // the frame at the moment of ejection; after a crash the seat fires straight up from a level frame
+    const lv = basisYPR(j.yaw, 0, 0), f0 = crash ? { R: lv.R, U: lv.U, F: lv.F } : { R: j.R.slice(), U: j.U.slice(), F: j.F.slice() };
+    this.frame0 = f0; this.livery = j.livery;
+    const v0 = crash ? mul(j.vel, 0.2) : j.vel.slice();
+    this.wreck = crash ? null : { p: j.rp.slice(), v: j.vel.slice(), R: f0.R.slice(), U: f0.U.slice(), F: f0.F.slice(), roll: rnd(0.8, 1.6) * (Math.random() < 0.5 ? -1 : 1), acc: 0, id: g.aircraftId };
+    // seat axis: the aircraft's up, tipped toward the sky when the jet is steeply banked or inverted
+    this.axis = f0.U[1] < 0.3 ? norm(vlerp(f0.U, [0, 1, 0], 0.7)) : f0.U.slice();
+    this.thrustAxis = norm(sub(this.axis, mul(f0.F, 0.22)));   // the rocket pushes up and slightly aft
+    const seatAt = add(add(this.wreck ? j.rp : j.p, add(mul(f0.R, eye[0]), mul(f0.U, eye[1] - 0.78))), mul(f0.F, eye[2] - 0.05));
+    seatAt[1] = Math.max(seatAt[1], g.world.surface(seatAt[0], seatAt[2]) + 1.5);
+    this.seatLocal = [eye[0], eye[1] - 0.78, eye[2] - 0.05];
+    this.seat = { p: seatAt, base: seatAt.slice(), v: v0.slice(), R: f0.R.slice(), U: f0.U.slice(), F: f0.F.slice(), w: [0, 0, 0], free: false, down: false, smoke: 0 };
+    this.p = seatAt.slice(); this.v = v0.slice();
+    const cp = add(seatAt, mul(f0.U, 0.78 + 0.33));
+    this.canopy = { p: cp, v: add(v0, add(mul(f0.U, 14), mul(f0.F, -2))), R: f0.R.slice(), U: f0.U.slice(), F: f0.F.slice(), w: [rnd(4, 7), rnd(-1, 1), rnd(-2, 2)], down: false };
+    this.chuteUp = [0, 1, 0]; this.landT = 0;
+    j.health = 0; j.engine = false; j.ab = 0; j.rpm = [0, 0]; j.speed = 0; j.rollT = -1;
+    g.auto = false; g.ops.guide = false; g.controls.cannon = false; g.combat.muzzleFlash = 0; g.trails.reset(); g.state = 'ejecting'; g.input?.clear(); g.ui.autopilot(false);
+    g.tactical = false; g.rig.i = 1; g.rig.blend = 1; g.rig.snap = null; g.ui.view('chase'); document.body.classList.add('ejecting');
+    if (crash) {
+      const impact = j.crash.p;
+      if (j.crash.b) g.structures.damage(j.crash.b, 300, impact);
+      g.bus.emit('impact', { p: impact.slice(), air: false, crater: 1.4, fuel: 2500, dist: 0 });
+      for (let i = 0; i < 30; i++) g.particles.spawn(...impact, rnd(-25, 25), rnd(5, 35), rnd(-25, 25), rnd(1.5, 3), rnd(0.5, 1.8), 0.3, RAMP.DEBRIS, SHAPE.SQUARE, 0.2, 15);
     }
-    this.camera();
-    if(this.age>=7)g.session?.finish(false,this.reason+' - PILOT EJECTED');
+    // canopy jettison: the pyrotechnic cord fires along the rails
+    for (let i = 0; i < 12; i++) { const q = add(cp, mul(f0.F, rnd(-1.4, 1.4))); g.particles.spawn(q[0], q[1], q[2], v0[0] * 0.7 + rnd(-3, 3), v0[1] * 0.7 + rnd(0, 4), v0[2] * 0.7 + rnd(-3, 3), rnd(0.8, 1.4), 0.4, 2, RAMP.SMOKE, SHAPE.DISC, 2, -0.5, 0.8); }
+    g.bus.emit('eject:canopy');
+    const from = g.rig.cam?.p || add(j.p, [0, 8, 30]);
+    this.cam = { off: sub(from, seatAt), fov: g.rig.cam?.fov || 58 * DEG };
+    const side = this._sideOffset(); this.orbit0 = Math.atan2(side[0], side[2]);
+    this.camera(0);
   }
-  collect(f){
-    if(!this.active)return;const base=M4.T(...this.p);
-    f.meshes.push({mesh:this.pilotMesh,model:base,livery:this.livery});
-    if(this.age<.75)f.meshes.push({mesh:this.seatMesh,model:base,livery:this.livery});
-    else if(!this.landed){const open=clamp((this.age-.75)/.5,.05,1);f.meshes.push({mesh:this.chuteMesh,model:M4.chain(base,M4.T(0,6,0),M4.S(open,open,open)),livery:this.livery});
-      for(let i=0;i<8;i++){const a=i/8*TAU;f.lines.seg(add(this.p,[0,.2,0]),add(this.p,[Math.sin(a)*4.8*open,6,Math.cos(a)*4.8*open]),[.9,.86,.74],1);}
+  _sideOffset() { const f = this.frame0; return add(add(mul(f.R, -16), mul(f.U, 1.5)), mul(f.F, 9)); }   // left, slightly ahead
+  chuteOpen(s = this.age) {
+    const T = EJECT;
+    if (s < T.separation) return 0;
+    if (s < T.inflate) return 0.08;
+    const t = (s - T.inflate) / (T.open - T.inflate);
+    return t >= 1 ? 1 : 0.08 + 0.92 * (1 - Math.pow(1 - t, 3)) * (1 + 0.12 * Math.sin(t * 9) * (1 - t));   // inflation with a little overshoot
+  }
+  update(dt, g, rdt = dt) {
+    if (!this.active) return;
+    const s0 = this.age; this.age += dt; const s = this.age, T = EJECT, crossed = t => s0 < t && s >= t;
+    if (crossed(T.catapult)) {
+      g.bus.emit('eject:catapult'); g.shake = Math.max(g.shake, 0.45); g.flash = Math.max(g.flash, 0.2);
+      for (let i = 0; i < 14; i++) g.particles.spawn(...this.seat.p, this.seat.v[0] * 0.6 + rnd(-4, 4), this.seat.v[1] * 0.6 + rnd(-2, 3), this.seat.v[2] * 0.6 + rnd(-4, 4), rnd(1, 2), 0.6, 3, RAMP.SMOKE, SHAPE.DISC, 2, -0.3, 0.85);
     }
+    if (crossed(T.rocket)) { g.bus.emit('eject:rocket'); g.shake = Math.max(g.shake, 0.35); }
+    if (crossed(T.drogue)) g.bus.emit('eject:chute', { small: true });
+    if (crossed(T.separation)) { this.seat.free = true; this.seat.w = [rnd(2, 4), rnd(-1, 1), rnd(-1.5, 1.5)]; this.p = add(this.seat.p, mul(this.seat.U, 0.05)); this.v = this.seat.v.slice(); }
+    if (crossed(T.inflate)) g.bus.emit('eject:chute', { small: false });
+    this._wreck(dt, g); this._canopy(dt, g); this._seat(dt, g, s); this._pilot(dt, g, s);
+    this.stage = this.landed ? 'ON THE GROUND' : EJECT_STAGES.reduce((a, [n, t]) => (s >= t ? n : a), 'CANOPY');
+    this.phase = this.landed ? 'PILOT ON GROUND' : s >= T.open ? 'PARACHUTE DEPLOYED' : 'EJECTING';
+    this.camera(rdt);
+    if (s >= T.end) g.session?.finish(false, this.reason + ' - PILOT EJECTED');
+  }
+  // the abandoned aircraft: flies on, rolls off, its nose falls to the flight path, and it burns down to the ground
+  _wreck(dt, g) {
+    const w = this.wreck; if (!w || w.down) return;
+    w.v[1] -= 9.81 * dt; w.v = mul(w.v, Math.max(0, 1 - 0.00035 * vlen(w.v) * dt));
+    const from = w.p; w.p = madd(w.p, w.v, dt);
+    w.F = norm(vlerp(w.F, norm(w.v), expk(0.8, dt))); w.U = rotAxis(w.U, w.F, w.roll * dt);
+    w.U = norm(sub(w.U, mul(w.F, dot(w.U, w.F)))); w.R = cross(w.F, w.U);
+    const P = g.particles, tail = add(w.p, mul(w.F, (this.def.points.nozzles?.[0]?.p[2] ?? -6) + 1.5));
+    for (let k = 0; k < 2; k++) P.spawn(tail[0] + rnd(-1, 1), tail[1] + rnd(-1, 1), tail[2] + rnd(-1, 1), rnd(-2, 2), rnd(-1, 2), rnd(-2, 2), rnd(0.25, 0.5), rnd(2.5, 4), 1.2, RAMP.BLAZE, SHAPE.DISC, 1, -2, 1, RAMP.SOOT);
+    w.acc += vlen(sub(w.p, from)) / 6;
+    for (let n = 0; w.acc > 1 && n < 8; n++) { w.acc--; const q = vlerp(from, tail, Math.random()); P.spawn(q[0], q[1], q[2], rnd(-1, 1), rnd(0, 2), rnd(-1, 1), rnd(6, 10), 3, rnd(12, 20), RAMP.SOOT, SHAPE.DISC, 0.5, -0.4, 0.9); }
+    const gnd = g.world.obstacle(w.p[0], w.p[2]);
+    if (w.p[1] <= gnd + 1 || this.age > 40) { w.down = true; g.bus.emit('impact', { p: [w.p[0], Math.max(g.world.surface(w.p[0], w.p[2]), 0), w.p[2]], air: false, crater: 1.4, fuel: 2500, dist: vlen(sub(w.p, this.p)) }); }
+  }
+  _canopy(dt, g) {
+    const c = this.canopy; if (!c || c.down) return;
+    c.v[1] -= 9.81 * dt; c.v = mul(c.v, Math.max(0, 1 - 0.03 * vlen(c.v) * dt));   // light and bluff: it stops in the air at once
+    c.p = madd(c.p, c.v, dt); tumble(c, c.w, dt);
+    if (c.p[1] <= g.world.obstacle(c.p[0], c.p[2]) + 0.3) c.down = true;
+  }
+  _seatWorld(l) { const st = this.seat; return add(add(add(st.p, mul(st.R, l[0])), mul(st.U, l[1])), mul(st.F, l[2])); }
+  _seat(dt, g, s) {
+    const st = this.seat, T = EJECT, w = this.wreck, P = g.particles;
+    if (st.down) return;
+    const inCockpit = () => w && !w.down ? add(add(add(w.p, mul(w.R, this.seatLocal[0])), mul(w.U, this.seatLocal[1])), mul(w.F, this.seatLocal[2])) : st.base;
+    if (s < T.catapult) {                                  // still strapped in: the aircraft carries the seat
+      st.p = inCockpit(); if (w) { st.v = w.v.slice(); st.R = w.R.slice(); st.U = w.U.slice(); st.F = w.F.slice(); }
+      return;
+    }
+    if (s < T.rocket) {                                    // the catapult stroke up the rails (about 1.3 m)
+      const k = (s - T.catapult) / (T.rocket - T.catapult);
+      st.p = madd(inCockpit(), this.axis, 1.3 * k * k); st.v = add(w && !w.down ? w.v : [0, 0, 0], mul(this.axis, 26 * k));
+      return;
+    }
+    // free flight: rocket thrust (about 12 g for half a second), gravity and drag; the drogue steadies it
+    let a = [0, -9.81, 0];
+    const burning = s < T.burnout;
+    if (burning) a = madd(a, this.thrustAxis, 120);
+    const k = st.free ? 0.006 : lerp(0.006, 0.02, smoothstep(T.drogue, T.drogue + 0.25, s));
+    st.v = madd(st.v, a, dt); st.v = mul(st.v, Math.max(0, 1 - k * vlen(st.v) * dt));
+    const from = st.p; st.p = madd(st.p, st.v, dt);
+    if (st.free) tumble(st, st.w, dt);
+    else {                                                 // the seat pitches back into the airflow and settles upright
+      const up = norm(vlerp(this.axis, [0, 1, 0], smoothstep(T.burnout, T.separation, s))), F = norm(sub(this.frame0.F, mul(up, dot(this.frame0.F, up))));
+      st.U = up; st.F = F; st.R = cross(F, up);
+    }
+    if (burning) {                                         // the rocket: a long bright flame and a thick trail
+      const noz = this._seatWorld([0, -0.3, -0.1]), back = mul(this.thrustAxis, -1);
+      for (let n = 0; n < 4; n++) P.spawn(noz[0] + rnd(-0.15, 0.15), noz[1], noz[2] + rnd(-0.15, 0.15), back[0] * rnd(45, 75) + st.v[0] * 0.4, back[1] * rnd(45, 75) + st.v[1] * 0.4, back[2] * rnd(45, 75) + st.v[2] * 0.4,
+        rnd(0.06, 0.14), rnd(0.5, 0.8), rnd(1.6, 2.8), n ? RAMP.BLAZE : RAMP.FLASH, SHAPE.DISC, 1, 0, 1);
+      st.smoke += vlen(sub(st.p, from)) / 0.8;
+      for (let n = 0; st.smoke > 1 && n < 10; n++) { st.smoke--; const q = vlerp(from, noz, Math.random()); P.spawn(q[0], q[1], q[2], rnd(-0.8, 0.8), rnd(-0.5, 0.8), rnd(-0.8, 0.8), rnd(4, 7), 1.2, rnd(5, 8), RAMP.SMOKE, SHAPE.DISC, 0.8, -0.2, 0.9); }
+    }
+    const floor = g.world.obstacle(st.p[0], st.p[2]) + 0.5;
+    if (st.p[1] < floor) { st.p[1] = floor; if (st.free) st.down = true; else st.v[1] = Math.max(st.v[1], 0); }
+  }
+  _pilot(dt, g, s) {
+    if (s < EJECT.separation) { this.p = this.seat.p.slice(); this.v = this.seat.v.slice(); return; }
+    if (this.landed) return;
+    // under the canopy: drag on the air-relative velocity grows as it inflates; terminal descent ≈ 6.5 m/s
+    const open = this.chuteOpen(s), k = lerp(0.012, 0.23, open), wind = [WIND[0], 0, WIND[2]], va = sub(this.v, wind);
+    this.v = add(wind, mul(va, Math.max(0, 1 - k * vlen(va) * dt))); this.v[1] -= 9.81 * dt;
+    this.p = madd(this.p, this.v, dt);
+    this.chuteUp = norm(vlerp(norm(mul(sub(this.v, wind), -1)), [0, 1, 0], smoothstep(0.1, 0.9, open)));
+    const floor = g.world.obstacle(this.p[0], this.p[2]) + 1.0;
+    if (this.p[1] <= floor && this.v[1] < 0) { this.p[1] = floor; this.v = [0, 0, 0]; this.landed = true; this.landT = s; g.bus.emit('eject:land'); }
+  }
+  camera(rdt) {
+    const g = this.g, s = this.age, T = EJECT, w = this.wreck;
+    const cockpit = w && !w.down && s < T.rocket + 0.4 ? add(w.p, mul(w.U, 1)) : this.seat.p;
+    const subject = s < T.separation ? this.seat.p : add(this.p, mul(this.chuteUp, 5.5 * this.chuteOpen(s)));   // between the pilot and the canopy
+    const target = vlerp(cockpit, subject, smoothstep(0.35, 1.0, s));
+    const open = this.chuteOpen(s), a = this.orbit0 + 0.07 * Math.max(0, s - 1.5), dist = lerp(15, 32, open);
+    const orbit = [Math.sin(a) * dist, lerp(2, -1.5, open), Math.cos(a) * dist];   // a little below: the canopy against the sky
+    const want = this.landed ? vlerp(orbit, [orbit[0] * 0.8, 2.5, orbit[2] * 0.8], smoothstep(this.landT, this.landT + 2, s)) : vlerp(this._sideOffset(), orbit, smoothstep(1.0, 2.4, s));
+    this.cam.off = vlerp(this.cam.off, want, expk(s < 0.3 ? 3.5 : 2.2, rdt));
+    const p = add(target, this.cam.off);
+    p[1] = Math.max(p[1], g.world.obstacle(p[0], p[2]) + 3);
+    this.cam.fov += (52 * DEG - this.cam.fov) * expk(1.5, rdt);
+    g.rig.cam = { p, ...basisLook(norm(sub(target, p))), fov: this.cam.fov, shift: 0 };
+  }
+  collect(f, g) {
+    if (!this.active) return;
+    const s = this.age, T = EJECT, w = this.wreck, st = this.seat;
+    if (w && !w.down) f.meshes.push({ mesh: g.lib.open(w.id), model: M4.model(w.p, w.R, w.U, w.F), livery: this.livery });
+    const c = this.canopy;
+    if (c && !c.down) f.meshes.push({ mesh: this.canopyMesh(this.def), model: M4.model(c.p, c.R, c.U, c.F) });
+    f.meshes.push({ mesh: this.mesh.seat, model: M4.model(st.p, st.R, st.U, st.F), livery: this.suit });
+    if (s < T.separation) f.meshes.push({ mesh: this.mesh.seated, model: M4.model(st.p, st.R, st.U, st.F), livery: this.suit });
+    // the drogue streams behind the seat on its bridle
+    if (s >= T.drogue && s < T.separation + 0.3) {
+      const back = norm(vlen(st.v) > 1 ? mul(st.v, -1) : [0, 1, 0]), dp = add(this._seatWorld([0, 1.2, -0.2]), mul(back, 5)), k = smoothstep(T.drogue, T.drogue + 0.15, s);
+      const b = basisLook(mul(back, -1)), U = back, R = cross(b.F, U);
+      f.meshes.push({ mesh: this.mesh.drogue, model: M4.chain(M4.model(dp, R, U, cross(U, R)), M4.S(k, k, k)), livery: this.silk });
+      f.lines.seg(this._seatWorld([0, 1.25, -0.2]), dp, [0.85, 0.82, 0.75], 1);
+    }
+    if (s < T.separation) return;
+    // the pilot under the canopy, swaying about the canopy after the opening shock, drifting downwind
+    let up = this.chuteUp;
+    const open = this.chuteOpen(s), tOpen = Math.max(0, s - T.open);
+    if (!this.landed) {
+      const drift = norm([WIND[0], 0, WIND[2]]), side = cross(drift, [0, 1, 0]);
+      const sway = (0.3 * Math.exp(-0.6 * tOpen) * Math.sin(2.4 * tOpen) + 0.05 * Math.sin(1.3 * s)) * smoothstep(0.6, 1, open);
+      up = norm(rotAxis(up, side, sway));
+    }
+    const fwd0 = norm([WIND[0], 0, WIND[2]]), fwd = norm(sub(fwd0, mul(up, dot(fwd0, up)))), right = cross(fwd, up);
+    f.meshes.push({ mesh: this.mesh.hanging, model: M4.model(this.p, right, up, fwd), livery: this.suit });
+    const conf = add(this.p, mul(up, 1.2));                              // where the risers meet the lines
+    let cu = up, sy = lerp(2.2, 1, smoothstep(0.08, 1, open)), sx = open, base = add(conf, mul(up, 7));
+    if (this.landed) {                                                   // the canopy collapses and lies down downwind
+      const t = smoothstep(this.landT, this.landT + 1.5, s);
+      cu = norm(vlerp(up, fwd0, t * 0.92)); sy = lerp(1, 0.25, t); base = add(add(conf, mul(fwd0, 7 * t)), mul(cu, 7 * (1 - t) + 1));
+    } else if (tOpen > 0) { sx *= 1 + 0.025 * Math.sin(s * 7.5); sy *= 1 - 0.03 * Math.sin(s * 7.5); }   // the canopy breathes
+    const cf = norm(sub(fwd0, mul(cu, dot(fwd0, cu)))), cr = cross(cf, cu);
+    f.meshes.push({ mesh: this.mesh.chute, model: M4.chain(M4.model(base, cr, cu, cf), M4.S(sx, sy, sx)), livery: this.silk });
+    for (let i = 0; i < 14; i++) {                                       // suspension lines from the skirt to the two risers
+      const a = (i + 0.5) / 14 * TAU, skirt = add(base, add(mul(cr, Math.cos(a) * 4.2 * sx), mul(cf, Math.sin(a) * 4.2 * sx)));
+      f.lines.seg(skirt, add(conf, mul(right, Math.cos(a) > 0 ? 0.25 : -0.25)), [0.86, 0.83, 0.76], 1);
+    }
+  }
+  shift(dx, dz) {
+    for (const v of [this.p, this.seat?.p, this.seat?.base, this.canopy?.p, this.wreck?.p]) if (v) { v[0] += dx; v[2] += dz; }
   }
 }
+
+// The overlay while ejecting: the sequence as a row of steps (done green, now amber), altitude and sink rate.
+const EjectionHud = {
+  draw(pc, e, W) {
+    const w = 360, x = Math.round(W / 2 - w / 2), y = 24, h = 54;
+    pc.frect(x, y, w, h, PAL.face); pc.rect(x, y, w, h, PAL.bezelHi);
+    pc.text('EJECTION SEQUENCE', W / 2, y + 4, PAL.amber, 1);
+    const n = EJECT_STAGES.length, cw = Math.floor((w - 12) / n);
+    EJECT_STAGES.forEach(([name, t], i) => {
+      const next = EJECT_STAGES[i + 1]?.[1] ?? 1e9, done = e.age >= next || e.landed, now = e.age >= t && !done, c = done ? PAL.green : now ? PAL.amber : PAL.tickDim, bx = x + 6 + i * cw;
+      pc.rect(bx, y + 14, cw - 4, 12, c); if (now) pc.frect(bx + 1, y + 15, cw - 6, 10, PAL.amberDim);
+      pc.text(name, bx + Math.floor((cw - 4) / 2), y + 17, c, 1);
+    });
+    const alt = Math.round(Math.max(0, (e.p?.[1] ?? 0)) * M2FT), vs = Math.round((e.v?.[1] ?? 0) * M2FT * 60);
+    pc.text(e.landed ? 'PILOT ON THE GROUND' : `ALT ${alt} FT   VS ${vs} FPM`, W / 2, y + 31, PAL.white, 1);
+    pc.text('AIRCRAFT LOST - ' + e.reason, W / 2, y + 42, PAL.red, 1);
+  },
+};
 // Data-driven scenarios: objectives never award points for civilian infrastructure.
 const MISSIONS = [
   {id:'scramble',title:'Scramble Intercept',area:'Metropolitan Flight Zone',brief:'Unknown aggressors have crossed the city air corridor. Start your engine, taxi and launch from Seohan Airbase. Intercept the two designated contacts, then recover to the parking apron.',enemies:2,point:[8500,900,6800],start:'apron',limit:900},
@@ -5599,7 +6110,10 @@ class MissionSession {
     const count=m?(m.enemies||0)+(this.extra||0):(this.enemies||0);
     const p=m?.point||m?.route?.[0]||[7000,800,6000];
     for(let i=0;i<count;i++)b.spawn('enemy',[p[0]+i*180,p[1]+i*60,p[2]+i*260]);
-    g.missiles.configure(g.jet.def,m?.range?'strike':'air');g.ui.missiles(g.missiles.ready,g.missiles.selected);   // the ground crew loads for the mission
+    // free flight and air combat reload forever; a mission's spare loads depend on the difficulty
+    const stations=(g.jet.def.loadouts?.[m?.range?'strike':'air']||g.jet.def.points.rails).length;
+    const spares=m?Math.round(stations*({easy:2,normal:1,hard:0.5}[this.difficulty||'normal']??1)):Infinity;
+    g.missiles.configure(g.jet.def,m?.range?'strike':'air',spares);g.ui.missiles(g.missiles.ready,g.missiles.selected,g.missiles.spares);   // the ground crew loads for the sortie
     if(m?.range)for(let i=0;i<3;i++){const x=4850+i*420,z=2850+i*100;b.spawnRange([x,g.world.surface(x,z),z]);}
     if(m?.identify){this.unknown=b.spawn('neutral',m.point||[11000,900,7200],'f35','unknown');this.unknown.id='UNKNOWN-1';}
     if(m?.escort){this.escort=b.spawn('friendly',[8800,550,12500],'f35','escort');this.escort.id='COAST-1';}
@@ -6841,7 +7355,7 @@ class Overlay {
     const pc = this.pc;
     pc.clear();
     if(s.game?.ejection.active){
-      const e=s.game.ejection;pc.frect(this.W/2-90,30,180,26,PAL.face);pc.text(e.phase,this.W/2,35,PAL.amber,1);pc.text('AIRCRAFT LOST / PILOT EJECTED',this.W/2,46,PAL.white,1);this.ctx.putImageData(this.img,0,0);return;
+      EjectionHud.draw(pc,s.game.ejection,this.W);this.ctx.putImageData(this.img,0,0);return;
     }
     if(this.aircraftId!==s.jet.def.id){this.aircraftId=s.jet.def.id;this.panel=(COCKPIT_PANELS[this.aircraftId]||(()=>new CockpitPanel()))();this.panel.layout(this.W,this.PH);}
     const k = s.cockpit;
@@ -6975,12 +7489,16 @@ class AudioEngine {
   constructor(bus) {
     this.ctx = null; this.on = false; this.profile = null; this.prev = { engine: true, ab: 0, gear: 0 };
     bus.on('missile:fired', () => this.launch());
-    bus.on('impact', e => this.boom(e.dist ?? 500, Math.max(1, e.crater ?? 1)));
-    bus.on('cookoff', e => this.boom((e.dist ?? 500) * 1.8, 0.6));
     bus.on('roll', () => this.swish());
     bus.on('hardturn', () => this._burst(0.7, 380, 1300, 0.1));
     bus.on('flyby', e => this.flyby(e.dist));
     bus.on('flare', e => this.flarePop(e.dist ?? 0));
+    // ejection: the canopy's pyrotechnic cord, the catapult, the seat rocket, the chutes snapping open
+    bus.on('eject:canopy', () => { this._burst(0.18, 3000, 900, 0.35, 'highpass'); this._thump(220, 80, 0.12, 0.3); });
+    bus.on('eject:catapult', () => { this._thump(110, 40, 0.35, 0.7); this._burst(0.4, 1800, 300, 0.5, 'bandpass'); });
+    bus.on('eject:rocket', () => this._burst(0.7, 700, 180, 0.6, 'bandpass'));
+    bus.on('eject:chute', e => { this._burst(e?.small ? 0.25 : 0.5, 2400, 500, e?.small ? 0.18 : 0.35, 'highpass'); if (!e?.small) this._thump(160, 60, 0.15, 0.25); });
+    bus.on('eject:land', () => this._thump(90, 50, 0.12, 0.2));
     bus.on('gun:hit', e => { if (e.dist < 1500) this._burst(0.08, 2600, 900, 0.22 / (1 + e.dist / 150), 'bandpass', e.dist / 340); });   // rounds striking metal
     bus.on('missile:armed', () => this.blip(880, 0.05));
     bus.on('missile:empty', () => this.blip(220, 0.08));
@@ -7075,6 +7593,20 @@ class AudioEngine {
   }
   ui() { this.blip(720, 0.045); }
   launch() { this._burst(1.4, 2600, 300, 0.3); this._thump(140, 50, 0.25, 0.2); }
+  // One blast reaching the listener (BlastWaves times its arrival). Loudness follows the peak overpressure;
+  // a shock still strong enough cracks (N-wave); the thump's length follows the positive phase; the body
+  // rumbles on longer for bigger charges and longer paths and loses its highs with distance.
+  blast({ R, W, kPa, tPlus, fuel, collapse }) {
+    if (!this.ctx || !this.on) return;
+    const k = clamp((BlastPhysics.spl(kPa) - 110) / 55, 0.03, 1.1), c = Math.cbrt(Math.max(W, 0.1));
+    const fc = clamp(5200 / (1 + R / 350), 120, 5200), body = clamp(1.1 + 0.32 * c + R / 2500, 1.1, 5);
+    if (collapse) { this._burst(2.8, 600, 60, 0.45 * k, 'lowpass'); return; }
+    if (kPa > 0.7) this._burst(0.09 + tPlus, 6500, 1800, 0.5 * k, 'highpass');
+    this._thump(clamp(0.5 / Math.max(tPlus, 1e-3), 38, 110), 24, clamp(0.5 + 0.12 * c, 0.5, 2.2), 0.9 * k);
+    this._burst(body, fc, 55, 0.95 * k, 'lowpass');
+    if (W > 20) this._burst(body * 1.4, fc * 0.5, 40, 0.35 * k, 'lowpass', 0.35 + R / 4000);   // reflections off ground and hills roll on after it
+    if (fuel) this._burst(clamp(0.45 * Math.cbrt(fuel), 1.5, 7), 900, 120, 0.4 * k, 'lowpass');   // the fuel fireball's roar
+  }
   boom(dist, size = 1) {
     const k = size / (1 + dist / 450), delay = Math.min(dist / 340, 4);   // sound arrives late from far impacts
     this._burst(2.6, 1400 / (1 + dist / 3000), 70, 0.9 * k, 'lowpass', delay);
@@ -7099,7 +7631,7 @@ class UiController {
     document.getElementById('flight-menu').onclick=()=>bus.emit('cmd:pause');
     this.el.snd.addEventListener('mousedown', e => e.stopPropagation());
     this.el.snd.addEventListener('click', () => bus.emit('cmd:sound'));
-    for (const ev of ['missile:fired', 'missile:armed', 'weapon:selected']) bus.on(ev, e => this.missiles(e.ready, e.weapon));
+    for (const ev of ['missile:fired', 'missile:armed', 'weapon:selected']) bus.on(ev, e => this.missiles(e.ready, e.weapon, e.spares));
   }
   controlHints(input) {
     document.getElementById('flight-assist').title=input.label('assist')+' · Flight assist: Safe → Standard → Off';
@@ -7117,9 +7649,10 @@ class UiController {
   error(msg) { this.el.bar.hidden = true; this.el.status.textContent = msg; this.el.status.style.color = '#ff9a8a'; }
   start() { this.el.title.classList.add('gone'); document.body.classList.add('play'); }
   // the selected weapon and one pip per station loaded with it
-  missiles(ready, weapon) {
-    const el = document.getElementById('msl'); if (weapon) this.weapon = weapon;
-    el.replaceChildren(document.createTextNode((this.weapon || 'MSL') + ' '), ...ready.slice(0, 8).map(r => { const i = document.createElement('i'); if (!r) i.className = 'off'; return i; }));
+  missiles(ready, weapon, spares = this.spares) {
+    const el = document.getElementById('msl'); if (weapon) this.weapon = weapon; this.spares = spares;
+    el.replaceChildren(document.createTextNode((this.weapon || 'MSL') + ' '), ...ready.slice(0, 8).map(r => { const i = document.createElement('i'); if (!r) i.className = 'off'; return i; }),
+      document.createTextNode(spares === Infinity ? ' ∞' : spares > 0 ? ' +' + spares : ''));
   }
   sound(on) { this.el.snd.textContent = on ? 'SOUND ON' : 'SOUND OFF'; this.el.snd.classList.toggle('on', on); }
   view(name) { this.el.view.textContent = name; document.body.dataset.view = name; }
@@ -7528,7 +8061,7 @@ class Game {
     this.structures=new StructureSystem(this);this.craters=new CraterSystem(this);this.combat = new CombatSystem(this);this.ops = new FlightOperations(this);
     this.ejection=new EjectionSystem(this);this.traffic=new TrafficSystem(this);this.systems.unshift(this.combat,this.structures,this.craters);this.systems.push(this.ops,this.traffic,this.ejection);
     this.scorchBuf = new Float32Array(32); this.foamBuf = new Float32Array(32);
-    bus.on('cmd:center',()=>{this.controls.cursor=[this.W/2,this.centerY];});
+    bus.on('cmd:center',()=>{this.controls.cursor=[this.W/2,this.centerY];this.keyStick={turn:0,climb:0};if(this.jet.assist&&!this.jet.grounded){this.jet.recover=5;this.combat.message('RECOVERY: WINGS LEVEL');}});
     bus.on('cmd:target', () => {if(this.state==='play')this.combat.cycle();});
     bus.on('cmd:flare', () => {if(this.state==='play')this.combat.flare();});
     bus.on('cmd:gear', () => {if(this.state==='play')this.jet.toggleGear();});
@@ -7542,13 +8075,14 @@ class Game {
     bus.on('cmd:roll', () => this.roll());
     bus.on('cmd:sound', () => this.ui.sound(this.audio.toggle()));
     bus.on('input:moved', () => { if (this.state === 'play') { this.auto = false; this.ui.autopilot(false); } });
-    // the flash is instant; the shock wave (camera shake) arrives at the speed of sound
+    // the flash is instant (light); the shock (camera shake) and the sound follow at the speed of sound (BlastWaves)
+    this.waves = new BlastWaves();
     bus.on('impact', e => {
-      const size = Math.max(1, e.crater ?? 1);
-      this.flash = Math.max(this.flash, clamp(1.15 - e.dist / 2200, 0.12, 1));
-      this.shocks.push({ t: Math.min(e.dist / 340, 5), amp: clamp((1 - e.dist / (1400 * size)) * size, 0, 1.2) });
+      const info = BlastPhysics.describe(e), R = vlen(sub(e.p, this.rig.cam?.p || this.jet.p));
+      if (!info.collapse) this.flash = Math.max(this.flash, clamp(1.4 * info.r / (R * 0.05 + info.r), 0.08, 1));
+      this.waves.add(e.p, info, this.time, !e.air);
     });
-    bus.on('cookoff', e => this.shocks.push({ t: Math.min(e.dist / 340, 5), amp: clamp(0.5 - e.dist / 2400, 0, 0.5) }));
+    bus.on('cookoff', e => { if (e.p) this.waves.add(e.p, { W: e.charge || 6 }, this.time, true); });
   }
   // swap the player's aircraft; keeps position and heading when already flying
   setAircraft(id, liveryId) {
@@ -7560,7 +8094,7 @@ class Game {
     this.cockpitCam.eye = def.points.eye;
     this.trails.tips = def.points.wingtips; this.trails.reset();
     this.missiles.configure(def);
-    this.ui.missiles(this.missiles.ready, this.missiles.selected);
+    this.ui.missiles(this.missiles.ready, this.missiles.selected, this.missiles.spares);
   }
   key(action) {return this.input?.label(action)||keyLabel(DEFAULT_BINDINGS[action]);}
   // W x H: HUD, cockpit and steering units; GW x GH: the 3D view's pixels
@@ -7593,6 +8127,22 @@ class Game {
     if(j.hardInput&&!this._hardWas)this.bus.emit('hardturn');
     this._hardWas=j.hardInput;
   }
+  // the player's command this frame; their own stick (keyboard or pointer) flies the rate law
+  // Keys are progressive: a tap gives a small correction, holding ramps to full deflection in about a third
+  // of a second, and letting go recentres quickly. Keys fly the rate law (the jet holds its bank and path);
+  // the pointer flies to where it points (attitude law).
+  stickCommand(ctx, dt = 1 / 60) {
+    const c = this.controls, k = c.keyboardSens || 0.8, ks = this.keyStick || (this.keyStick = { turn: 0, climb: 0 });
+    for (const a of ['turn', 'climb']) {
+      const want = c.keyboardSteering ? c[a] * k : 0, grow = Math.abs(want) > Math.abs(ks[a]) && Math.sign(want) !== -Math.sign(ks[a]);
+      ks[a] += (want - ks[a]) * expk(grow ? 5.5 : 14, dt);
+      if (Math.abs(ks[a]) < 0.002) ks[a] = 0;
+    }
+    if (!c.keyboardSteering) return this.pilot().command(this.jet, ctx);
+    const cmd = { turn: ks.turn, climb: ks.climb };
+    if (!this.auto) cmd.law = 'rate';
+    return cmd;
+  }
   pilot() { if(!this.jet.assist)return this.pilots.stick;return this.auto ? this.pilots.auto : this.rig.mode === 'top' ? this.pilots.map : this.pilots.stick; }
   // outside the map the aircraft turns itself back toward the centre
   boundaryCommand(cmd) {
@@ -7605,15 +8155,17 @@ class Game {
   }
 
   step(dt) {
+    // an ejection opens in slow motion: the world runs at the ejection's time scale
+    const rdt = dt; if (this.state === 'ejecting') dt *= this.ejection.timeScale;
     this.time += dt;
     if(this.state==='ejecting'){
       for(const s of [this.structures,this.craters,this.missiles,this.impacts,this.particles])s.update(dt,this);
-      this.ejection.update(dt,this);this.flash=Math.max(0,this.flash-dt*5);this.shake=Math.max(0,this.shake-dt*1.6);this._shocks(dt);this.audio.update(this.jet,false,0);return;
+      this.ejection.update(dt,this,rdt);this.flash=Math.max(0,this.flash-dt*5);this.shake=Math.max(0,this.shake-dt*1.6);this._shocks(dt);this.audio.update(this.jet,false,0);return;
     }
     const ctx = { controls: this.controls, W: this.W, H: this.H, centerY: this.centerY, jetScreen: this.jetScreen, time: this.time, cockpitShift: this.PH / this.H };
     ctx.look = this.controls.look && this.combat.target?.health > 0 ? (this.combat.target.jet || this.combat.target).p : null;
     this._protection();
-    this.jet.update(dt, this.ops.command(dt, this.boundaryCommand(this.controls.keyboardSteering ? {turn:this.controls.turn*(this.controls.keyboardSens||0.8),climb:this.controls.climb*(this.controls.keyboardSens||0.8)} : this.pilot().command(this.jet, ctx))), this.controls.boost && this.state === 'play', this.world);
+    this.jet.update(dt, this.ops.command(dt, this.boundaryCommand(this.stickCommand(ctx, dt))), this.controls.boost && this.state === 'play', this.world);
     if(this.state==='play'&&this.jet.health<=0)this.ejection.start(this.jet.crash?.reason||'AIRCRAFT DESTROYED');
     for (const s of this.systems) s.update(dt, this);
     DamageSmoke.emit(this, this.jet, dt);   // the player's own jet trails smoke when hit
@@ -7635,9 +8187,7 @@ class Game {
   }
 
   _shocks(dt) {
-    if (!this.shocks.length) return;
-    for (const s of this.shocks) { s.t -= dt; if (s.t <= 0) this.shake = Math.max(this.shake, s.amp); }
-    this.shocks = this.shocks.filter(s => s.t > 0);
+    this.waves.update(this);
   }
   // the terrain tiles, so keep coordinates small by shifting everything back by one tile
   _wrap() {
@@ -7647,6 +8197,7 @@ class Game {
     this.jet.shift(dx, dz);
     this.rig.shift(dx, dz);
     for (const s of this.systems) s.shift(dx, dz);
+    this.waves.shift(dx, dz);
   }
 
   frame() {
@@ -7834,7 +8385,7 @@ class App {
     const g=this.game;g.setAircraft(options.aircraft||this.save.data.selected.aircraft,options.livery);
     g.particles.n=0;g.missiles.flying=[];g.missiles.next=0;
     g.impacts.reset();
-    g.ejection.reset();g.combat.reset();g.structures.reset();g.craters.reset();g.flash=g.shake=g.gStress=0;g.shocks=[];
+    g.ejection.reset();g.combat.reset();g.structures.reset();g.craters.reset();g.flash=g.shake=g.gStress=0;g.shocks=[];g.waves.reset();g.keyStick=null;
     this.session=g.session=new MissionSession(this,options);this.session.setup();
     g.rig.i=1;g.rig.blend=1;g.rig.snap=null;g.rig.modes[1].rel=null;
     g.controls.keyboardSteering=this.save.settings.device==='keyboard';if(g.controls.keyboardSteering)g.auto=false;
