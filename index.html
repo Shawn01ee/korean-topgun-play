@@ -144,19 +144,21 @@
   .eyebrow { color:var(--peach); letter-spacing:.22em; font-size:11px; margin:0 0 12px; }
   .main-heading .mtitle { font-size:clamp(40px,5vw,68px); }
   .main-heading .msub { margin-top:12px; }
-  .main-body { display:flex; flex:1; align-items:center; justify-content:space-between; gap:40px; min-height:0; }
+  .main-top { display:flex; justify-content:space-between; align-items:flex-start; gap:32px; }
+  .main-body { display:flex; flex:1; align-items:center; justify-content:flex-start; gap:40px; min-height:0; }
   .main-modes { width:min(660px,62%); }
   .main-modes > .mlabel { margin-bottom:14px; }
-  .mode-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  .mode-card { width:100%; padding:16px; }
+  .mode-grid { display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:1fr; gap:12px; }   /* equal rows: the tallest card sets them */
+  .mode-card { width:100%; padding:16px; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; }   /* text from the top, not centred */
   .mode-grid .mode-card { min-height:92px; }
   .mode-grid .mode-card:first-child { border-color:var(--peach); background:#583c56; }
   .mode-grid .mode-card:first-child:hover, .mode-grid .mode-card:first-child:focus-visible { background:var(--peach); color:#241830; }
-  .main-aside { width:280px; align-self:flex-end; margin:0 0 24px auto; padding:20px; border-left:2px solid #ffd9a670; background:rgba(24,18,38,.72); }
+  .main-aside { width:300px; flex-shrink:0; margin:4px 0 0; padding:16px 20px; border-left:2px solid #ffd9a670; background:rgba(24,18,38,.72); }
   .main-aside .mh { margin-top:12px; }
   .main-aside .brief { font-size:12px; }
-  .main-screen .menu-footer .row { flex-wrap:nowrap; }
-  .main-screen .menu-footer .mode-card { width:280px; padding:10px 14px; }
+  .util-row { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; width:min(660px,62%); align-items:stretch; }   /* the mode grid's width and edges */
+  .main-screen .menu-footer { align-items:flex-end; }
+  .main-screen .menu-footer .mode-card { width:auto; padding:12px 14px; }
   .main-screen .menu-footer > .hint { max-width:230px; text-align:right; }
   .workspace-screen { width:min(1220px,100%); margin:auto; }
   .screen-heading { display:flex; align-items:center; justify-content:space-between; gap:24px; }
@@ -201,7 +203,7 @@
     .main-heading .mtitle { font-size:44px; }
     .main-heading .msub { margin-top:6px; }
     .mode-grid .mode-card { min-height:80px; padding:12px 14px; }
-    .main-aside { margin-bottom:8px; }
+    .main-aside { padding:12px 16px; }
     .screen-heading .mtitle { font-size:26px; }
     .panel { padding:16px; }
     .settings-grid { gap:16px 28px; }
@@ -2278,10 +2280,12 @@ const CFG = {
   sun:    { az: 250, el: 9 },
   render: { uiHeight: 540, targetHeight: 900, dither: 0, minWidth: 420, fovTop: 54, fovChase: 60, fovPit: 68 },
   flight: {
-    cruise: 160, boost: 230, minSpeed: 85, maxSpeed: 265,   // cruise: near corner speed (~330 kt), where fighters turn best
-    bankMax: 1.2, bankRate: 3.0, pitchMax: 0.62, pitchRate: 2.4, pullRate: 4.2, turnGain: 2.4,
-    ceiling: 3000, clearLand: 18, clearWater: 4.5, floorLand: 6, floorWater: 2.6,
-    rollTime: 1.35, rollRadius: 2.3, autoAlt: 450, gMax: 7, gPull: 9, gMin: 3,
+    cruise: 160, minSpeed: 62, maxSpeed: 265,   // cruise: near corner speed (~330 kt), where fighters turn best
+    takeoff: 70, approach: 74,   // m/s: lift-off and final-approach speeds (each aircraft sets its own)
+    bankRate: 3.0, pitchMax: 0.62, pitchRate: 2.4, pullRate: 4.2,
+    ceiling: 6000,   // assist eases a shallow climb above this (about 20,000 ft: the city stays in view); loops go over it
+    clearLand: 18, clearWater: 4.5, floorLand: 6, floorWater: 2.6,
+    rollTime: 1.35, rollRadius: 2.3, autoAlt: 450, gMax: 7,
     hardTurn: 0.6,    // high-G turn: how far the AoA limiter opens (CLmax × (1 + 0.4·hardTurn))
     gComfort: 4.2,    // assist: the load factor of an ordinary full-stick turn (the high-G turn pulls to the limit)
     agility: 1.8,     // game turn gain: the flight path turns this much faster than the load factor alone gives (speed loss and G stay physical)
@@ -4710,10 +4714,9 @@ const AIRCRAFT = {
       ['Max takeoff weight', '83,500 lb (38,000 kg)'], ['Internal fuel', '18,000 lb'], ['Speed', 'Mach 2 class, supercruise'], ['Ceiling', 'Above 50,000 ft (15 km)'],
       ['Range', 'More than 1,850 mi ferry (2 external tanks)'], ['Gun', 'M61A2 20 mm, 480 rounds, inside the right wing'],
       ['Missiles', '2 × AIM-9 side bays, 6 × AIM-120 main bays'], ['Crew', '1']],
-    ratings: { speed: 0.96, agility: 0.92, acceleration: 0.95, stability: 0.84 },
-    flight: { cruise: 175, boost: 272, minSpeed: 80, maxSpeed: 290, accel: 0.62, bankMax: 1.28, bankRate: 3.6, turnGain: 2.7,
-      pitchMax: 0.68, pitchRate: 2.7, pullRate: 4.5, rollTime: 1.12, gMax: 9, gPull: 9.5, gMin: 3, takeoff: 72, stall: 62,
-      hardTurn: 0.8 },   // thrust vectoring: the AoA limiter opens furthest in a high-G turn
+    ratings: { speed: 0.95, agility: 0.92, acceleration: 0.95, stability: 0.84 },
+    flight: { cruise: 175, minSpeed: 64, maxSpeed: 295, bankRate: 3.6, pitchMax: 0.68, pitchRate: 2.7, pullRate: 4.5, rollTime: 1.12, gMax: 9,
+      takeoff: 72, approach: 74, hardTurn: 0.8 },   // thrust vectoring: the AoA limiter opens furthest in a high-G turn
     // point-mass model inputs (085_aero.js): fact-sheet weight plus fuel and missiles; thrust 35,000 lb class each
     aero: { mass: 27000, S: 840 * FT2, Tmil: 2 * 24500 * LBF, Tab: 2 * 35000 * LBF, CD0: 0.016, K: 0.159, CLmax: 1.7, CLa: 4.0, Mcrit: 0.92, rollRate: 3.5, buffetG: 0.1, buffetHz: 8 },
     cockpit: 'f22', hud: { color: '#a8ffb6', ladder: 'raptor' }, sound: { engines: 2, detune: 1.007, whine: 1450, fan: 560, howl: 0, roar: 1.15, starter: 'APU' },   // two F119s beat slightly
@@ -4760,10 +4763,9 @@ const AIRCRAFT = {
     specs: [['Length', '51 ft (15.7 m)'], ['Wingspan', '35 ft (10.7 m)'], ['Height', '14 ft (4.38 m)'], ['Max takeoff weight', '70,000 lb class'],
       ['Internal fuel', '18,498 lb'], ['Speed', 'Mach 1.6 (~1,200 mph)'], ['Ceiling', 'Above 50,000 ft (15 km)'], ['Range', 'More than 1,350 mi on internal fuel'],
       ['Max g', '9.0'], ['Gun', 'GAU-22/A 25 mm four-barrel, 181 rounds, in the left wing behind a door'], ['Crew', '1']],
-    ratings: { speed: 0.78, agility: 0.8, acceleration: 0.8, stability: 0.96 },
+    ratings: { speed: 0.8, agility: 0.8, acceleration: 0.8, stability: 0.96 },
     // Mach 1.6 against the others' Mach 2: a lower top speed; 9 g like the F-16 and F-22
-    flight: { cruise: 165, boost: 226, minSpeed: 78, maxSpeed: 238, accel: 0.55, bankMax: 1.18, bankRate: 3.0, turnGain: 2.4,
-      pitchMax: 0.62, pitchRate: 2.3, pullRate: 4.2, rollTime: 1.35, gMax: 9, gPull: 9.5, gMin: 3, takeoff: 70, stall: 60, hardTurn: 0.5 },
+    flight: { cruise: 165, minSpeed: 62, maxSpeed: 270, bankRate: 3.0, pitchMax: 0.62, pitchRate: 2.3, pullRate: 4.2, rollTime: 1.35, gMax: 9, takeoff: 70, approach: 76, hardTurn: 0.5 },
     // F135: 43,000 lb with afterburner (fact sheet); about 28,000 lb at military power. Wing area 460 sq ft.
     aero: { mass: 20000, S: 460 * FT2, Tmil: 28000 * LBF, Tab: 43000 * LBF, CD0: 0.021, K: 0.14, CLmax: 1.75, CLa: 4.2, Mcrit: 0.88, rollRate: 3.5, buffetG: 0.2, buffetHz: 9 },
     cockpit: 'f35', hud: { color: '#9ef0ff', ladder: 'hmd' }, sound: { engines: 1, whine: 1250, fan: 480, howl: 2250, roar: 1.3, starter: 'IPP' },   // F135: loud, with its intake howl
@@ -4806,9 +4808,8 @@ const AIRCRAFT = {
     engines: 'One Pratt & Whitney F100 or General Electric F110 turbofan with afterburner, 27,000 lb thrust (C/D)',
     specs: [['Length', '49 ft 5 in (14.8 m)'], ['Wingspan', '32 ft 8 in (9.8 m)'], ['Height', '16 ft (4.8 m)'], ['Max takeoff weight', '37,500 lb (16,875 kg)'],
       ['Speed', '1,500 mph (Mach 2 at altitude)'], ['Ceiling', 'Above 50,000 ft (15 km)'], ['Gun', 'M61A1 20 mm multibarrel, 500 rounds'], ['Crew', '1 (C), 2 (D)']],
-    ratings: { speed: 0.88, agility: 0.98, acceleration: 0.9, stability: 0.72 },
-    flight: { cruise: 170, boost: 258, minSpeed: 76, maxSpeed: 275, accel: 0.64, bankMax: 1.36, bankRate: 4.3, turnGain: 2.95,
-      pitchMax: 0.7, pitchRate: 3.0, pullRate: 4.8, rollTime: 0.92, gMax: 9, gPull: 9.5, gMin: 3, takeoff: 70, stall: 58, hardTurn: 0.65 },
+    ratings: { speed: 0.9, agility: 0.98, acceleration: 0.9, stability: 0.72 },
+    flight: { cruise: 170, minSpeed: 62, maxSpeed: 285, bankRate: 4.3, pitchMax: 0.7, pitchRate: 3.0, pullRate: 4.8, rollTime: 0.92, gMax: 9, takeoff: 70, approach: 72, hardTurn: 0.65 },
     // NASA TP-1538 reference geometry (S = 300 sq ft, span 30 ft); 27,000 lb thrust (fact sheet, C/D)
     aero: { mass: 12000, S: 300 * FT2, Tmil: 17000 * LBF, Tab: 27000 * LBF, CD0: 0.0175, K: 0.118, CLmax: 1.85, CLa: 4.6, Mcrit: 0.88, rollRate: 4.2, buffetG: 0.15, buffetHz: 10 },
     cockpit: 'f16', hud: { color: '#a8ffb6', ladder: 'classic' }, sound: { engines: 1, whine: 1750, fan: 600, howl: 0, roar: 1.0, starter: 'JFS' },     // jet fuel starter whine before light-off
@@ -4863,8 +4864,8 @@ const AIRCRAFT = {
     engines: 'Two General Electric F110-GE-129 turbofans with afterburners, 29,000 lb thrust each (ROKAF)',
     specs: [['Length', '19.4 m'], ['Wingspan', '13.1 m'], ['Height', '5.6 m'], ['Max takeoff weight', '36,742 kg'], ['Speed', 'Mach 2.5'],
       ['Payload', '10.5 t'], ['Gun', 'M61A1 20 mm, 500 rounds (F-15E), in the right wing root'], ['Weapons', 'AIM-120, AIM-9X, JDAM, Taurus KEPD 350, SLAM-ER'], ['Crew', '2']],
-    ratings: { speed: 0.95, agility: 0.8, acceleration: 0.92, stability: 0.88 },
-    flight: { cruise: 170, boost: 265, minSpeed: 82, maxSpeed: 290, bankRate: 3.2, pitchMax: 0.66, pitchRate: 2.6, pullRate: 4.4, rollTime: 1.2, gMax: 9, takeoff: 75, stall: 62, hardTurn: 0.55 },
+    ratings: { speed: 0.97, agility: 0.8, acceleration: 0.92, stability: 0.88 },
+    flight: { cruise: 170, minSpeed: 67, maxSpeed: 300, bankRate: 3.2, pitchMax: 0.66, pitchRate: 2.6, pullRate: 4.4, rollTime: 1.2, gMax: 9, takeoff: 75, approach: 78, hardTurn: 0.55 },
     // 608 sq ft wing; F110-GE-129: 29,000 lb with afterburner (ROKAF), about 17,000 lb at military power; CFTs add drag
     aero: { mass: 23000, S: 608 * FT2, Tmil: 2 * 17000 * LBF, Tab: 2 * 29000 * LBF, CD0: 0.024, K: 0.124, CLmax: 1.6, CLa: 4.3, Mcrit: 0.88, rollRate: 3.3, buffetG: 0.3, buffetHz: 7 },
     cockpit: 'f15k', hud: { color: '#a8ffb6', ladder: 'classic' }, sound: { engines: 2, detune: 1.006, whine: 1600, fan: 560, howl: 0, roar: 1.2, starter: 'JFS' },
@@ -4912,8 +4913,8 @@ const AIRCRAFT = {
     engines: 'Two afterburning turbofans, 44,000 lb total maximum thrust',
     specs: [['Length', '16.9 m'], ['Wingspan', '11.2 m'], ['Height', '4.7 m'], ['Max takeoff weight', '25,600 kg'], ['Speed', 'Mach 1.81'],
       ['Range', '2,900 km'], ['Payload', '7,700 kg'], ['Gun', 'M61A2 20 mm (General Dynamics OTS)'], ['Missiles', 'Meteor (semi-recessed), IRIS-T'], ['Crew', '1 (KF-21A), 2 (KF-21B)']],
-    ratings: { speed: 0.9, agility: 0.88, acceleration: 0.9, stability: 0.9 },
-    flight: { cruise: 172, boost: 268, minSpeed: 80, maxSpeed: 285, bankRate: 3.6, pitchMax: 0.68, pitchRate: 2.7, pullRate: 4.5, rollTime: 1.05, gMax: 9, takeoff: 72, stall: 60, hardTurn: 0.6 },
+    ratings: { speed: 0.86, agility: 0.88, acceleration: 0.9, stability: 0.9 },
+    flight: { cruise: 172, minSpeed: 64, maxSpeed: 280, bankRate: 3.6, pitchMax: 0.68, pitchRate: 2.7, pullRate: 4.5, rollTime: 1.05, gMax: 9, takeoff: 72, approach: 74, hardTurn: 0.6 },
     // 44,000 lb total thrust (government figures); wing area is not published: 46.5 m² is an estimate from the planform
     aero: { mass: 17500, S: 46.5, Tmil: 2 * 13000 * LBF, Tab: 44000 * LBF, CD0: 0.019, K: 0.14, CLmax: 1.7, CLa: 4.3, Mcrit: 0.9, rollRate: 3.8, buffetG: 0.15, buffetHz: 9 },
     cockpit: 'kf21', hud: { color: '#a8ffb6', ladder: 'classic' }, sound: { engines: 2, detune: 1.008, whine: 1700, fan: 600, howl: 0, roar: 1.1, starter: 'APU' },
@@ -4959,8 +4960,8 @@ const AIRCRAFT = {
     engines: 'One General Electric F404-GE-102 turbofan with afterburner, 17,700 lb thrust',
     specs: [['Length', '13.14 m'], ['Wingspan', '9.45 m'], ['Height', '4.82 m'], ['Max takeoff weight', '12,383 kg (26,929 lb)'], ['Speed', 'Mach 1.5'],
       ['Gun', '20 mm three-barrel, 205 rounds, behind the cockpit'], ['Weapons', 'AIM-9, AGM-65, JDAM'], ['Crew', '2']],
-    ratings: { speed: 0.72, agility: 0.86, acceleration: 0.74, stability: 0.86 },
-    flight: { cruise: 160, boost: 245, minSpeed: 72, maxSpeed: 255, bankRate: 4.0, pitchMax: 0.68, pitchRate: 2.9, pullRate: 4.6, rollTime: 0.95, gMax: 8, takeoff: 66, stall: 55, hardTurn: 0.6 },
+    ratings: { speed: 0.75, agility: 0.86, acceleration: 0.74, stability: 0.86 },
+    flight: { cruise: 160, minSpeed: 58, maxSpeed: 262, bankRate: 4.0, pitchMax: 0.68, pitchRate: 2.9, pullRate: 4.6, rollTime: 0.95, gMax: 8, takeoff: 66, approach: 70, hardTurn: 0.6 },
     // F404-GE-102: 17,700 lb with afterburner (KAI, ROKAF), about 11,000 lb dry; T-50 family wing 255.8 sq ft; +8 g
     aero: { mass: 9000, S: 255.8 * FT2, Tmil: 11000 * LBF, Tab: 17700 * LBF, CD0: 0.019, K: 0.094, CLmax: 1.6, CLa: 4.5, Mcrit: 0.88, rollRate: 4.4, buffetG: 0.2, buffetHz: 11 },
     cockpit: 'fa50', hud: { color: '#a8ffb6', ladder: 'classic' }, sound: { engines: 1, whine: 1650, fan: 620, howl: 0, roar: 0.95, starter: 'JFS' },
@@ -5396,7 +5397,8 @@ class Jet {
       const s = clamp(cmd.climb, -1, 1);
       nCmd = s >= 0 ? hold + s * (nUse - hold) : hold + s * (hold - Math.max(nLo, -2));
       if (hk > 0.05) nCmd = lerp(nCmd, nTop, hk);
-      if (this.p[1] > c.ceiling && this.d[1] > 0.02 && Math.abs(this.bank) < 1.4) nCmd = Math.min(nCmd, hold - 0.4);   // ceiling: ease the climb (not when inverted)
+      // ceiling: ease a shallow climb back to level (not a loop or a high-G pull, which must go over the top)
+      if (this.p[1] > c.ceiling && this.d[1] > 0.02 && this.d[1] < 0.42 && Math.abs(this.bank) < 1.4 && hk < 0.05) nCmd = Math.min(nCmd, hold - 0.4);
     }
     nCmd = clamp(nCmd, nLo, Math.min(nHi, nTop));
     // g onset: the flight controls ease the load on and off (about 12 g/s at most)
@@ -5405,7 +5407,7 @@ class Jet {
     // power; the afterburner (boost) adds reheat thrust; manual sets thrust straight from the lever.
     boost = boost && this.reheatOk;
     this.ab += ((boost && this.engine ? 1 : 0) - this.ab) * expk(boost ? 2.5 : 1.5, dt);
-    const brake = this.assist && !boost && this.speed > Math.min(c.maxSpeed, c.cruise * this.throttle / 0.72 + 25) ? 1 : 0;   // auto speed brake
+    const brake = this.assist && !boost && this.speed > Math.min(c.maxSpeed, c.cruise * this.throttle / 0.72 + (this.gear > 0.5 ? 5 : 25)) ? 1 : 0;   // auto speed brake (tight with the gear down)
     const extra = A.gearCD * this.gear + A.brakeCD * brake, aero = A.drag(V, h, this.n, extra);
     let Tcmd = 0;
     if (this.engine) {
@@ -5442,7 +5444,7 @@ class Jet {
     const floor = world.obstacle(this.p[0], this.p[2]) + (g > 0 ? c.floorLand : c.floorWater);
     const runway = this.onRunway(), wheel = world.surface(this.p[0], this.p[2]) + this.wheelHeight();
     if (runway && this.p[1] <= wheel + 0.4 && this.gear > 0.9 && this.speed < 112 && Math.abs(this.bank) < 0.25 && this.pitch > -0.16 && Math.abs(Math.sin(wrapA(this.yaw - runway.hdg))) < 0.18 && (this.protect || (this.speed*Math.sin(this.pitch)-this.sink > -4.5 && from[1]>=world.surface(from[0],from[2])+this.wheelHeight()-.4))) {
-      this.grounded = true; this.landed = true; this.p[1] = wheel; this.pitch = 0; this.bank = 0; if(this.assist)this.throttle = Math.min(this.throttle, 0.2);
+      this.grounded = true; this.landed = true; this.p[1] = wheel; this.pitch = 0; this.bank = 0; if(this.assist)this.throttle = 0;   // idle; assist brakes the roll-out
     } else if (this.protect && this.p[1] < floor && !(runway && this.gearTarget)) {
       this.p[1] = floor; if (this.pitch < 0.05) this.pitch = 0.05;
     } else if (this.protect && this.p[1] < wheel - 0.6) { this.p[1] = floor; this.pitch = 0.12; }
@@ -5473,21 +5475,42 @@ class Jet {
   groundStep(dt, cmd, boost, world) {
     const from=this.p.slice();
     this.gearTarget = 1; this.bank = 0; this.pitch = 0; this.rollT = -1; this.hard = 0;
-    const tgt = this.engine ? (boost ? this.cfg.boost : this.throttle * this.cfg.cruise / 0.72) : 0;
-    this.speed = Math.max(0, this.speed + clamp(tgt - this.speed, -24, 14 + this.cfg.accel * 12) * dt - (this.brakes ? 42 * dt : 0));
-    if (this.assist && !this.onRunway()) this.speed = Math.min(this.speed, 22);
+    this.speed = this.groundSpeed(dt, boost && this.reheatOk);
     this.yaw = wrapA(this.yaw + cmd.turn * dt * Math.min(this.speed / 9, 1) * (this.speed > 45 ? 0.12 : 0.8));
     const b = basisYPR(this.yaw, 0, 0);
     this.p = madd(this.p, b.F, this.speed * dt);
     this.p[1] = world.surface(this.p[0], this.p[2]) + this.wheelHeight();
     this.R = this.bR = b.R; this.U = this.bU = b.U; this.F = this.bF = b.F; this.rp = this.p.slice();
-    this.ab = lerp(this.ab, boost && this.engine ? 1 : 0, expk(2, dt));
+    this.ab = lerp(this.ab, boost && this.reheatOk && this.engine ? 1 : 0, expk(2, dt));
     if ((this.onRunway() || !this.assist) && this.speed >= this.cfg.takeoff && cmd.climb > 0.12) { this.grounded = false; this.landed = false; this.pitch = 0.12; this.p[1] += 1; }
     if(!this.protect){
       this.contact(from,world,false);
       if(Math.abs(this.p[1]-from[1])>1.4&&this.speed>12)this.hit({type:'terrain',p:this.p.slice()},'ROUGH GROUND IMPACT');
     }
     this._telemetry(dt, world);
+  }
+  // The ground roll: thrust against aerodynamic drag, rolling friction (μ 0.03) and the wheel brakes (anti-skid, about
+  // 0.35 g on a dry runway), with the published weight and thrust of the aero model. With assist the lever sets a
+  // target speed as in the air (the autothrottle), capped at taxi speed off the runway, and after a landing the
+  // assist brakes the roll-out while the lever is at idle; manual sets thrust straight from the lever.
+  groundSpeed(dt, burner) {
+    const A = this.aero, V = this.speed, h = this.p[1], G = 9.81, runway = this.onRunway();
+    const D = A.drag(Math.max(V, 1), h, 0, A.gearCD * this.gear).D, roll = 0.03 * A.W;
+    const health = (0.65 + this.health * 0.0035) * this.power, ab = burner ? 1 : 0;
+    let T = 0;
+    if (this.engine) {
+      if (this.assist && !burner) {
+        const Vt = Math.min(this.throttle * this.cfg.cruise / 0.72, runway ? Infinity : 22);
+        T = clamp(D + roll + A.mass * 0.8 * (Vt - V), A.mil(0, h), A.mil(1, h));
+      } else T = A.mil(this.assist ? 1 : this.throttle, h) + A.reheat(Math.max(ab, this.ab), h);
+      T *= health;
+    }
+    const autoBrake = this.assist && this.landed && this.throttle < 0.05 && V > 0.3;
+    const brake = this.brakes ? 0.35 * A.W : autoBrake ? 0.25 * A.W : 0;
+    const hold = roll + brake;   // friction and brakes oppose motion; standing still they hold up to that much thrust
+    let v = V > 0.05 ? V + (T - D - hold) / A.mass * dt : T > hold ? V + (T - hold) / A.mass * dt : 0;
+    if (this.assist && !runway) v = Math.min(v, 22);
+    return Math.max(0, v);
   }
   hit(contact,reason) {
     if(this.crash)return;this.crash={...contact,reason};this.health=0;
@@ -6986,17 +7009,17 @@ class CombatSystem extends GameSystem {
       let dest=a.home,turnLimit=S.turn;
       if(a.exit) { a.state='EGRESS';dest=a.exit;n.cfg.cruise=Math.max(n.cfg.cruise,160); }
       else if(a.route) { dest=CombatSystem.leg(a);a.state=a.team==='enemy'?'INBOUND':'ROUTE'; }
-      else if(a.follow) { const L=a.follow.jet;dest=add(L.p,add(mul(L.bR,a.slot[0]),mul(L.bF,a.slot[2])));dest[1]+=a.slot[1]||0;a.state='FORMATION';n.cfg.cruise=clamp(L.speed+dot(sub(dest,n.p),L.bF)*0.25,75,245); }
+      else if(a.follow) { dest=CombatSystem.slotAim(a,a.follow.jet,a.slot[0],a.slot[2],a.slot[1]||0);a.state='FORMATION';turnLimit=Math.max(turnLimit,1); }
       else if(a.team==='neutral') { a.state='CIVIL';dest=[a.home[0]+Math.sin(a.age*0.035)*350,a.home[1],a.home[2]+Math.cos(a.age*0.035)*350]; } else if(a.team==='friendly') {
-        a.state=this.command==='break'?'DISENGAGE':'FORMATION';
+        a.state=this.command==='break'?'DISENGAGE':'FORMATION';let slotted=false;
         if(a.role==='escort') { const route=[[8600,550,12200],[11000,550,13200],[7200,550,13300]]; dest=route[Math.floor(a.age/45)%route.length]; }
         else if((this.command==='engage'||a.engage) && this.enemies.length) {
           const foe=this.enemies.reduce((b,e)=>vlen(sub(e.jet.p,n.p))<vlen(sub(b.jet.p,n.p))?e:b); dest=foe.jet.p; a.state='ENGAGE';
           const d=sub(dest,n.p);
           if(vlen(d)<2200 && dot(norm(d),n.F)>0.9 && a.cooldown<0) { this.launchNpc(a,foe); a.cooldown=9; }
         } else if(this.command==='break')dest=madd(j.p,basisYPR(j.yaw+(this.entities.indexOf(a)%2?1:-1),0,0).F,900);
-        else { const i=this.entities.filter(e=>e.team==='friendly').indexOf(a); dest=add(j.p,add(mul(j.bR,(i%2?1:-1)*(70+35*i)),mul(j.bF,-100-40*i))); }
-        n.cfg.cruise=clamp(j.speed+(vlen(sub(dest,n.p))-120)*0.2,75,245);
+        else { const i=this.entities.filter(e=>e.team==='friendly').indexOf(a); dest=CombatSystem.slotAim(a,j,(i%2?1:-1)*(70+35*i),-100-40*i);turnLimit=Math.max(turnLimit,1);slotted=true; }
+        if(!slotted)n.cfg.cruise=clamp(j.speed+(vlen(sub(dest,n.p))-120)*0.2,75,n.cfg.maxSpeed);
       } else if(!a.exit&&!a.route) {
         const candidates=[j,...this.entities.filter(e=>e.team==='friendly'&&e.health>0)];
         const victim=candidates.reduce((best,e)=>vlen(sub((e.jet||e).p,n.p))<vlen(sub((best.jet||best).p,n.p))?e:best,j),v=victim.jet||victim;
@@ -7019,9 +7042,13 @@ class CombatSystem extends GameSystem {
       }
       const d=sub(dest,n.p),yaw=Math.atan2(d[0],-d[2]);
       const gain=a.team==='enemy'&&a.pursuit==='LEAD'&&vlen(d)<1200?7:2.5;   // tight tracking while pulling lead for a gun shot
-      let cmd={turn:clamp(wrapA(yaw-n.yaw)*gain,-turnLimit,turnLimit),climb:clamp(Math.atan2(d[1],Math.hypot(d[0],d[2]))/n.cfg.pitchMax,-0.9,0.9)};   // point the nose at the aim point's real elevation
+      // a wingman matches the leader's turn rate and corrects toward its slot on top of that (converted to the load
+      // factor the lateral stick asks for); it pulls a high-G turn when that is more than an ordinary turn gives
+      let want=wrapA(yaw-n.yaw)*gain;
+      n.hardInput=a.state==='FORMATION'&&Math.abs(want)>turnLimit;
+      let cmd={turn:clamp(want,-turnLimit,turnLimit),climb:clamp(Math.atan2(d[1],Math.hypot(d[0],d[2]))/n.cfg.pitchMax,-0.9,0.9)};   // point the nose at the aim point's real elevation
       if(n.p[0]<1000||n.p[0]>15300||n.p[2]<1000||n.p[2]>15300)cmd.turn=clamp(wrapA(Math.atan2(8000-n.p[0],n.p[2]-8000)-n.yaw)*2,-1,1);
-      n.update(dt,cmd,false,g.world);
+      n.update(dt,cmd,a.team!=='enemy'&&n.cfg.cruise>n.speed+25,g.world);   // a friendly lights the burner to catch up
       if(a.salvo?.left>0)this._salvo(n,a,a.salvo,dt);
       if(a.team==='enemy'){a.gunCool=(a.gunCool||0)-dt;a.burst=Math.max(0,(a.burst||0)-dt);g.guns.trigger(n,'enemy',a.burst>0&&n.health>0&&!a.exit,dt,Infinity,S.spread);}
       DamageSmoke.emit(g,n,dt);
@@ -7033,6 +7060,16 @@ class CombatSystem extends GameSystem {
     else if(!g.session?.def){const cap=j.def.weapons.cannon;this.gunIdle=(this.gunIdle||0)+dt;if(this.gunIdle>1.5&&this.ammo<cap)this.ammo=Math.min(cap,this.ammo+Math.max(1,Math.round(cap*dt/2.5)));}
     this.incoming=g.missiles.flying.some(m=>m.owner==='enemy'&&m.track===j);
     if(this.incoming && Math.floor(g.time*2)!==Math.floor((g.time-dt)*2))g.audio.blip(400,0.08);
+  }
+  // Flying a slot on a leader L (side, back, up in metres in the leader's frame): aim where the slot will be a moment
+  // from now, so a turning slot is led rather than chased, and set the speed from how far ahead (or behind) the slot
+  // lies along the leader's heading, so a wingman that overshoots eases off instead of speeding up.
+  static slotAim(a, L, side, back, up = 0) {
+    const n = a.jet, slot = add(L.p, add(mul(L.bR, side), add(mul(L.bF, back), [0, up, 0])));
+    const gap = sub(slot, n.p), along = dot(gap, L.bF), lead = clamp(vlen(gap) / Math.max(n.speed, 50), 0.3, 1.2);   // look ahead at most 1.2 s: further out, a turning leader's tangent leaves its path
+    n.cfg.cruise = clamp(L.speed + clamp(along * 0.3, -45, 60), Math.max(60, n.cfg.minSpeed), n.cfg.maxSpeed);
+    a.state = 'FORMATION'; a.leaderJet = L;
+    return madd(slot, L.bF, L.speed * lead);
   }
   // a routed aircraft's next point: legs advance within legR (default 450 m); a loop starts over, the last leg sets arrived
   static leg(a) {
@@ -7130,6 +7167,37 @@ class CraterSystem extends GameSystem {
 // Arcade airfield workflow. L is optional taxi/recovery guidance; manual flight remains available.
 // Runway 09: threshold at x0, touchdown aim point 1,000 ft (about 300 m) past it, a 3 degree glide slope.
 const RWY09 = { x0: 2850, x1: 5850, z: 8300, aim: 3150, gs: Math.tan(3 * DEG) };
+// A guided approach to the home runway: 09 (landing east) or 27 (landing west); the guide flies 09, because the
+// final for 27 passes over Yeouido's towers (the 63 Building, Parc.1 and IFC stand far above its glide slope). Points
+// are named by their distance before the touchdown aim point (300 m past the threshold) on the 3 degree glide slope.
+// The approach side of 09 is only ~2 km from the map's edge, so the pattern is a fighter's: a downwind leg beside
+// the runway, a tight half-circle base turn (radius 600 m, about 50 degrees of bank) and a 1.65 km final.
+class ApproachPlan {
+  constructor(dir, world) {
+    this.dir = dir; this.name = dir > 0 ? '09' : '27'; this.z = RWY09.z; this.hdg = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    this.threshold = dir > 0 ? RWY09.x0 : RWY09.x1; this.aim = this.threshold + dir * 300; this.h = world.surface(this.aim, this.z);
+  }
+  s(x) { return (x - this.aim) * this.dir; }                          // along the final: negative before the aim point
+  slope(x) { return this.h + Math.max(0, -this.s(x)) * RWY09.gs; }   // the glide-slope height over x
+  at(d, up = 0, side = 0) { const x = this.aim - this.dir * d; return [x, this.slope(x) + up, this.z + side]; }
+  // can it be flown straight in from p (well out, pointed roughly down the final, inside the approach cone)?
+  straightIn(p, yaw) { const s = this.s(p[0]); return s < -900 && Math.cos(wrapA(yaw - this.hdg)) > 0.55 && Math.abs(p[2] - this.z) < 200 - 0.5 * s; }
+  // the points from here to touchdown, and the index of the intercept point (from there on: approach speed, gear down)
+  route(p, yaw) {
+    const FIN = 1650, R = 600, IF = this.at(FIN, 5), FIX = this.at(1100), AIM = [this.aim, this.h, this.z];
+    const inMap = q => q[0] > 800 && q[0] < CFG.world.TILE - 800;
+    // straight in: down to near the slope first, then slow down in almost level flight to the intercept point
+    if (this.straightIn(p, yaw)) { const ahead = [this.at(2900, 40), IF, FIX, AIM].filter(q => inMap(q) && this.s(q[0]) > this.s(p[0]) + 150); return { pts: ahead, final: Math.max(0, ahead.length - 3) }; }
+    // the pattern: downwind abeam the runway, then a half-circle base turn that descends onto the slope
+    const side = p[2] >= this.z ? 1 : -1, cx = this.aim - this.dir * FIN, cz = this.z + side * R, top = this.slope(cx) + 150, low = this.slope(cx) + 10, pts = [];
+    pts.push([this.aim + this.dir * 600, top, this.z + side * 2 * R]);
+    for (let k = 0; k <= 5; k++) { const a = Math.PI * k / 5; pts.push([cx - this.dir * R * Math.sin(a), lerp(top, low, k / 5), cz + side * R * Math.cos(a)]); }
+    const first = Math.max(0, pts.findIndex(q => this.s(q[0]) < this.s(p[0]) - 300));   // the first downwind point not behind the jet
+    const out = pts.slice(first); out.push(IF, FIX, AIM);
+    return { pts: out, final: out.length - 3 };
+  }
+  static choose(j, world) { return new ApproachPlan(1, world); }
+}
 class FlightOperations extends GameSystem {
   constructor(g) { super();this.g=g;this.guide=false;this.route=[];this.index=0;this.recovered=false;this.phase='AIRBORNE'; }
   reset(start) {
@@ -7139,20 +7207,22 @@ class FlightOperations extends GameSystem {
     j.teleport([x,start==='airborne'?450:w.surface(x,z)+j.wheelHeight(),z],yaw);
     j.grounded=start!=='airborne'; j.engine=!j.grounded;j.throttle=j.grounded?0:0.72;j.speed=j.grounded?0:j.cfg.cruise;j.gear=j.gearTarget=j.grounded?1:0;j.health=100;j.landed=false;j.crash=null;j.sink=0;
     const b=basisYPR(yaw,0,0);j.R=j.bR=b.R;j.U=j.bU=b.U;j.F=j.bF=b.F;j.vel=mul(b.F,j.speed);j.trim();
-    this.phase=j.grounded?'ENGINE OFF':'AIRBORNE';this.guide=false;this.route=[];this.index=0;this.recovered=false;this.turned=null;
+    this.phase=j.grounded?'ENGINE OFF':'AIRBORNE';this.guide=false;this.route=[];this.index=0;this.recovered=false;this.turned=null;this.goAround=null;this.approach=null;
   }
   toggle() {
     if(!this.g.jet.assist){this.guide=false;this.g.combat.message('FLIGHT ASSIST OFF - MANUAL CONTROL');return;}
-    this.guide=!this.guide;this.index=0;
+    this.guide=!this.guide;this.index=0;this.goAround=null;
     if(!this.guide){this.g.combat.message('GUIDANCE OFF');return;}
     const j=this.g.jet;
     // taxi: along the taxiway, up the first link to the runway edge, then line up on the centre line
     if(j.grounded&&!j.landed) { this.route=[[j.p[0],8490],[3000,8490],[3000,8326],[3400,RWY09.z]];this.phase='TAXI';if(j.onRunway()){this.route=[[j.p[0],RWY09.z],[j.p[0],RWY09.z],[j.p[0],RWY09.z],[j.p[0]+500,RWY09.z]];this.index=3;} }
     // recovery: an intercept point, the final approach fix on the 3 degree glide slope, then the ILS-style final
-    else { const h=this.g.world.surface(RWY09.aim,RWY09.z);this.route=[[1000,h+190,RWY09.z],[1700,h+(RWY09.aim-1700)*RWY09.gs,RWY09.z],[RWY09.aim,h,RWY09.z]];this.phase='RETURN'; }
-    this.g.combat.message(this.phase==='TAXI'?'TAXI GUIDE - '+this.g.key('engine')+' START ENGINE':'RECOVERY GUIDE - RUNWAY 09');
+    // (the intercept point sits on the glide slope, so the jet slows down in level flight and never dives onto it)
+    else this.plan(ApproachPlan.choose(j,this.g.world));
+    this.g.combat.message(this.phase==='TAXI'?'TAXI GUIDE - '+this.g.key('engine')+' START ENGINE':'RECOVERY GUIDE - RUNWAY '+this.approach.name);
     this.g.auto=false;this.g.ui.autopilot(false);
   }
+  plan(approach) { const r=approach.route(this.g.jet.p,this.g.jet.yaw);this.approach=approach;this.route=r.pts;this.finalAt=r.final;this.index=0;this.phase='RETURN';this.parkRoute=undefined; }
   command(dt,cmd) {
     const g=this.g,j=g.jet,c=g.controls;
     j.throttle=clamp(j.throttle+dt*0.28*((c.throttleUp?1:0)-(c.throttleDown?1:0)),0,1);j.brakes=c.brakes;
@@ -7172,39 +7242,57 @@ class FlightOperations extends GameSystem {
     if(this.phase==='TAXI') {this.guide=false;this.phase='AIRBORNE';j.gearTarget=0;j.throttle=0.72;g.combat.message('AIRBORNE - YOU HAVE CONTROL');return {turn:0,climb:0.5};}
     if(j.grounded && j.landed) {
       this.phase='PARKING';
-      if(this.parkRoute===undefined)this.parkRoute=[[Math.max(3200,Math.min(5400,j.p[0]+100)),8300],[4400,8300],[4400,8490],[4340,8490],[4340,8620]];
+      if(this.parkRoute===undefined)this.parkRoute=[[Math.max(3200,Math.min(5400,j.p[0]+100*(Math.sin(j.yaw)>=0?1:-1))),8300],[4400,8300],[4400,8490],[4340,8490],[4340,8620]];
       if(j.speed>12){j.throttle=0;j.brakes=true;return {turn:0,climb:0};}
       const q=this.parkRoute[0],d=[q[0]-j.p[0],0,q[1]-j.p[2]];
       if(vlen(d)<14){this.parkRoute.shift();if(!this.parkRoute.length){j.throttle=0;j.brakes=true;this.guide=false;return {turn:0,climb:0};}}
       j.throttle=0.055;
       return {turn:clamp(wrapA(Math.atan2(d[0],-d[2])-j.yaw)*3,-1,1),climb:0};
     }
-    const q=this.route[Math.min(this.index,2)], d=sub(q,j.p),dist=Math.hypot(d[0],d[2]);
-    if(dist<170 && this.index<2)this.index++;
-    const aligned=Math.abs(j.p[2]-RWY09.z)<50 && Math.abs(wrapA(j.yaw-Math.PI/2))<0.12;
-    if(this.index>=1&&!aligned && j.p[0]>2600){this.index=0;this.phase='GO AROUND';}
-    j.gearTarget=this.index>0?1:0;j.throttle=0.72*(this.index===0?0.85*j.cfg.cruise:j.cfg.approach??j.cfg.takeoff*1.1)/j.cfg.cruise;   // the lever sets the speed: downwind, then approach speed
-    if(this.index<2){const pitch=Math.atan2(d[1],Math.max(dist,120));return {turn:clamp(wrapA(Math.atan2(d[0],-d[2])-j.yaw)*2.2,-0.9,0.9),climb:clamp(pitch/j.cfg.pitchMax,-0.5,0.5)};}
+    const vApp=j.cfg.approach??j.cfg.takeoff*1.05, A=this.approach||(this.approach=ApproachPlan.choose(j,g.world)), steer=(q,pitchLim=0.5)=>{const d=sub(q,j.p),dist=Math.hypot(d[0],d[2]);return {turn:clamp(wrapA(Math.atan2(d[0],-d[2])-j.yaw)*2.2,-0.9,0.9),climb:clamp(Math.atan2(d[1],Math.max(dist,120))/j.cfg.pitchMax,-0.4,pitchLim)};};
+    // go-around: climb out along the runway, then plan a new approach from wherever that leaves the jet
+    if(this.goAround){
+      const along=(j.p[0]-this.goAround[0])*A.dir;
+      if(along>0){this.goAround=null;this.plan(ApproachPlan.choose(j,g.world));g.combat.message('RECOVERY GUIDE - RUNWAY '+this.approach.name);}
+      else{this.phase='GO AROUND';j.gearTarget=0;j.throttle=0.72*1.4*vApp/j.cfg.cruise;return steer(this.goAround);}
+    }
+    if(!this.route.length)this.plan(A);
+    if(this.index>=this.route.length)this.index=this.route.length-1;
+    const q=this.route[this.index],d=sub(q,j.p),dist=Math.hypot(d[0],d[2]),last=this.index>=this.route.length-1;
+    if(!last&&dist<(this.index<this.finalAt?260:170))this.index++;
+    const onFinal=this.index>=this.route.length-1,lat=j.p[2]-A.z,aligned=Math.abs(lat)<50&&Math.abs(wrapA(j.yaw-A.hdg))<0.12;
+    const goAround=why=>{this.goAround=[A.threshold+A.dir*3000,A.h+350,A.z];g.combat.message('GO AROUND - '+why);return {turn:0,climb:0.4};};
+    // past the final approach fix: not lined up near the threshold, or unstable (much too fast, or well above the slope)
+    if(onFinal&&!aligned&&A.s(j.p[0])>-550)return goAround('NOT ALIGNED');
+    if(onFinal&&A.s(j.p[0])>-1100&&A.s(j.p[0])<-300&&(j.speed>vApp*1.45||j.p[1]-A.slope(j.p[0])>60))return goAround('UNSTABLE APPROACH');
+    // the lever sets the speed: 1.15 x approach speed round the pattern, approach speed from the intercept point; the gear
+    // comes down once the jet is slow enough (and the speed brake holds the speed with it down)
+    const inbound=this.index>=this.finalAt;
+    j.gearTarget=inbound||j.speed<vApp*1.45?1:0;j.throttle=0.72*(inbound?vApp:1.15*vApp)/j.cfg.cruise;
+    if(!onFinal)return steer(q);
     // final: localizer (steer onto the centre line) and glide slope to the aim point, then a flare
     this.phase='FINAL';
-    const ground=g.world.surface(j.p[0],RWY09.z)+j.wheelHeight(),agl=j.p[1]-ground;
-    const gsAlt=ground+Math.max(0,RWY09.aim-j.p[0])*RWY09.gs;
+    // the glide slope is fixed geometry from the runway (like an ILS), not the terrain under the jet; the flare uses
+    // the real height above the ground
+    const agl=j.p[1]-(g.world.surface(j.p[0],j.p[2])+j.wheelHeight()),gsAlt=A.slope(j.p[0])+j.wheelHeight();
     let vs=-j.speed*RWY09.gs+(gsAlt-j.p[1])*0.6;
     if(agl<9)vs=Math.max(vs,-0.35*agl-0.6);   // flare: arrest the sink rate over the last few metres
-    const yaw=Math.PI/2-clamp((j.p[2]-RWY09.z)*0.006,-0.3,0.3);
+    const yaw=A.hdg-A.dir*clamp(lat*0.006,-0.3,0.3);
     return {turn:clamp(wrapA(yaw-j.yaw)*2.6,-0.9,0.9),climb:clamp(Math.atan2(vs,j.speed)/j.cfg.pitchMax,-0.5,0.5)};
   }
-  // ILS deviations for runway 09 in dots (2 dots = full scale), or null away from the approach:
-  // localizer full scale 2.5 deg about the far end, glide slope 0.7 deg about the 3 degree path to the aim point
+  // ILS deviations in dots (2 dots = full scale) for the runway end the jet is heading for (09 or 27), or null away
+  // from an approach: localizer full scale 2.5 deg about the far end, glide slope 0.7 deg about the 3 degree path
   static ils(j, w) {
-    const toLoc = RWY09.x1 + 300 - j.p[0], toAim = RWY09.aim - j.p[0];
-    if (!j.gearTarget || j.grounded || toLoc < 0 || Math.abs(wrapA(j.yaw - Math.PI / 2)) > 0.9 || Math.abs(j.p[2] - RWY09.z) > 2500) return null;
-    const loc = Math.atan2(j.p[2] - RWY09.z, toLoc) / DEG / 1.25;
-    const agl = j.p[1] - w.surface(RWY09.aim, RWY09.z);
-    const gs = toAim > 30 ? (Math.atan2(agl, toAim) / DEG - 3) / 0.35 : 0;
-    return { loc: clamp(loc, -2.5, 2.5), gs: clamp(gs, -2.5, 2.5) };
+    if (!j.gearTarget || j.grounded || Math.abs(j.p[2] - RWY09.z) > 2500) return null;
+    const dir = Math.abs(wrapA(j.yaw - Math.PI / 2)) < 0.9 ? 1 : Math.abs(wrapA(j.yaw + Math.PI / 2)) < 0.9 ? -1 : 0;
+    if (!dir) return null;
+    const A = new ApproachPlan(dir, w), far = dir > 0 ? RWY09.x1 : RWY09.x0, toLoc = (far + dir * 300 - j.p[0]) * dir, toAim = -A.s(j.p[0]);
+    if (toLoc < 0) return null;
+    const loc = dir * Math.atan2(j.p[2] - RWY09.z, toLoc) / DEG / 1.25;
+    const gs = toAim > 30 ? (Math.atan2(j.p[1] - A.h, toAim) / DEG - 3) / 0.35 : 0;
+    return { loc: clamp(loc, -2.5, 2.5), gs: clamp(gs, -2.5, 2.5), name: A.name };
   }
-  shift(dx,dz) { for(const p of [...this.route,...(this.parkRoute||[])]){p[0]+=dx;p[p.length-1]+=dz;} }
+  shift(dx,dz) { for(const p of [...this.route,...(this.parkRoute||[]),...(this.goAround?[this.goAround]:[])]){p[0]+=dx;p[p.length-1]+=dz;} }
   update(dt,g) {
     const j=g.jet;
     const was=this.recovered;
@@ -7696,7 +7784,7 @@ class MissionSession {
     if(m.identify)a.push({text:'Identify UNKNOWN-1 within 700 m',done:this.identified});
     if(m.escort)a.push({text:`Escort COAST-1 ${Math.floor(this.escortTime)}/35 sec`,done:this.escortTime>=35});
     if((m.enemies||this.extra||m.range))a.push({text:m.range?'Destroy three marked range targets':'Intercept all designated aggressors',done:b.enemies.length===0});
-    a.push({text:'Land on runway 09 and park on the apron',done:this.app.game.ops.recovered});
+    a.push({text:'Land at Seohan and park on the apron',done:this.app.game.ops.recovered});
     return a;
   }
   update(dt) {
@@ -9915,7 +10003,7 @@ class Hud {
     const k = 12, lx = Math.round(x - d.loc * k), gy = Math.round(y - d.gs * k);
     for (let i = -2; i <= 2; i++) { if (i) { pc.pset(x + i * k, y + 30, H); pc.pset(x - 30, y + i * k, H); } }
     pc.vline(lx, y - 24, y + 24, H); pc.hline(x - 24, x + 24, gy, H);
-    pc.text('ILS 09', x - 30, y + 36, H);
+    pc.text('ILS ' + (d.name || '09'), x - 30, y + 36, H);
   }
   draw(pc, c) {
     // draw twice: a dark 1px shadow pass, then the green symbology on top
@@ -10661,11 +10749,12 @@ function registerCoreScreens(menu, app) {
   menu.register('main', () => {
     const card=m=>h('button',{type:'button',class:'mbtn mode-card',onclick:()=>m.open()},m.label,h('span',{class:'note'},m.note));
     return h('div',{class:'scr main-screen'},
-      h('header',{class:'main-heading'},h('p',{class:'eyebrow'},'SEOUL AIR OPERATIONS'),h('h1',{class:'mtitle'},'KOREAN TOPGUN'),h('p',{class:'msub'},'KOREAN URBAN AIR COMBAT & FLIGHT SIMULATION')),
-      h('div',{class:'main-body'},h('section',{class:'main-modes'},h('p',{class:'mlabel'},'Choose your flight'),h('div',{class:'mode-grid'},menu.modes.filter(m=>m.order<=6).map(card))),
+      h('div',{class:'main-top'},
+        h('header',{class:'main-heading'},h('p',{class:'eyebrow'},'SEOUL AIR OPERATIONS'),h('h1',{class:'mtitle'},'KOREAN TOPGUN'),h('p',{class:'msub'},'KOREAN URBAN AIR COMBAT & FLIGHT SIMULATION')),
         h('aside',{class:'main-aside'},h('p',{class:'mlabel'},'READY FOR DEPARTURE'),h('h2',{class:'mh'},AIRCRAFT[app.save.data.selected.aircraft]?.designation||'F-16'),h('p',{class:'brief'},'Start with Free Flight to explore at your own pace. Select your aircraft and departure point before launch.'),
           h('p',{class:'hint'},'Flying on a MacBook? Choose the Trackpad preset in Controls.'))),
-      h('footer',{class:'menu-footer'},h('div',{class:'row'},menu.modes.filter(m=>m.order>6).map(card)),h('span',{class:'hint'},'Progress & settings saved in this browser · Map data © OpenStreetMap contributors (ODbL)')));
+      h('div',{class:'main-body'},h('section',{class:'main-modes'},h('p',{class:'mlabel'},'Choose your flight'),h('div',{class:'mode-grid'},menu.modes.filter(m=>m.order<=6).map(card)))),
+      h('footer',{class:'menu-footer'},h('div',{class:'util-row'},menu.modes.filter(m=>m.order>6).map(card)),h('span',{class:'hint'},'Progress & settings saved in this browser · Map data © OpenStreetMap contributors (ODbL)')));
   });
 
   // aircraft selection hangar; next(aircraftId, liveryId) continues the flow
@@ -10790,7 +10879,7 @@ function registerModeScreens(menu,app) {
   menu.register('briefing',(m,c)=>screen(c?.name||m.title,h('div',{class:'panel scroll',style:'max-width:850px'},
     h('p',{class:'mlabel'},m.area),h('p',{class:'brief'},m.brief),
     h('h2',{class:'mh'},'FLIGHT ORDERS'),h('ul',{class:'obj'},
-      h('li',{},'Launch, complete designated objectives, return to runway 09, taxi to the apron and stop.'),
+      h('li',{},'Launch, complete designated objectives, land back at Seohan (runway 09 or 27), taxi to the apron and stop.'),
       h('li',{},'Failure: aircraft destroyed, time expired, or escort lost.'),h('li',{},`Time available: ${Math.round(m.limit*(app.save.settings.difficulty==='easy'?1.4:app.save.settings.difficulty==='hard'?0.85:1)/60)} minutes.`),
       h('li',{},'Secondary: preserve your aircraft and all wingmen for bonus points.')),
     h('p',{class:'brief'},`${app.input.label('engine')} starts the engine. ${app.input.label('throttleUp')} / ${app.input.label('throttleDown')} changes throttle. Move the pointer above centre or use ${app.input.label('climb')} to rotate. ${app.input.label('gear')} operates landing gear. ${app.input.label('approach')} toggles taxi / recovery guidance. ${app.input.label('brakes')} applies wheel brakes.`),
@@ -10806,8 +10895,8 @@ function registerModeScreens(menu,app) {
       h('div',{class:'menu-footer'},button('MAIN MENU',back),button('RETRY SORTIE',session.restart),next&&r.success?button('NEXT OPERATION',()=>briefing(MISSIONS.find(m=>m.id===next.mission),next)):null));
   });
   menu.register('preview',id=>screen(AIRCRAFT[id].designation+' COCKPIT',h('p',{class:'hint'},'Live flight instruments · Space cycles views after launch'),h('div',{class:'grow'}),button('BACK TO HANGAR',()=>{app.preview=false;menu.show('select','AIRCRAFT INSPECTION',null,back);} )));
-  for(const [id,label,note] of [['free','FREE FLIGHT','Explore the Korean-inspired metropolitan region'],['combat','AIR COMBAT','Fictional adversaries · missiles · cannon'],['missions','MISSIONS','Seven complete flight operations'],['campaign','CAMPAIGN','Six connected operations · saved progression'],['formation','FORMATION FLIGHT','Fly and command your wingmen']])menu.addMode({order:menu.modes.length,label,note,open:()=>['missions','campaign'].includes(id)?menu.show(id):menu.show('setup',id)});
-  menu.addMode({order:6,label:'AIRCRAFT INSPECTION',note:'Three aircraft · turntable · cockpit preview',open:()=>menu.show('select','AIRCRAFT INSPECTION',null,back)});
+  for(const [id,label,note] of [['free','FREE FLIGHT','Explore Seoul · radio taskings'],['combat','AIR COMBAT','Fictional aggressors · missiles · gun'],['missions','MISSIONS','Seven complete flight operations'],['campaign','CAMPAIGN','Six linked operations · saved progress'],['formation','FORMATION FLIGHT','Fly and command your wingmen']])menu.addMode({order:menu.modes.length,label,note,open:()=>['missions','campaign'].includes(id)?menu.show(id):menu.show('setup',id)});
+  menu.addMode({order:6,label:'AIRCRAFT INSPECTION',note:'Six aircraft · turntable · cockpit',open:()=>menu.show('select','AIRCRAFT INSPECTION',null,back)});
   menu.register('logbook',()=>{
     const C=app.game.director.career,c=C.data,next=C.nextRank,st=c.stats,rec=c.records;
     const rows=[['Rank',C.rank.name],['Experience',c.xp+' XP'+(next?` · ${next.xp-c.xp} to ${next.name}`:'')],['Taskings offered',st.offered],['Accepted / declined',`${st.accepted} / ${st.declined}`],['Completed / failed / cancelled',`${st.completed} / ${st.failed} / ${st.abandoned}`],
@@ -10820,8 +10909,8 @@ function registerModeScreens(menu,app) {
       button('BACK',back));
   });
   menu.addMode({order:6.2,label:'PILOT LOGBOOK',note:'Rank · medals · records',open:()=>menu.show('logbook')});
-  menu.addMode({order:6.5,label:'CONTROLS',note:'MacBook preset · rebind keys · flight guide',open:()=>menu.show('controls',back)});
-  menu.addMode({order:7,label:'SETTINGS',note:'Graphics · controls · audio · environment',open:()=>menu.show('settings',back)});
+  menu.addMode({order:6.5,label:'CONTROLS',note:'MacBook preset · keys',open:()=>menu.show('controls',back)});
+  menu.addMode({order:7,label:'SETTINGS',note:'Graphics · audio · radio',open:()=>menu.show('settings',back)});
 }
 function registerControlScreen(menu,app) {
   menu.register('controls',back=>{
