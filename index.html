@@ -13127,6 +13127,73 @@ class BorderWatch extends GameSystem {
   }
 }
 // =====================================================================
+// QUICK REACTION ALERT — Melbourne's air force answers an intruder. When the player crosses into the Melbourne ADIZ
+// (bus 'border:crossed') BASTION orders a pair of KITE fighters up from the nearest Melbourne air base; a second pair
+// follows when the player enters Melbourne's airspace. Ground control (GCI) keeps vectoring them: their "home" is the
+// player's position, so they fly to the intruder and fight with the normal combat AI once they see it. When the
+// player has been back in the KADIZ for a while the survivors are sent home (retired).
+// The fighters appear airborne over the runway, climbing out: aircraft on the ground cannot take off yet.
+// =====================================================================
+class QuickReactionAlert extends GameSystem {
+  static MAX_UP = 4;          // fighters in the air at once
+  static DELAY = [18, 45];    // seconds from the call to the climb-out (ADIZ, airspace)
+  static COOLDOWN = 150;      // seconds before the same level can scramble again
+  constructor(g) {
+    super(); this.g = g; this.reset();
+    g.bus.on('border:crossed', e => this._crossed(e));
+  }
+  reset() { this.pending = []; this.up = []; this.cool = [0, 0, 0]; this.gci = 0; this.clear = 0; this.clock = 0; }
+  // the nearest hostile region's air base (runway position in world metres)
+  _base(p) {
+    let best = null;
+    for (const r of this.g.world.regions) {
+      if (!r.hostile) continue;
+      for (const w of r.data?.runways || []) {
+        const x = r.origin[0] + w.x, z = r.origin[1] + w.z, d = Math.hypot(x - p[0], z - p[2]);
+        if (!best || d < best.d) best = { x, z, hdg: w.hdg, field: w.field, d };
+      }
+    }
+    return best;
+  }
+  _crossed(e) {
+    const g = this.g, P = RADIO_CAST.player.call, radio = g.director?.radio;
+    if (e.to === 0) return;
+    if (this.cool[e.to] > 0 || this.up.filter(a => a.health > 0).length + this.pending.length * 2 >= QuickReactionAlert.MAX_UP) return;
+    this.cool[e.to] = QuickReactionAlert.COOLDOWN;
+    const delay = QuickReactionAlert.DELAY[e.to - 1];
+    this.pending.push({ t: delay, level: e.to });
+    if (e.to === 1) radio?.say('bastion', 'Melbourne control, intruder bearing east over the water. Alert pair, scramble. Intercept and identify.', true);
+    else radio?.say('bastion', 'Alert pair airborne. Intruder in our airspace, weapons free once identified.', true);
+    if (e.to === 1) radio?.say('watch', `${P}, WATCHTOWER. They are launching fighters. Turn back, or be ready.`, true);
+  }
+  _launch(level) {
+    const g = this.g, j = g.jet, b = this._base(j.p); if (!b) return;
+    const diff = g.session?.difficulty || 'normal', skill = SKILLS[diff] || SKILLS.normal;
+    for (let k = 0; k < 2; k++) {
+      const u = [Math.sin(b.hdg), 0, -Math.cos(b.hdg)], side = k ? 1 : -1;
+      const p = [b.x + u[0] * (200 + k * 150) + -u[2] * 45 * side, 0, b.z + u[2] * (200 + k * 150) + u[0] * 45 * side];
+      p[1] = g.world.surface(p[0], p[2]) + 260 + k * 40;
+      const n = this.up.length + 1;
+      const a = Object.assign(g.combat.spawn('enemy', p), { id: 'KITE ' + n, skill, home: j.p.slice(), cooldown: 8 + k * 2 });
+      a.jet.yaw = b.hdg; a.jet.cfg.cruise = Math.max(a.jet.cfg.cruise || 0, 200);
+      a.qra = true; this.up.push(a);
+    }
+  }
+  update(dt, g) {
+    const j = g.jet; if (!j) return;
+    for (let i = 0; i < 3; i++) if (this.cool[i] > 0) this.cool[i] -= dt;
+    for (const q of this.pending) q.t -= dt;
+    const due = this.pending.filter(q => q.t <= 0); this.pending = this.pending.filter(q => q.t > 0);
+    for (const q of due) this._launch(q.level);
+    this.up = this.up.filter(a => a.health > 0 && g.combat.entities.includes(a));
+    this.gci -= dt; this.clock += dt;
+    if (this.gci <= 0) { this.gci = 1.5; for (const a of this.up) if (!a.exit) a.home = j.p.slice(); }   // vector them to the intruder
+    // the intruder went home: no new scrambles are pending, and the fighters return after a while
+    if (this.g.border?.level === 0) { this.clear += dt; this.pending = []; if (this.clear > 40) { for (const a of this.up) g.director?.retire(a); this.up = []; } }
+    else this.clear = 0;
+  }
+}
+// =====================================================================
 // FORMATION FLIGHT — a four-ship of the player's own type (same type, same paint), close enough to see.
 //   WING (player is DUSK 2): DUSK LEAD flies a loop over the river and the towers and calls formation changes;
 //     DUSK 3 and 4 hold their slots; the player holds the left (or called) slot. Score = time in position.
@@ -16719,7 +16786,7 @@ class Game {
     bus.on('region:ready', e => addLines(world.region(e.id)));
     this.setAircraft('f16');
     this.structures=new StructureSystem(this);this.craters=new CraterSystem(this);this.combat = new CombatSystem(this);this.ops = new FlightOperations(this);
-    this.ejection=new EjectionSystem(this);this.traffic=new TrafficSystem(this);this.sites=new MilitarySites(this);this.parked=new ParkedAircraft(this);this.director=new MissionDirector(this);this.ground=new GroundForceSystem(this);this.battlefield=new BattlefieldState();this.cargo=new CargoSystem(this);this.border=new BorderWatch(this);this.systems.unshift(this.combat,this.structures,this.craters);this.systems.push(this.ground,this.cargo,this.ops,this.sites,this.parked,this.traffic,this.ejection,this.director,this.border);
+    this.ejection=new EjectionSystem(this);this.traffic=new TrafficSystem(this);this.sites=new MilitarySites(this);this.parked=new ParkedAircraft(this);this.director=new MissionDirector(this);this.ground=new GroundForceSystem(this);this.battlefield=new BattlefieldState();this.cargo=new CargoSystem(this);this.border=new BorderWatch(this);this.qra=new QuickReactionAlert(this);this.systems.unshift(this.combat,this.structures,this.craters);this.systems.push(this.ground,this.cargo,this.ops,this.sites,this.parked,this.traffic,this.ejection,this.director,this.border,this.qra);
     this.scorchBuf = new Float32Array(32); this.foamBuf = new Float32Array(32);
     bus.on('cmd:center',()=>{this.controls.cursor=[this.W/2,this.centerY];this.keyStick={turn:0,climb:0};if(this.jet.assist&&!this.jet.grounded){this.jet.recover=5;this.combat.message('RECOVERY: WINGS LEVEL');}});
     bus.on('cmd:target', () => {if(this.state==='play')this.combat.cycle();});
@@ -17065,7 +17132,7 @@ class App {
     g.setAircraft(options.aircraft||this.save.data.selected.aircraft,options.livery);g.cargo.reset();
     g.particles.n=0;g.missiles.flying=[];g.missiles.next=0;
     g.impacts.reset();
-    g.ejection.reset();g.combat.reset();g.director.reset();g.sites.reset();g.structures.reset();g.craters.reset();g.border?.reset();g.flash=g.shake=g.gStress=0;g.shocks=[];g.waves.reset();g.keyStick=null;
+    g.ejection.reset();g.combat.reset();g.director.reset();g.sites.reset();g.structures.reset();g.craters.reset();g.border?.reset();g.qra?.reset();g.flash=g.shake=g.gStress=0;g.shocks=[];g.waves.reset();g.keyStick=null;
     this.session=g.session=new MissionSession(this,options);
     // the western front: free flight's battle is laid out from the saved battlefield; an operation starts its own in setup
     if((options.mode==='free'&&this.save.settings.groundBattle!==false)||this.session.def?.op)g.battlefield.newSortie();
