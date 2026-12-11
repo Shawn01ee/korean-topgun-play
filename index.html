@@ -13132,6 +13132,9 @@ class BorderWatch extends GameSystem {
 // follows when the player enters Melbourne's airspace. Ground control (GCI) keeps vectoring them: their "home" is the
 // player's position, so they fly to the intruder and fight with the normal combat AI once they see it. When the
 // player has been back in the KADIZ for a while the survivors are sent home (retired).
+// How many can go up depends on the state of Nillumbik Air Base in the saved battlefield (melAir: the Far Shore
+// operations, melbourne_ops.js): four from a whole base, two from a damaged one, none from a wrecked one; and none
+// while a strike has its runway cut (closed).
 // The fighters appear airborne over the runway, climbing out: aircraft on the ground cannot take off yet.
 // =====================================================================
 class QuickReactionAlert extends GameSystem {
@@ -13142,7 +13145,7 @@ class QuickReactionAlert extends GameSystem {
     super(); this.g = g; this.reset();
     g.bus.on('border:crossed', e => this._crossed(e));
   }
-  reset() { this.pending = []; this.up = []; this.cool = [0, 0, 0]; this.gci = 0; this.clear = 0; this.clock = 0; }
+  reset() { this.closed = false; this.pending = []; this.up = []; this.cool = [0, 0, 0]; this.gci = 0; this.clear = 0; this.clock = 0; }
   // the nearest hostile region's air base (runway position in world metres)
   _base(p) {
     let best = null;
@@ -13155,10 +13158,16 @@ class QuickReactionAlert extends GameSystem {
     }
     return best;
   }
+  // fighters Melbourne can put up now: by the air base's state, none while its runway is cut
+  get cap() {
+    if (this.closed) return 0;
+    const air = this.g.battlefield?.data?.melAir ?? 100;
+    return air >= 60 ? QuickReactionAlert.MAX_UP : air >= 25 ? 2 : 0;
+  }
   _crossed(e) {
     const g = this.g, P = RADIO_CAST.player.call, radio = g.director?.radio;
     if (e.to === 0) return;
-    if (this.cool[e.to] > 0 || this.up.filter(a => a.health > 0).length + this.pending.length * 2 >= QuickReactionAlert.MAX_UP) return;
+    if (this.cool[e.to] > 0 || this.up.filter(a => a.health > 0).length + this.pending.length * 2 + 2 > this.cap) return;
     this.cool[e.to] = QuickReactionAlert.COOLDOWN;
     const delay = QuickReactionAlert.DELAY[e.to - 1];
     this.pending.push({ t: delay, level: e.to });
@@ -13184,7 +13193,7 @@ class QuickReactionAlert extends GameSystem {
     for (let i = 0; i < 3; i++) if (this.cool[i] > 0) this.cool[i] -= dt;
     for (const q of this.pending) q.t -= dt;
     const due = this.pending.filter(q => q.t <= 0); this.pending = this.pending.filter(q => q.t > 0);
-    for (const q of due) this._launch(q.level);
+    for (const q of due) if (!this.closed) this._launch(q.level);
     this.up = this.up.filter(a => a.health > 0 && g.combat.entities.includes(a));
     this.gci -= dt; this.clock += dt;
     if (this.gci <= 0) { this.gci = 1.5; for (const a of this.up) if (!a.exit) a.home = j.p.slice(); }   // vector them to the intruder
@@ -13380,6 +13389,14 @@ const GROUND_TYPES = {
     sim: { speed: 0, health: 200, armor: 0.5, weapon: null } },
   mast: { name: 'Radio mast', short: 'MAST', kind: 'structure', len: 2, w: 2, h: 18, radius: 3,
     sim: { speed: 0, health: 60, armor: 0.8, weapon: null } },
+  // warships (Melbourne's navy, fictional): generic hulls of each class, grey whatever the side, red deck panel for
+  // OPFOR. They stay on the water; a hit below the deck does the damage, so the gun barely marks a frigate.
+  frigate: { name: 'Frigate', short: 'FRIGATE', kind: 'ship', cls: 'ship', len: 118, w: 14.5, h: 30, radius: 40,
+    sim: { speed: 0, health: 400, armor: 1, weapon: null } },
+  corvette: { name: 'Corvette', short: 'CORVETTE', kind: 'ship', cls: 'ship', len: 80, w: 10, h: 22, radius: 28,
+    sim: { speed: 7, health: 200, armor: 1, weapon: null } },
+  patrol: { name: 'Fast patrol boat', short: 'PATROL BOAT', kind: 'ship', cls: 'ship', len: 40, w: 7.5, h: 12, radius: 14,
+    sim: { speed: 0, health: 110, armor: 1, weapon: null } },
 };
 
 const GroundMeshes = {
@@ -13466,6 +13483,29 @@ const GroundMeshes = {
         panel(3.71, 0, 2.4, 2.4);
         break;
       }
+      case 'frigate': case 'corvette': case 'patrol': {
+        // a warship, bow toward +z, waterline at y = 0: a hull tapering to the bow, the deck, the superstructure
+        // with its bridge, mast and funnel, a gun forward, missile cells, and aft a hangar and helicopter deck
+        // (the frigate) or a bare quarterdeck
+        const L = GROUND_TYPES[id].len, W = GROUND_TYPES[id].w / 2, k = L / 118, D = 3.5 * Math.max(0.6, k), a = -L / 2, f = L * 0.34;
+        B(-W, W, -4 * k, D, a, f, MAT.GREY);                                     // hull
+        B(-W * 0.78, W * 0.78, -3 * k, D, f, f + L * 0.08, MAT.GREY);              // the bow narrowing in steps
+        B(-W * 0.45, W * 0.45, -2 * k, D, f + L * 0.08, f + L * 0.13, MAT.GREY);
+        B(-W * 0.16, W * 0.16, -1 * k, D, f + L * 0.13, L / 2, MAT.GREY);
+        B(-W + 0.2, W - 0.2, D, D + 0.15, a + 0.3, f, MAT.DARK);                   // deck
+        B(-W * 0.75, W * 0.75, D, D + 8 * k + 2, -L * 0.17, L * 0.12, MAT.GEAR);   // superstructure
+        B(-W * 0.68, W * 0.68, D + 8 * k + 2, D + 11 * k + 3, L * 0.05, L * 0.12, MAT.GEAR);   // bridge
+        B(-W * 0.62, W * 0.62, D + 9 * k + 2.4, D + 10 * k + 2.8, L * 0.12, L * 0.12 + 0.1, MAT.CANOPY);   // bridge windows
+        B(-0.4 - 0.4 * k, 0.4 + 0.4 * k, D + 11 * k + 3, D + 26 * k + 5, L * 0.02, L * 0.035, MAT.METAL);   // mast
+        B(-W * 0.5, W * 0.5, D + 22 * k + 4, D + 22 * k + 4.4, L * 0.022, L * 0.032, MAT.METAL);            // yard
+        B(-W * 0.32, W * 0.32, D + 8 * k + 2, D + 13 * k + 3, -L * 0.13, -L * 0.05, MAT.GREY);              // funnel
+        B(-1.8 * k - 0.6, 1.8 * k + 0.6, D, D + 2 * k + 0.6, L * 0.22, L * 0.27, MAT.GREY); barrel(0, D + 1.4 * k + 0.4, L * 0.27, L * 0.33, 0.12 + 0.13 * k);   // gun
+        if (id !== 'patrol') B(-W * 0.4, W * 0.4, D, D + 0.6, L * 0.14, L * 0.2, MAT.DARK);                  // missile cells
+        else for (const s of [-1, 1]) B(s * W * 0.55 - 0.6, s * W * 0.55 + 0.6, D, D + 1.2, -L * 0.3, -L * 0.12, MAT.METAL);   // missile canisters
+        if (id === 'frigate') { B(-W * 0.7, W * 0.7, D, D + 6.5, -L * 0.33, -L * 0.17, MAT.GEAR); panel(D + 0.17, -L * 0.42, 4, 4); }   // hangar, helicopter deck panel
+        else panel(D + 0.17, -L * 0.38, W, W);
+        break;
+      }
       case 'mast': {
         B(-0.25, 0.25, 0, 18, -0.25, 0.25, MAT.METAL);
         for (let y = 3; y < 18; y += 3) B(-0.9, 0.9, y, y + 0.08, -0.05, 0.05, MAT.METAL);
@@ -13518,12 +13558,12 @@ class GroundUnit {
   // heavy armour but shreds trucks and infantry, an anti-armour missile kills any vehicle, a bomb's blast is shared
   // out by distance (CombatSystem.splash), an air-to-air missile's small warhead does little on the ground
   static VS = {
-    gun: { heavy: 0.12, medium: 0.45, light: 1.0, foot: 1.2, structure: 0.25 },
-    agm: { heavy: 2.0, medium: 2.0, light: 2.0, foot: 0.6, structure: 1.0 },
-    bomb: { heavy: 1.2, medium: 1.6, light: 2.0, foot: 1.5, structure: 1.3 },
-    aam: { heavy: 0.2, medium: 0.4, light: 0.8, foot: 0.6, structure: 0.2 },
+    gun: { heavy: 0.12, medium: 0.45, light: 1.0, foot: 1.2, structure: 0.25, ship: 0.08 },
+    agm: { heavy: 2.0, medium: 2.0, light: 2.0, foot: 0.6, structure: 1.0, ship: 1.0 },
+    bomb: { heavy: 1.2, medium: 1.6, light: 2.0, foot: 1.5, structure: 1.3, ship: 1.0 },
+    aam: { heavy: 0.2, medium: 0.4, light: 0.8, foot: 0.6, structure: 0.2, ship: 0.1 },
   };
-  get cls() { return { mbt: 'heavy', ifv: 'medium', apc: 'medium', truck: 'light', tanker: 'light', squad: 'foot', atsquad: 'foot' }[this.type] || 'structure'; }
+  get cls() { return this.T.cls || { mbt: 'heavy', ifv: 'medium', apc: 'medium', truck: 'light', tanker: 'light', squad: 'foot', atsquad: 'foot' }[this.type] || 'structure'; }
   factor(kind) { return (GroundUnit.VS[kind === 'cruise' ? 'bomb' : kind] || GroundUnit.VS.bomb)[this.cls]; }
   get alive() { return this.health > 0; }
   get mobile() { return this.T.sim.speed > 0; }
@@ -13554,8 +13594,8 @@ class GroundForceSystem extends GameSystem {
   // a unit on the ground at (x, z): on land, never in the water; its pitch and roll from the terrain
   place(team, type, [x, z], yaw, state = 'DEFEND') {
     if (this.units.filter(u => u.alive).length >= this.limit + 12) return null;   // structures and the start may run a little over
-    const w = this.g.world; let q = [x, z];
-    for (let k = 0; k < 12 && w.isWater(q[0], q[1]); k++) q = [x + Math.cos(k) * 40 * (k + 1), z + Math.sin(k) * 40 * (k + 1)];
+    const w = this.g.world, ship = GROUND_TYPES[type].kind === 'ship'; let q = [x, z];
+    for (let k = 0; k < 12 && w.isWater(q[0], q[1]) !== ship; k++) q = [x + Math.cos(k) * 40 * (k + 1), z + Math.sin(k) * 40 * (k + 1)];
     const u = new GroundUnit(type, team, [q[0], w.surface(q[0], q[1]), q[1]], yaw, ++this.serial[team]);
     u.state = u.mobile ? state : 'DEFEND'; u.home = [q[0], q[1]];
     this.settle(u); this.units.push(u); this.g.combat.entities.push(u);
@@ -13568,6 +13608,7 @@ class GroundForceSystem extends GameSystem {
   }
   // the terrain under the unit: height, and the hull's pitch and roll from the slope
   settle(u) {
+    if (u.T.kind === 'ship') { if (u.alive) { u.jet.p[1] = 0; u.jet.pitch = u.jet.roll = 0; } return; }   // afloat: on the water, level
     const w = this.g.world, j = u.jet, [x, , z] = j.p, s = Math.max(2, u.T.len / 2);
     const hF = w.surface(x + j.F[0] * s, z + j.F[2] * s), hB = w.surface(x - j.F[0] * s, z - j.F[2] * s), hR = w.surface(x + j.R[0] * s, z + j.R[2] * s), hL = w.surface(x - j.R[0] * s, z - j.R[2] * s);
     j.p[1] = w.surface(x, z); j.pitch = u.T.kind === 'foot' ? 0 : Math.atan2(hF - hB, 2 * s); j.roll = u.T.kind === 'foot' ? 0 : Math.atan2(hL - hR, 2 * s);
@@ -13666,24 +13707,24 @@ class GroundForceSystem extends GameSystem {
     const want = stop ? 0 : S.speed * (u.state === 'RETREAT' ? 1.1 : 1);
     j.speed += clamp(want - j.speed, -3 * dt, 1.5 * dt);
     if (u.goal && !stop) {
-      const turnRate = u.T.kind === 'foot' ? 1.5 : u.T.kind === 'wheeled' ? 0.4 : 0.6;
+      const ship = u.T.kind === 'ship', turnRate = ship ? 0.07 : u.T.kind === 'foot' ? 1.5 : u.T.kind === 'wheeled' ? 0.4 : 0.6;
       let h = Math.atan2(u.goal[0] - j.p[0], -(u.goal[1] - j.p[2]));
       // steer around water and buildings: try the heading, then a little either way
       for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6]) {
         const a = h + off, x = j.p[0] + Math.sin(a) * 25, z = j.p[2] - Math.cos(a) * 25;
-        if (!w.isWater(x, z) && w.obstacle(x, z) - w.surface(x, z) < 2) { h = a; break; }
+        if (ship ? w.isWater(x, z) && w.isWater(x + Math.sin(a) * u.T.len, z - Math.cos(a) * u.T.len) : !w.isWater(x, z) && w.obstacle(x, z) - w.surface(x, z) < 2) { h = a; break; }
       }
       j.yaw += clamp(wrapA(h - j.yaw), -turnRate * dt, turnRate * dt);
     }
     if (j.speed > 0.05) {
       const F = [Math.sin(j.yaw), 0, -Math.cos(j.yaw)], nx = j.p[0] + F[0] * j.speed * dt, nz = j.p[2] + F[2] * j.speed * dt;
-      if (w.isWater(nx, nz)) j.speed = 0;
+      if (w.isWater(nx, nz) !== (u.T.kind === 'ship')) j.speed = 0;
       else { j.p[0] = nx; j.p[2] = nz; }
       j.F = F; j.R = [Math.cos(j.yaw), 0, Math.sin(j.yaw)]; j.vel = mul(F, j.speed);
       this.settle(u);
       // tracked vehicles leave tracks; anything moving raises dust near the player
       if (near && u.T.kind === 'tracked') { const last = u.trail[u.trail.length - 1]; if (!last || Math.hypot(last[0] - j.p[0], last[2] - j.p[2]) > 6) { u.trail.push([j.p[0], j.p[1] + 0.15, j.p[2]]); if (u.trail.length > 40) u.trail.shift(); } }
-      if (near && u.T.kind !== 'foot' && j.speed > 3) {
+      if (near && u.T.kind !== 'foot' && u.T.kind !== 'ship' && j.speed > 3) {
         u.dust -= dt;
         if (u.dust <= 0) { u.dust = 0.35; const q = madd(j.p, F, -u.T.len / 2); this.g.particles.spawn(q[0], q[1] + 0.8, q[2], (Math.random() - 0.5) * 2, 1.2, (Math.random() - 0.5) * 2, 2.2, 1.5, 6, RAMP.DUST, SHAPE.DISC, 1, -0.2, 0.55); }
       }
@@ -13728,6 +13769,7 @@ class GroundForceSystem extends GameSystem {
       this.g.bus.emit('ground:down', { unit: u, byPlayer: !!u.byPlayer });
     }
     u.dead += dt;
+    if (u.T.kind === 'ship') { const j = u.jet; j.p[1] = -Math.min(u.T.h * 0.3, u.dead * 0.08); j.roll = Math.min(0.22, u.dead * 0.006); j.pitch = -Math.min(0.06, u.dead * 0.002); }   // settles by the stern, listing
     if (u.T.kind !== 'foot' && u.dead < 90 && Math.hypot(u.p[0] - this.g.jet.p[0], u.p[2] - this.g.jet.p[2]) < 7000 && Math.random() < dt * 3) {
       const p = u.p; this.g.particles.spawn(p[0], p[1] + u.T.h, p[2], (Math.random() - 0.5) * 1.5, 3 + Math.random() * 2, (Math.random() - 0.5) * 1.5, 6, 2, 9, RAMP.DARK, SHAPE.DISC, 1, -0.05, 0.75);
     }
@@ -13817,9 +13859,10 @@ const Sectors = {
 };
 
 class BattlefieldState {
-  static BASE = { front: 2.5, friendly: 70, enemy: 70, airbase: 100, aircraft: 4, supplies: 60 };
-  static LIMITS = { front: [0, 4], friendly: [35, 100], enemy: [20, 100], airbase: [40, 100], aircraft: [1, 4], supplies: [10, 100] };
-  static LABELS = { friendly: 'Friendly ground forces', enemy: 'OPFOR ground forces', airbase: 'Seohan integrity', aircraft: 'Alert aircraft', supplies: 'Support resources' };
+  // melAir / melArmy / melNavy: Melbourne's air base, army and navy (the Far Shore operations; melbourne_ops.js)
+  static BASE = { front: 2.5, friendly: 70, enemy: 70, airbase: 100, aircraft: 4, supplies: 60, melAir: 100, melArmy: 100, melNavy: 100 };
+  static LIMITS = { front: [0, 4], friendly: [35, 100], enemy: [20, 100], airbase: [40, 100], aircraft: [1, 4], supplies: [10, 100], melAir: [0, 100], melArmy: [0, 100], melNavy: [0, 100] };
+  static LABELS = { friendly: 'Friendly ground forces', enemy: 'OPFOR ground forces', airbase: 'Seohan integrity', aircraft: 'Alert aircraft', supplies: 'Support resources', melAir: 'Nillumbik Air Base (MAF)', melArmy: 'MAF 1st Division', melNavy: 'MAF fleet' };
   static fresh() { return { v: 1, ...BattlefieldState.BASE, sorties: 0, ops: { done: 0, failed: 0 }, log: [] }; }
   constructor() { this.save = null; this.data = BattlefieldState.fresh(); this.lastPush = -1e9; }
   attach(save) { this.save = save; this.data = BattlefieldState.valid(save.data.battlefield); save.data.battlefield = this.data; }
@@ -13868,6 +13911,7 @@ class BattlefieldState {
     const d = this.data, B = BattlefieldState.BASE; d.sorties++;
     for (const k of ['friendly', 'enemy', 'supplies']) d[k] = Math.round(d[k] + (B[k] - d[k]) * 0.1);
     d.airbase = Math.min(100, d.airbase + 8); d.aircraft = Math.min(4, d.aircraft + 1);
+    for (const k of ['melAir', 'melArmy', 'melNavy']) d[k] = Math.min(100, d[k] + 4);   // Melbourne repairs and reinforces too, slowly
     if (d.front <= 0) { d.front = 0.5; this.note('OPFOR has landed again on ALPHA'); }
     this.persist();
   }
@@ -14524,6 +14568,178 @@ class FrontObservation extends GroundTasking {
 }
 
 SORTIES.push(TroopsInContact, ConvoyCover, OutpostRaid, ForwardAirdrop, ReliefAirdrop, FrontObservation);
+// =====================================================================
+// OPERATION FAR SHORE — strikes across the sea on Melbourne (a fictional nation; see the README). Three operations in
+// the same mission system as the combined-arms ones (GroundOperation): the Missions menu lists them under MELBOURNE,
+// and the Far Shore campaign flies them in order. Each one:
+//   - starts airborne over the sea in the KADIZ, heading west (the package is already on its way);
+//   - places Melbourne's forces at its real sites (the region's data.sites: Nillumbik Air Base, the 1st Division at
+//     Bundoora, the Campbellfield depot, the Hampton naval base) as designated ground units — vehicles, structures and
+//     warships — which the player's weapons act on like any ground unit;
+//   - ends with the egress back across the median line into the KADIZ (no landing);
+//   - writes its result into the saved battlefield (melAir, melArmy, melNavy), which the rest of the game reads:
+//     a battered Nillumbik scrambles fewer interceptors (QuickReactionAlert), in free flight too.
+// The border crossing itself brings up Melbourne's alert fighters (scramble.js). Game values, not real tactics.
+// =====================================================================
+class MelbourneStrikeOp extends GroundOperation {
+  static start = 'airborne'; static land = false; static limit = 1320; static theatre = 'melbourne';
+  static INGRESS = [-14000, 3000, 7000];   // over the sea, east of the median line (the KADIZ)
+  static get mission() { return { ...super.mission, theatre: this.theatre }; }
+  get M() { return this.g.world.region('melbourne'); }
+  site(label) { return this.M.data.sites.find(s => s.label === label); }
+  // a point in a site's own frame (u along its long side, v across, +v toward the gate) in world metres
+  at(s, u, v) { const o = this.M.origin, c = Math.cos(s.yaw), sn = Math.sin(s.yaw); return [o[0] + s.x + u * c + v * sn, o[1] + s.z - u * sn + v * c]; }
+  // a heading (yaw) along the site's direction (du, dv)
+  yawAlong(s, du, dv) { const c = Math.cos(s.yaw), sn = Math.sin(s.yaw), dx = du * c + dv * sn, dz = -du * sn + dv * c; return Math.atan2(dx, -dz); }
+  centre(s) { return this.at(s, 0, 0); }
+  // the nearest clear spot to (x, z): open ground clear of buildings and other units (or open water for a ship)
+  spot([x, z], water = false, gap = 14) {
+    const w = this.g.world, clear = (qx, qz) => water ? w.isWater(qx, qz)
+      : [[0, 0], [4, 4], [-4, 4], [4, -4], [-4, -4]].every(([a, b]) => !w.isWater(qx + a, qz + b) && w.obstacle(qx + a, qz + b) - w.surface(qx + a, qz + b) < 1.5);
+    for (let r = 0; r < 260; r += 10) for (let k = 0, n = r ? 10 : 1; k < n; k++) {
+      const a = k / n * TAU, qx = x + Math.cos(a) * r, qz = z + Math.sin(a) * r;
+      if (clear(qx, qz) && this.G.units.every(o => Math.hypot(o.p[0] - qx, o.p[2] - qz) > gap)) return [qx, qz];
+    }
+    return [x, z];
+  }
+  unit(type, xz, yaw, tag) {
+    const ship = GROUND_TYPES[type].kind === 'ship', u = this.G.place('enemy', type, this.spot(xz, ship, ship ? GROUND_TYPES[type].len * 0.6 : 14), yaw, 'DEFEND');
+    if (!u) return null;
+    u.id = `MAF ${u.T.short} ${u.n}`; if (tag) this.designate([u], tag);
+    return u;
+  }
+  setup() {
+    const g = this.g, j = g.jet, I = MelbourneStrikeOp.INGRESS, yaw = -Math.PI / 2;
+    j.teleport(I.slice(), yaw); const b = basisYPR(yaw, 0, 0); j.R = j.bR = b.R; j.U = j.bU = b.U; j.F = j.bF = b.F; j.speed = j.cfg.cruise; j.vel = mul(b.F, j.speed); j.trim();
+    const c = this.centre(this.target);
+    this.G.start({ name: this.title.toUpperCase(), every: 1e9, persist: false,
+      friendly: { posture: 'defend', stage: [I[0], I[2]] },      // no friendly ground forces across the sea
+      enemy: { posture: 'defend', stage: c.slice() } });
+    this.deploy();
+    this.targets = this.G.units.filter(u => u.designated);
+    this.egressed = false;
+  }
+  get target() { return this.site(this.constructor.SITE); }
+  get killed() { return this.targets.filter(u => !u.alive).length; }
+  get struck() { return this.strikeGoals().every(o => o.done); }
+  strikeGoals() { return []; }
+  goals() { return [...this.strikeGoals(), { text: 'Egress east across the median line (KADIZ)', done: this.egressed }]; }
+  check() {
+    const g = this.g, s = this.target, d = Math.hypot(g.jet.p[0] - this.centre(s)[0], g.jet.p[2] - this.centre(s)[1]);
+    if (this.t > 2) this.once('open', 'watch', `${RADIO_CAST.player.call}, WATCHTOWER. Cleared across the median line. Target ${s.label}, ${s.name}. Expect fighters once you are in their ADIZ.`);
+    if (d < 9000) this.once('ip', 'watch', `${RADIO_CAST.player.call}, WATCHTOWER. ${(d / 1000).toFixed(0)} kilometres to ${s.label}. ${this.constructor.IP}`);
+    this.during?.();
+    if (this.struck) {
+      this.once('done', 'watch', `${RADIO_CAST.player.call}, WATCHTOWER. Good effect on ${s.label}. Egress east, back across the median line.`);
+      if (g.border?.level === 0) this.egressed = true;
+    }
+  }
+  nav() {
+    if (this.struck) return [MelbourneStrikeOp.INGRESS[0], 3000, this.g.jet.p[2]];
+    const a = this.nearest(this.targets.filter(u => u.alive)); return a ? a.jet.p : this.ground(...this.centre(this.target), 300);
+  }
+  markers() { const [x, z] = this.centre(this.target); return [{ p: this.ground(x, z), kind: 'zone', r: this.constructor.ZONE || 700, color: 'red' }]; }
+  get fraction() { return this.targets.length ? this.killed / this.targets.length : 0; }
+  bonus() { return this.killed * 100 + (this.egressed ? 300 : 0); }
+  debrief(success) { return [`Designated targets destroyed: ${this.killed} of ${this.targets.length}`, success ? 'The package came home across the median line.' : 'The strike did not complete.']; }
+}
+
+// ---------------------------------------------------------------- THE AIR BASE
+// Nillumbik Air Base, home of the MAF 1st Fighter Wing: crater the runway (two bomb hits at least 400 m apart; a
+// Maverick's warhead cannot cut a runway) and destroy the fuel bowsers, the base operations building and the radar.
+// Once the runway is cut no more fighters get off it for the rest of the sortie.
+class MelbourneAirbaseOp extends MelbourneStrikeOp {
+  static id = 'melair'; static title = 'Nillumbik Counter-Air'; static area = 'Melbourne · Nillumbik Air Base'; static SITE = 'NILLUMBIK AB'; static ZONE = 1500;
+  static IP = 'Bombs on the runway, then the fuel and the base operations.';
+  static brief = 'Nillumbik Air Base launches the fighters that meet every flight crossing the median line. Close it: crater the runway in two places with bombs, then destroy the fuel bowsers, base operations and the station radar. Mavericks cannot cut a runway; bring bombs (F-15K, KF-21, F-35, F-22 or FA-50). The alert pair will be up as soon as you cross into their ADIZ.';
+  static orders = { objectives: ['Crater the runway twice (bomb hits at least 400 m apart)', 'Destroy 4 of the 6 designated base targets', 'Egress east across the median line'], success: 'Runway cut and base targets destroyed, then back in the KADIZ.', failure: 'Your aircraft lost, or time expired.', support: 'None across the sea: WATCHTOWER on the radio.', threats: 'KITE alert fighters from Nillumbik (fewer if the base is already damaged).' };
+  deploy() {
+    const s = this.target, R = this.M.data.runways.find(r => r.field === s.label) || this.M.data.runways[0], o = this.M.origin;
+    this.rw = { x: o[0] + R.x, z: o[1] + R.z, hdg: R.hdg, len: R.len, w: R.w };
+    // the support side of the field, 300 m off the runway's centre line toward the base buildings
+    const side = this.centre(s), n = [Math.cos(R.hdg), Math.sin(R.hdg)], sg = Math.sign((side[0] - this.rw.x) * n[0] + (side[1] - this.rw.z) * n[1]) || 1;
+    const P = (along, off) => [this.rw.x + Math.sin(R.hdg) * along + n[0] * off * sg, this.rw.z - Math.cos(R.hdg) * along + n[1] * off * sg];
+    [-160, -110, -60].forEach(a => this.unit('tanker', P(a, 260), R.hdg, 'FUEL'));
+    this.unit('command', P(140, 330), R.hdg, 'BASE OPS');
+    this.unit('mast', P(260, 300), 0, 'RADAR');
+    this.unit('truck', P(30, 250), R.hdg, 'FUEL');
+    this.craters = [];
+    this.onImpact = e => {
+      if (e.air || !(e.charge >= 90) || !e.p) return;
+      const dx = e.p[0] - this.rw.x, dz = e.p[2] - this.rw.z, along = dx * Math.sin(this.rw.hdg) - dz * Math.cos(this.rw.hdg), across = dx * Math.cos(this.rw.hdg) + dz * Math.sin(this.rw.hdg);
+      if (Math.abs(along) > this.rw.len / 2 || Math.abs(across) > this.rw.w / 2 + 8) return;
+      if (this.craters.every(a => Math.abs(a - along) >= 400)) this.craters.push(along);
+    };
+    this.g.bus.on('impact', this.onImpact);
+  }
+  get cut() { return this.craters.length >= 2; }
+  strikeGoals() { return [{ text: `Crater the runway (${Math.min(2, this.craters.length)}/2 cuts)`, done: this.cut }, { text: `Destroy the base targets (${this.killed}/4 of ${this.targets.length})`, done: this.killed >= 4 }]; }
+  during() {
+    if (this.cut && this.g.qra) { this.g.qra.closed = true; this.once('cut', 'bastion', 'All MAF stations, Nillumbik runway is closed. Alert aircraft cannot launch.'); }
+  }
+  effects() { return { melAir: -Math.round((this.cut ? 40 : 0) + 35 * this.fraction) }; }
+  debrief(success) { return [`Runway cuts: ${Math.min(2, this.craters.length)} of 2`, ...super.debrief(success)]; }
+  cleanup() { this.g.bus.off('impact', this.onImpact); if (this.g.qra) this.g.qra.closed = false; }
+}
+
+// ---------------------------------------------------------------- THE ARMY
+// The MAF 1st Division's armour at Bundoora Barracks and its fuel and transport at the Campbellfield depot, 1.2 km
+// apart: destroy 9 of the 14 designated vehicles.
+class MelbourneArmyOp extends MelbourneStrikeOp {
+  static id = 'melarmy'; static title = '1st Division Strike'; static area = 'Melbourne · Bundoora and Campbellfield'; static SITE = '1ST DIV'; static ZONE = 1100;
+  static IP = 'Armour at the barracks, fuel and trucks at the depot to the west.';
+  static brief = 'The MAF 1st Division is loading for a crossing. Its tanks and fighting vehicles stand in the vehicle park at Bundoora Barracks; its fuel and transport wait at the Campbellfield depot 1.2 km to the west. Destroy at least nine of the fourteen designated vehicles before they move, then get out.';
+  static orders = { objectives: ['Destroy 9 of the 14 designated vehicles (barracks and depot)', 'Egress east across the median line'], success: 'Nine vehicles destroyed, then back in the KADIZ.', failure: 'Your aircraft lost, or time expired.', support: 'None across the sea: WATCHTOWER on the radio.', threats: 'KITE alert fighters from Nillumbik.' };
+  static NEED = 9;
+  deploy() {
+    const s = this.target, dep = this.site('DEPOT'), yb = this.yawAlong(s, 0, 1), yd = this.yawAlong(dep, 0, 1);
+    // the armour in two rows in the barracks' vehicle park, infantry on guard
+    ['mbt', 'mbt', 'mbt', 'ifv', 'ifv', 'ifv'].forEach((t, i) => this.unit(t, this.at(s, -60 + (i % 3) * 30, i < 3 ? -20 : 10), yb, 'ARMOUR'));
+    ['apc', 'apc'].forEach((t, i) => this.unit(t, this.at(s, 50, -20 + i * 30), yb, 'ARMOUR'));
+    this.unit('squad', this.at(s, 0, 70), yb); this.unit('atsquad', this.at(s, -90, 60), yb);
+    // the depot: tankers by the fuel farm, trucks in the park
+    ['tanker', 'tanker', 'tanker', 'truck', 'truck', 'truck'].forEach((t, i) => this.unit(t, this.at(dep, -70 + i * 26, 40), yd, 'LOGISTICS'));
+  }
+  strikeGoals() { return [{ text: `Destroy the designated vehicles (${this.killed}/${MelbourneArmyOp.NEED} of ${this.targets.length})`, done: this.killed >= MelbourneArmyOp.NEED }]; }
+  effects() { return { melArmy: -Math.round(60 * this.fraction) }; }
+}
+
+// ---------------------------------------------------------------- THE NAVY
+// The MAF fleet at Hampton naval base: two frigates on the outer berths of the piers, patrol boats along the quay,
+// corvettes at anchor and one under way in the bay. Sink both frigates and two of the other five.
+class MelbourneNavalOp extends MelbourneStrikeOp {
+  static id = 'melnavy'; static title = 'Hampton Harbour Strike'; static area = 'Melbourne · Hampton naval base'; static SITE = 'NAVAL BASE'; static ZONE = 1400;
+  static IP = 'Frigates on the pier ends, corvettes in the bay. One is under way.';
+  static brief = 'The MAF fleet is gathering at Hampton naval base on Port Phillip Bay: two frigates alongside the piers, fast patrol boats at the quay, corvettes at anchor and one patrolling the bay. Sink both frigates and at least two of the other ships. A frigate takes two Mavericks or one heavy bomb; a corvette or a patrol boat one Maverick.';
+  static orders = { objectives: ['Sink both frigates', 'Sink 2 of the other 5 ships (corvettes, patrol boats)', 'Egress east across the median line'], success: 'Both frigates and two more ships sunk, then back in the KADIZ.', failure: 'Your aircraft lost, or time expired.', support: 'None across the sea: WATCHTOWER on the radio.', threats: 'KITE alert fighters from Nillumbik.' };
+  deploy() {
+    const s = this.target, hd = s.d / 2, out = this.yawAlong(s, 0, 1), along = this.yawAlong(s, 1, 0);
+    this.frigates = [this.unit('frigate', this.at(s, -174, hd + 100), out, 'FRIGATE'), this.unit('frigate', this.at(s, 172, hd + 100), out, 'FRIGATE')].filter(Boolean);
+    this.others = [this.unit('patrol', this.at(s, -215, hd + 14), along, 'PATROL BOAT'), this.unit('patrol', this.at(s, 218, hd + 14), along, 'PATROL BOAT'),
+      this.unit('corvette', this.at(s, -90, hd + 460), along, 'CORVETTE'), this.unit('corvette', this.at(s, 160, hd + 620), out, 'CORVETTE')].filter(Boolean);
+    // one corvette under way: a loop out in the bay
+    const C = this.at(s, 0, hd + 1300), loop = [0, 1, 2, 3].map(k => { const a = k / 4 * TAU; return this.spot([C[0] + Math.cos(a) * 600, C[1] + Math.sin(a) * 600], true, 0); });
+    const u = this.unit('corvette', loop[0], along, 'CORVETTE');
+    if (u) { u.route = loop; u.leg = 1; this.underway = u; this.others.push(u); }
+  }
+  during() { const u = this.underway; if (u?.alive && u.arrived) { u.arrived = false; u.leg = 0; } }   // round the loop again
+  strikeGoals() {
+    const f = this.frigates.filter(u => !u.alive).length, o = this.others.filter(u => !u.alive).length;
+    return [{ text: `Sink both frigates (${f}/${this.frigates.length})`, done: f >= this.frigates.length }, { text: `Sink two more ships (${Math.min(2, o)}/2 of ${this.others.length})`, done: o >= 2 }];
+  }
+  effects() { return { melNavy: -Math.round(70 * this.fraction) }; }
+}
+
+const MELBOURNE_OPS = [MelbourneAirbaseOp, MelbourneArmyOp, MelbourneNavalOp];
+for (const O of MELBOURNE_OPS) { GROUND_OPS[O.id] = O; MISSIONS.push(O.mission); }
+
+// The third campaign: across the sea. Close Melbourne's fighter base, then break its army and its fleet; each result
+// stays in the saved battlefield. An operation that was flown, won or lost, opens the next (as in Western Shield).
+const CAMPAIGN_FAR_SHORE = [
+  { id: 'f1', mission: 'melair', name: 'Close the Runway' },
+  { id: 'f2', mission: 'melarmy', name: 'Break the 1st Division' },
+  { id: 'f3', mission: 'melnavy', name: 'Hampton Harbour' },
+];
 // =====================================================================
 // MISSILE SIGHT — air-to-air missile symbology around the boresight, as fighter HUDs draw it
 //  - Infrared missiles (AIM-9X, AIM-9M, IRIS-T): the seeker diamond. Caged on the boresight while the seeker
@@ -16585,26 +16801,30 @@ function registerModeScreens(menu,app) {
   const roleNote=m=>m.roles?.includes('transport')?' · transport aircraft':'';
   menu.register('missions',()=>screen('MISSION OPERATIONS',h('div',{class:'mission-list scroll'},
     h('h2',{class:'mh'},'FLIGHT OPERATIONS'),MISSIONS.filter(m=>!m.op).map(m=>button(m.title,()=>briefing(m),m.area)),
-    h('h2',{class:'mh'},'COMBINED ARMS'),MISSIONS.filter(m=>m.op).map(m=>button(m.title,()=>briefing(m),m.area+roleNote(m)))),button('BACK',back)));
+    h('h2',{class:'mh'},'COMBINED ARMS'),MISSIONS.filter(m=>m.op&&!m.theatre).map(m=>button(m.title,()=>briefing(m),m.area+roleNote(m))),
+    h('h2',{class:'mh'},'MELBOURNE · ACROSS THE SEA'),MISSIONS.filter(m=>m.theatre==='melbourne').map(m=>button(m.title,()=>briefing(m),m.area))),button('BACK',back)));
   // the campaigns: OPERATION HAN RIVER SHIELD (air operations, each opens the next once completed) and OPERATION
   // WESTERN SHIELD (combined arms on the saved western front; an operation that was flown opens the next, won or lost)
+  // and OPERATION FAR SHORE (strikes on Melbourne across the sea, opened the same way)
   let campaignTab='han';
+  const campaignOf=id=>CAMPAIGN_WEST.some(c=>c.id===id)?'west':CAMPAIGN_FAR_SHORE.some(c=>c.id===id)?'far':'han';
   menu.register('campaign',()=>{
-    const C=app.save.data.campaign,completed=C.completed,fought=C.fought||{},west=campaignTab==='west',list=west?CAMPAIGN_WEST:CAMPAIGN,n=list.filter(c=>completed[c.id]).length,B=app.game.battlefield;
+    const C=app.save.data.campaign,completed=C.completed,fought=C.fought||{},far=campaignTab==='far',west=campaignTab!=='han',list=far?CAMPAIGN_FAR_SHORE:west?CAMPAIGN_WEST:CAMPAIGN,n=list.filter(c=>completed[c.id]).length,B=app.game.battlefield;
     const open=i=>i===0||(west?fought[list[i-1].id]:completed[list[i-1].id]);
     const status=(c,i)=>completed[c.id]?`Best score ${C.scores[c.id]}`:fought[c.id]&&west?'Flown - not completed':open(i)?'Available':west?'Fly the previous operation':'Complete previous operation';
-    return screen(n===list.length?'CAMPAIGN COMPLETE':west?'OPERATION WESTERN SHIELD':'OPERATION HAN RIVER SHIELD',
-      chipRow([['han','Han River Shield'],['west','Western Shield']],campaignTab,v=>{campaignTab=v;menu.show('campaign');}),
-      h('p',{class:'brief'},west?`Six linked combined-arms operations on the western front. Each result moves the battlefield the next one starts from; an operation that was flown and failed still opens the next. Now: front at ${B.frontName}, territory ${B.territory}%, Seohan ${B.data.airbase}%.`:'Protect the Seoul metropolitan region in a fictional scenario. Complete primary objectives and recover your aircraft to advance. Every armed aircraft is available on every sortie; successful operations unlock new liveries.'),
+    return screen(n===list.length?'CAMPAIGN COMPLETE':far?'OPERATION FAR SHORE':west?'OPERATION WESTERN SHIELD':'OPERATION HAN RIVER SHIELD',
+      chipRow([['han','Han River Shield'],['west','Western Shield'],['far','Far Shore']],campaignTab,v=>{campaignTab=v;menu.show('campaign');}),
+      h('p',{class:'brief'},far?`Three strikes across the sea on Melbourne: its fighter base, its army and its fleet. Each sortie starts over the sea in the KADIZ and ends back across the median line. Every result stays: a wrecked Nillumbik sends fewer fighters up after you, in free flight too. Now: ${melState(B.data)}.`:west?`Six linked combined-arms operations on the western front. Each result moves the battlefield the next one starts from; an operation that was flown and failed still opens the next. Now: front at ${B.frontName}, territory ${B.territory}%, Seohan ${B.data.airbase}%.`:'Protect the Seoul metropolitan region in a fictional scenario. Complete primary objectives and recover your aircraft to advance. Every armed aircraft is available on every sortie; successful operations unlock new liveries.'),
       h('p',{class:'msub'},`${n}/${list.length} OPERATIONS COMPLETE · ${list.reduce((a,c)=>a+(C.scores[c.id]||0),0)} POINTS`),
       h('div',{class:'mission-list scroll'},list.map((c,i)=>button(`${i+1}. ${c.name}${completed[c.id]?' — COMPLETE':''}`,()=>briefing(MISSIONS.find(m=>m.id===c.mission),c),status(c,i),!open(i)))),button('BACK',back));
   });
   const minutes=m=>Math.round(m.limit*(app.save.settings.difficulty==='easy'?1.4:app.save.settings.difficulty==='hard'?0.85:1)/60);
   // a combined-arms operation's orders: objectives, success and failure, support, threats, and the front as it stands
+  const melState=d=>`Nillumbik Air Base ${d.melAir}%, MAF 1st Division ${d.melArmy}%, MAF fleet ${d.melNavy}%`;
   const opOrders=m=>{const o=m.orders,B=app.game.battlefield,d=B.data;return [
     h('h2',{class:'mh'},'OBJECTIVES'),h('ul',{class:'obj'},o.objectives.map(t=>h('li',{},t))),
     h('div',{class:'kv'},[['Success',o.success],['Failure',o.failure],['Support',o.support],['Threats',o.threats],['Aircraft',m.roles.includes('transport')?'Transport (airdrop)':'Armed fighter, strike stores'],['Time available',minutes(m)+' minutes']].flatMap(([k,v])=>[h('span',{},k),h('b',{},v)])),
-    h('h2',{class:'mh'},'BATTLEFIELD NOW'),h('p',{class:'brief'},`Front at ${B.frontName} (territory ${B.territory}%). Friendly ground forces ${d.friendly}%, OPFOR ${d.enemy}%, Seohan integrity ${d.airbase}%, alert aircraft ${d.aircraft}/4, support resources ${d.supplies}%. The result of this operation moves these.`)];};
+    h('h2',{class:'mh'},'BATTLEFIELD NOW'),m.theatre==='melbourne'?h('p',{class:'brief'},`Melbourne: ${melState(d)}. Below 60% Nillumbik can put up only one pair of fighters, below 25% none. The result of this operation moves these.`):h('p',{class:'brief'},`Front at ${B.frontName} (territory ${B.territory}%). Friendly ground forces ${d.friendly}%, OPFOR ${d.enemy}%, Seohan integrity ${d.airbase}%, alert aircraft ${d.aircraft}/4, support resources ${d.supplies}%. The result of this operation moves these.`)];};
   menu.register('briefing',(m,c)=>screen(c?.name||m.title,h('div',{class:'panel scroll',style:'max-width:850px'},
     h('p',{class:'mlabel'},m.area),h('p',{class:'brief'},m.brief),
     m.orders?opOrders(m):[h('h2',{class:'mh'},'FLIGHT ORDERS'),h('ul',{class:'obj'},
@@ -16615,7 +16835,7 @@ function registerModeScreens(menu,app) {
     h('p',{class:'hint'},'Scenery can be destroyed by weapon impacts. Mission progress follows the listed objectives.')),
     h('div',{class:'menu-footer'},button('BACK',()=>menu.show(c?'campaign':'missions')),button('SELECT AIRCRAFT',()=>select({mode:'mission',mission:m.id,campaign:c?.id,extra:c?.extra||0,title:c?.name||m.title,start:m.start,difficulty:app.save.settings.difficulty})))));
   menu.register('debrief',session=>{
-    const r=session.result,west=CAMPAIGN_WEST.some(c=>c.id===session.campaign),list=west?CAMPAIGN_WEST:CAMPAIGN,idx=list.findIndex(c=>c.id===session.campaign),next=idx>=0?list[idx+1]:null,go=next&&(r.success||west);
+    const r=session.result,tab=campaignOf(session.campaign),west=tab!=='han',list=tab==='far'?CAMPAIGN_FAR_SHORE:west?CAMPAIGN_WEST:CAMPAIGN,idx=list.findIndex(c=>c.id===session.campaign),next=idx>=0?list[idx+1]:null,go=next&&(r.success||west);
     return screen(r.success?'MISSION COMPLETE':'MISSION FAILED',h('div',{class:'panel scroll',style:'max-width:780px'},
       h('p',{class:'mlabel'},session.title),h('p',{class:'brief'},r.reason),h('h2',{class:'mh'},r.score+' POINTS'),
       h('div',{class:'kv'},['Enemy aircraft / targets destroyed',r.kills,'Friendly aircraft lost',r.friendlyLost,'Pilot status',r.ejected?'EJECTED':'ON BOARD','Player damage',r.damage+'%','Flight time',Math.floor(r.time/60)+'m '+r.time%60+'s','Weapon accuracy',r.accuracy+'%'].map((value,i)=>h(i%2?'b':'span',{},value))),
@@ -16627,7 +16847,7 @@ function registerModeScreens(menu,app) {
       h('div',{class:'menu-footer'},button('MAIN MENU',back),button('RETRY SORTIE',session.restart),go?button('NEXT OPERATION',()=>briefing(MISSIONS.find(m=>m.id===next.mission),next)):null));
   });
   menu.register('preview',id=>screen(AIRCRAFT[id].designation+' COCKPIT',h('p',{class:'hint'},'Live flight instruments · Space cycles views after launch'),h('div',{class:'grow'}),button('BACK TO HANGAR',()=>{app.preview=false;menu.show('select','AIRCRAFT INSPECTION',null,back);} )));
-  for(const [id,label,note] of [['free','FREE FLIGHT','Explore Seoul · radio taskings'],['combat','AIR COMBAT','Fictional aggressors · missiles · gun'],['missions','MISSIONS','Flight and combined-arms operations'],['campaign','CAMPAIGN','Two campaigns · saved progress'],['formation','FORMATION FLIGHT','Four-ship · hold the slot or lead']])menu.addMode({order:menu.modes.length,label,note,open:()=>['missions','campaign'].includes(id)?menu.show(id):menu.show('setup',id)});
+  for(const [id,label,note] of [['free','FREE FLIGHT','Explore Seoul · radio taskings'],['combat','AIR COMBAT','Fictional aggressors · missiles · gun'],['missions','MISSIONS','Flight and combined-arms operations'],['campaign','CAMPAIGN','Three campaigns · saved progress'],['formation','FORMATION FLIGHT','Four-ship · hold the slot or lead']])menu.addMode({order:menu.modes.length,label,note,open:()=>['missions','campaign'].includes(id)?menu.show(id):menu.show('setup',id)});
   menu.addMode({order:6,label:'AIRCRAFT INSPECTION',note:`${AIRCRAFT_ORDER.length} aircraft · turntable · cockpit`,open:()=>menu.show('select','AIRCRAFT INSPECTION',null,back)});
   menu.register('logbook',()=>{
     const C=app.game.director.career,c=C.data,next=C.nextRank,st=c.stats,rec=c.records;
