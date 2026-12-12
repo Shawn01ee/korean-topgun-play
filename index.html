@@ -8658,6 +8658,11 @@ class AircraftLibrary {
     const m = { def, body: new Mesh(this.gl, mb.build(), L), gear: new Mesh(this.gl, Airframe.gear(def.gear), L) };
     if (def.points.props) m.props = def.points.props.map(pr => ({ pr, mesh: new Mesh(this.gl, Airframe.propeller(pr.r, pr.blades), L) }));
     if (def.points.ramp) m.ramp = new Mesh(this.gl, Airframe.ramp(def.points.ramp), L);
+    if (def.rotor) {   // a helicopter's main rotor and its tail rotor or shrouded fan (helicopters.js)
+      const r = def.rotor, t = r.tail;
+      m.rotor = new Mesh(this.gl, Rotorcraft.rotor(r.R, r.blades, r.chord, 'y'), L);
+      if (t) m.tailRotor = new Mesh(this.gl, t.fan ? Rotorcraft.fan(t.r, t.blades) : Rotorcraft.rotor(t.r, t.blades, t.chord, 'x', 0.15), L);
+    }
     if (def.points.bay) {
       const b = def.points.bay;
       m.doorL = new Mesh(this.gl, Airframe.door(b.hinge, b.z0, b.z1, -1), L);
@@ -8694,8 +8699,10 @@ class AircraftLibrary {
 function aircraftParts(lib, id, model, state) {
   const m = lib.get(id), p = m.def.points, out = [{ mesh: m.body, model }];
   for (const { pr, mesh } of m.props || []) out.push({ mesh, model: M4.chain(model, M4.T(...pr.p), M4.Rz((state.prop ?? 0) * (pr.p[0] < 0 ? -1 : 1))) });
+  if (m.rotor) { const r = m.def.rotor; out.push({ mesh: m.rotor, model: M4.chain(model, M4.T(...r.at), M4.Ry((state.rotorAngle ?? 0) * (r.dir ?? -1))) }); }
+  if (m.tailRotor) out.push({ mesh: m.tailRotor, model: M4.chain(model, M4.T(...m.def.rotor.tail.p), M4.Rx(state.tailAngle ?? 0)) });
   if (m.ramp) { const r = p.ramp, a = (state.ramp ?? 0) * 0.62; out.push({ mesh: m.ramp, model: M4.chain(model, M4.T(0, r.y, r.z), M4.Rx(0.36 - a)) }); }
-  const g = state.gear ?? 0;
+  const g = m.def.rotor ? 1 : state.gear ?? 0;   // a helicopter's gear is fixed
   if (g > 0.02) out.push({ mesh: m.gear, model: M4.chain(model, M4.T(0, p.gearHinge, 0), M4.S(1, g, 1), M4.T(0, -p.gearHinge, 0)) });
   if (m.doorL) {
     const a = (state.bay ?? 0) * 1.45, b = p.bay;
@@ -8704,6 +8711,210 @@ function aircraftParts(lib, id, model, state) {
   }
   return out;
 }
+// =====================================================================
+// HELICOPTERS — the Republic of Korea Army's rotorcraft: the KUH-1 Surion utility helicopter, the AH-64E Apache
+// Guardian and the LAH light armed helicopter. Same AIRCRAFT entries as the fixed-wing types, plus a `rotor` block
+// for the rotorcraft flight model (rotor.js) and the rotors to draw (main rotor turning about the mast, the tail
+// rotor or the LAH's shrouded fan about its own axis).
+// Figures in `specs` are the published ones (sources per entry). Rotor speed, blade chord, rotor inertia and the
+// mission weight are estimates for the class; the landing gear of the Surion and the LAH is drawn fixed because the
+// published sources do not say how it retracts.
+// =====================================================================
+const Rotorcraft = {
+  // a main rotor (about +y) or a tail rotor (about +x): blades of radius r and chord c around a hub; a little coning
+  rotor(r, n, c, axis = 'y', hub = 0.25) {
+    const mb = new MeshBuilder();
+    for (let k = 0; k < n; k++) {
+      const a = k / n * TAU, u = [Math.cos(a), Math.sin(a)], w = [-Math.sin(a), Math.cos(a)], cone = axis === 'y' ? 0.035 : 0;
+      const P = (s, t, dy) => axis === 'y' ? [u[0] * s + w[0] * t, dy + s * cone, u[1] * s + w[1] * t] : [dy, u[0] * s + w[0] * t, u[1] * s + w[1] * t];
+      mb.panel([P(hub * 0.9, -c / 2, 0), P(r, -c / 2, 0), P(r, c / 2, 0), P(hub * 0.9, c / 2, 0)], Math.max(0.04, c * 0.12), MAT.DARK, axis === 'y' ? [0, 1, 0] : [1, 0, 0]);
+    }
+    if (axis === 'y') { mb.box(-hub, hub, -0.18, 0.16, -hub, hub, MAT.METAL); mb.box(-0.12, 0.12, -0.5, -0.18, -0.12, 0.12, MAT.METAL); }
+    else mb.box(-0.1, 0.1, -hub * 0.7, hub * 0.7, -hub * 0.7, hub * 0.7, MAT.METAL);
+    return mb.build();
+  },
+  // a shrouded fan's blades (the LAH's tail): short blades inside the duct
+  fan(r, n) { const mb = new MeshBuilder(); for (let k = 0; k < n; k++) { const a = k / n * TAU, c = Math.cos(a), s = Math.sin(a), t = 0.05; mb.panel([[0, c * 0.1 - s * t, s * 0.1 + c * t], [0, c * r - s * t, s * r + c * t], [0, c * r + s * t, s * r - c * t], [0, c * 0.1 + s * t, s * 0.1 - c * t]], 0.03, MAT.DARK, [1, 0, 0]); } mb.box(-0.06, 0.06, -0.1, 0.1, -0.1, 0.1, MAT.METAL); return mb.build(); },
+  // a cylinder along z (a rocket pod, an engine nacelle)
+  tube(mb, X, x, y, z0, z1, r, m = MAT.DARK, n = 10, front = m) {
+    const ring = z => Array.from({ length: n }, (_, k) => X([x + r * Math.cos(k / n * TAU), y + r * Math.sin(k / n * TAU), z]));
+    const a = ring(z0), b = ring(z1), ref = X([x, y, (z0 + z1) / 2]);
+    for (let k = 0; k < n; k++) mb.quad(a[k], a[(k + 1) % n], b[(k + 1) % n], b[k], m, ref);
+    mb.fan(X([x, y, z1]), b, front, X([x, y, z1 - 1])); mb.fan(X([x, y, z0]), a, m, X([x, y, z0 + 1]));
+  },
+  // rocket tubes in a pod: centre, then rings of six (7- and 19-shot launchers)
+  pod(x, y, z, n, pitch = 0.075) {
+    const out = [[x, y, z]];
+    for (let k = 0; k < 6 && out.length < n; k++) out.push([x + pitch * Math.cos(k / 6 * TAU), y + pitch * Math.sin(k / 6 * TAU), z]);
+    for (let k = 0; k < 12 && out.length < n; k++) out.push([x + 2 * pitch * Math.cos((k + 0.5) / 12 * TAU), y + 2 * pitch * Math.sin((k + 0.5) / 12 * TAU), z]);
+    return out;
+  },
+};
+// cruise: the lever's default (72%) of the top speed, so an airborne start flies on level and steady
+const HELO_FLIGHT = (cruise, maxSpeed) => ({ cruise, minSpeed: 0, maxSpeed, bankRate: 3, pitchMax: 0.35, pitchRate: 1.2, pullRate: 2, rollTime: 3, gMax: 3.2, takeoff: 0, approach: 20, hardTurn: 0.5, gComfort: 2, agility: 1 });
+const HELO_AERO = mass => ({ mass, S: 20, Tmil: 1 });   // the fixed-wing model is built but not flown (rotor.js flies it)
+
+Object.assign(AIRCRAFT, {
+  kuh1: {
+    category: 'helicopter',
+    reference: 'https://en.wikipedia.org/wiki/KAI_KUH-1_Surion',
+    sources: [['Wikipedia: KAI KUH-1 Surion (specifications from KAI; ROK Army 210 KUH-1, deliveries completed June 2024)', 'https://en.wikipedia.org/wiki/KAI_KUH-1_Surion'],
+      ['Naval Technology: KUH-1 Surion amphibious helicopter (rotor 15.8 m, four blades)', 'https://www.naval-technology.com/projects/kuh-1-surion-amphibious-helicopter/']],
+    id: 'kuh1', name: 'KUH-1 Surion', designation: 'KUH-1', role: 'Utility helicopter (KAI, ROK Army)',
+    engines: 'Two GE / Hanwha T700-701K turboshafts, 1,855 shp (1,383 kW) each, dual-channel FADEC',
+    specs: [['Length', '19 m with rotors'], ['Main rotor', '15.8 m, four blades'], ['Height', '5 m with the tail rotor'], ['Fuselage width', '3.3 m'], ['Max takeoff weight', '8,709 kg'],
+      ['External load', '2,700 kg'], ['Max speed', '146-153 kt (270-283 km/h)'], ['Range', '828 km with auxiliary tank'], ['Service ceiling', '4,595 m'], ['Hover ceiling', '2,717 m'],
+      ['Capacity', '2 pilots, 2 gunners, 9 troops'], ['Armament', 'Two 7.62 mm door guns (not modelled)']],
+    ratings: { speed: 0.24, agility: 0.4, acceleration: 0.35, stability: 0.85 },
+    flight: HELO_FLIGHT(0.72 * 75, 82),
+    aero: HELO_AERO(8200),
+    // mission weight 8,200 kg; rotor speed, chord and inertia are estimates; installed power set so the published
+    // hover ceiling (2,717 m) comes out at the maximum takeoff weight
+    rotor: { R: 7.9, blades: 4, chord: 0.55, rpm: 265, power: 2 * 1383000, vmax: 75, hub: 2.5, J: 8000, climbMax: 10, installed: 0.89,
+      at: [0, 2.5, 0.3], tail: { p: [0.42, 2.0, -9.3], r: 1.5, blades: 4, chord: 0.22, ratio: 4.6 } },
+    cockpit: 'kuh1', hud: { color: '#a8ffb6', ladder: 'classic' }, frame: 'flightdeck', sound: { engines: 2, whine: 3900, fan: 0, howl: 0, roar: 0.5, starter: 'APU', rotor: { blades: 4, rpm: 265, slap: 0.9 } },
+    weapons: { internal: false, missiles: 0, cannon: 0, gun: null, calibre: 0, gunRate: 0, muzzle: 0, gunDoor: false, flares: 30, chaff: 30, cannonPos: [0, 0, 7] },
+    loadouts: { air: [], strike: [] },
+    escape: 'bailout',
+    liveries: [
+      { id: 'army', name: 'ROK Army Olive', paint: ['#4f5a3e', '#3b4430', '#c9c08a'], pattern: 2 },
+      { id: 'grey', name: 'Low-Visibility Grey', paint: ['#6c7278', '#53595f', '#b7bcc0'], pattern: 2 },
+    ],
+    points: { eye: [0.55, 0.75, 5.7], nose: [0, -0.05, 7.35], canopy: [3, 0.9, 5.5], wingtips: [[-7.9, 2.5, 0.3], [7.9, 2.5, 0.3]],
+      tail: [0, 1.0, -9.6], nozzles: [{ p: [-0.55, 1.55, -2.0], r: 0.18, cold: true }, { p: [0.55, 1.55, -2.0], r: 0.18, cold: true }],
+      rails: [], bay: null, gearHinge: -0.95, navLights: [[-1.75, -0.35, -0.3], [1.75, -0.35, -0.3], [0, 2.9, -9.7]] },
+    build(mb) {
+      Airframe.fuselage(mb, [[6.95, 0.55, 0.55, 0.55, -0.05, 1], [6.2, 0.95, 0.85, 0.8, 0.05, 1], [5.0, 1.2, 1.05, 0.95, 0.1, 1], [3.5, 1.25, 1.15, 1.0, 0.1, 1], [-1.5, 1.25, 1.15, 1.0, 0.1, 1],
+        [-2.7, 0.95, 1.0, 0.7, 0.3, 1], [-3.7, 0.45, 0.5, 0.35, 0.75, 1], [-8.6, 0.25, 0.3, 0.25, 0.95, 1], [-9.4, 0.2, 0.25, 0.2, 1.0, 1]],
+        [7.35, -0.05], s => (s === 0 ? MAT.RADOME : MAT.PAINT));
+      Airframe.canopy(mb, [[6.95, 0.35, 0.2], [6.5, 0.8, 0.62], [5.7, 1.05, 0.85], [5.0, 1.12, 0.9]], 0.25, 5.0);   // the windscreen and chin windows
+      Airframe.fin(mb, p => p, [0, 0.95], 0, [[0, -8.2], [2.0, -9.0], [2.0, -9.7], [0, -9.5]], 0.16, 0.05);
+      mb.box(-0.75, 0.75, 1.15, 1.85, -1.9, 2.2, MAT.PAINT);                                      // the engine deck
+      mb.box(-0.16, 0.16, 1.85, 2.4, 0.15, 0.45, MAT.METAL);                                        // the mast
+      mb.mirrored((m, X) => {
+        m.box(X([1.2, 0, 0])[0] - 0, X([1.75, 0, 0])[0], -1.0, -0.35, -1.6, 1.0, MAT.PAINT);          // a fuel sponson (and the main gear)
+        m.box(X([0.4, 0, 0])[0], X([0.7, 0, 0])[0], 1.4, 1.7, -2.25, -1.9, MAT.DARK);               // an exhaust
+        Airframe.wing(m, X, [[0.2, 1.05, -8.5], [1.5, 1.05, -8.6], [1.5, 1.05, -9.1], [0.2, 1.05, -9.15]], 0.08, 0.02);   // the stabiliser
+        for (const z of [3.0, 1.7, -0.3]) m.panel([X([1.26, 0.35, z]), X([1.26, 0.35, z - 0.9]), X([1.26, 0.85, z - 0.9]), X([1.26, 0.85, z])], 0.03, MAT.CANOPY, X([1, 0, 0]));   // cabin windows
+      });
+    },
+    gear: [[0, -0.95, 5.2, 0.5, 0.28], [-1.5, -0.95, -0.5, 0.55, 0.36], [1.5, -0.95, -0.5, 0.55, 0.36]],
+  },
+
+  ah64e: {
+    category: 'helicopter',
+    reference: 'https://www.army.mil/article/137579/ah_64e_apache_attack_helicopter',
+    sources: [['U.S. Army: AH-64E Apache attack helicopter (maximum gross weight 23,000 lb, max speed 164 kt)', 'https://www.army.mil/article/137579/ah_64e_apache_attack_helicopter'],
+      ['Boeing: AH-64 Apache (rotor diameter 48 ft, maximum operating weight 23,000 lb)', 'https://www.boeing.com/defense/ah-64-apache'],
+      ['Wikipedia: Boeing AH-64 Apache (AH-64A/D specifications; AH-64E T700-GE-701D 1,994 shp)', 'https://en.wikipedia.org/wiki/Boeing_AH-64_Apache']],
+    id: 'ah64e', name: 'AH-64E Apache Guardian', designation: 'AH-64E', role: 'Attack helicopter (Boeing, ROK Army)',
+    engines: 'Two GE T700-GE-701D turboshafts, 1,994 shp (1,487 kW) each',
+    specs: [['Length', '17.73 m with rotors (fuselage 15.06 m)'], ['Main rotor', '14.63 m (48 ft), four blades'], ['Height', '3.87 m'], ['Empty weight', '5,165 kg (AH-64A/D)'],
+      ['Max gross weight', '23,000 lb (10,433 kg)'], ['Max speed', '164 kt (AH-64E)'], ['Cruise', '143 kt (AH-64A/D)'], ['Never exceed', '197 kt'], ['Service ceiling', '20,000 ft (AH-64A/D)'],
+      ['Gun', 'M230 30 mm chain gun, 1,200 rounds'], ['Missiles', 'AGM-114 Hellfire, up to 16'], ['Rockets', 'Hydra 70 (70 mm)'], ['Crew', '2 (pilot, co-pilot/gunner in front)']],
+    ratings: { speed: 0.26, agility: 0.55, acceleration: 0.4, stability: 0.8 },
+    flight: HELO_FLIGHT(0.72 * 84.4, 101),
+    aero: HELO_AERO(8300),
+    // combat mission weight 8,300 kg; rotor speed (289 rpm), chord and inertia are estimates
+    rotor: { R: 7.315, blades: 4, chord: 0.533, rpm: 289, power: 2 * 1487000, vmax: 84.4, hub: 2.05, J: 5500, climbMax: 9, dir: 1,
+      at: [0, 2.05, 0.6], tail: { p: [-0.42, 2.0, -8.3], r: 1.4, blades: 4, chord: 0.25, ratio: 4.85 } },
+    cockpit: 'ah64e', hud: { color: '#a8ffb6', ladder: 'hmd' }, frame: 'framed', sound: { engines: 2, whine: 4100, fan: 0, howl: 0, roar: 0.55, starter: 'APU', rotor: { blades: 4, rpm: 289, slap: 1 } },
+    weapons: { internal: false, missiles: 8, cannon: 1200, gun: 'M230 30MM', calibre: 30, gunRate: 625 / 60, muzzle: 805, gunDoor: false, turret: true, flares: 30, chaff: 30, cannonPos: [0, -0.95, 6.1] },
+    loadouts: (() => {
+      const hf = [-1, 1].flatMap(s => [[2.12, -0.22], [2.38, -0.22], [2.12, -0.48], [2.38, -0.48]].map(([x, y]) => ['AGM-114', [s * x, y, 0.75]]));
+      const rk = [-1, 1].flatMap(s => Rotorcraft.pod(s * 1.25, -0.4, 0.55, 19).map(p => ['HYDRA-70', p]));
+      return { air: [], strike: [...hf, ...rk] };   // no air-to-air missiles: every load is the strike load
+    })(),
+    escape: 'bailout',
+    liveries: [
+      { id: 'army', name: 'ROK Army Green', paint: ['#3d4535', '#2f362a', '#a9a27a'], pattern: 2 },
+      { id: 'dark', name: 'Dark Green', paint: ['#2e3528', '#232920', '#8c8a6e'], pattern: 2 },
+    ],
+    points: { eye: [0, 1.15, 3.5], nose: [0, -0.1, 7.85], canopy: [3, 0.9, 4.6], wingtips: [[-7.3, 2.05, 0.6], [7.3, 2.05, 0.6]],
+      tail: [0, 0.5, -7.6], nozzles: [{ p: [-1.25, 0.75, -2.2], r: 0.2, cold: true }, { p: [1.25, 0.75, -2.2], r: 0.2, cold: true }],
+      rails: [], bay: null, gearHinge: -0.6, navLights: [[-2.62, 0.15, 0.5], [2.62, 0.15, 0.5], [0, 2.2, -8.4]] },
+    build(mb) {
+      Airframe.fuselage(mb, [[7.4, 0.35, 0.35, 0.45, -0.1, 1], [6.6, 0.5, 0.6, 0.6, 0, 1], [5.0, 0.55, 0.75, 0.65, 0.05, 1], [3.4, 0.6, 0.95, 0.7, 0.15, 1], [1.5, 0.65, 0.95, 0.75, 0.15, 1],
+        [-1.0, 0.6, 0.85, 0.7, 0.15, 1], [-2.6, 0.38, 0.55, 0.45, 0.25, 1], [-6.5, 0.25, 0.35, 0.3, 0.45, 1], [-7.4, 0.2, 0.3, 0.25, 0.5, 1]],
+        [7.85, -0.1], s => (s === 0 ? MAT.SEEKER : MAT.PAINT));                                     // the TADS / PNVS turret on the nose
+      Airframe.canopy(mb, [[6.5, 0.1, 0.05], [6.1, 0.45, 0.42], [5.0, 0.5, 0.58], [4.4, 0.5, 0.6], [4.0, 0.48, 0.78], [3.2, 0.5, 0.86], [2.6, 0.3, 0.7]], 0.55, 4.2);   // tandem, the pilot behind and higher
+      Airframe.fin(mb, p => p, [0, 0.45], 0, [[0, -6.3], [1.75, -7.9], [1.75, -8.45], [0, -7.5]], 0.14, 0.05);
+      mb.box(-0.16, 0.16, 1.3, 2.0, 0.45, 0.75, MAT.METAL);                                         // the mast
+      Rotorcraft.tube(mb, p => p, 0, 2.4, 0.3, 0.9, 0.55, MAT.GREY, 12);                           // the Longbow radar dome over the rotor head
+      mb.box(-0.12, 0.12, -1.0, -0.8, 4.2, 5.9, MAT.METAL);                                         // the M230 under the front seat
+      mb.mirrored((m, X) => {
+        Rotorcraft.tube(m, X, 1.1, 0.8, -1.4, 1.6, 0.38, MAT.PAINT, 10, MAT.DARK);                  // an engine nacelle
+        m.box(X([0.95, 0, 0])[0], X([1.5, 0, 0])[0], 0.55, 1.0, -2.3, -1.4, MAT.DARK);              // its exhaust suppressor
+        Airframe.wing(m, X, [[0.5, 0.25, 1.1], [2.6, 0.15, 0.95], [2.6, 0.15, 0.25], [0.5, 0.25, 0.05]], 0.16, 0.06);   // the stub wing
+        m.box(X([1.18, 0, 0])[0], X([1.32, 0, 0])[0], -0.18, 0.18, 0.2, 0.9, MAT.DARK);             // the inner pylon
+        m.box(X([2.18, 0, 0])[0], X([2.32, 0, 0])[0], -0.12, 0.15, 0.2, 0.9, MAT.DARK);             // the outer pylon
+        Rotorcraft.tube(m, X, 1.25, -0.4, -0.3, 1.4, 0.24, MAT.DARK, 10, MAT.METAL);                // the 19-shot rocket pod
+        m.box(X([2.0, 0, 0])[0], X([2.5, 0, 0])[0], -0.62, -0.1, -0.1, 0.2, MAT.DARK);              // the Hellfire launcher rails
+        Airframe.wing(m, X, [[0.2, 0.32, -6.85], [1.7, 0.32, -6.95], [1.7, 0.32, -7.45], [0.2, 0.32, -7.5]], 0.07, 0.02);   // the stabilator
+      });
+    },
+    gear: [[-1.0, -0.6, 1.6, 0.75, 0.32], [1.0, -0.6, 1.6, 0.75, 0.32], [0, -0.3, -6.6, 0.6, 0.15]],
+  },
+
+  lah: {
+    category: 'helicopter',
+    reference: 'https://en.wikipedia.org/wiki/KAI_LAH',
+    sources: [['Wikipedia: KAI LAH-1 Miron (specifications from KAI and Hanwha Systems; first delivered to the ROK Army 26 December 2024)', 'https://en.wikipedia.org/wiki/KAI_LAH'],
+      ['Army Technology: KAI Light Armed Helicopter (LAH)', 'https://www.army-technology.com/projects/kai-light-armed-helicopter-lah/']],
+    id: 'lah', name: 'LAH Miron', designation: 'LAH-1', role: 'Light armed helicopter (KAI, ROK Army)',
+    engines: 'Two Safran / Hanwha Arriel 2L2 turboshafts, 770 kW (1,030 hp) each, take-off power',
+    specs: [['Length', '14.3 m'], ['Main rotor', '12.6 m (124.7 m² disc)'], ['Height', '4.3 m'], ['Fuselage width', '3.9 m'], ['Empty weight', '3,400 kg'], ['Max takeoff weight', '4,920 kg'],
+      ['Max speed', '131 kt (243 km/h)'], ['Range', '857 km'], ['Service ceiling', '4,572 m'], ['Rate of climb', '8.9 m/s (1,750 ft/min)'],
+      ['Gun', '20 mm three-barrel turreted cannon'], ['Weapons', 'Two 7-shot 70 mm rocket launchers, four Cheongeom missiles'], ['Crew', '2 pilots']],
+    ratings: { speed: 0.22, agility: 0.6, acceleration: 0.4, stability: 0.82 },
+    flight: HELO_FLIGHT(0.72 * 67.4, 80),
+    aero: HELO_AERO(4600),
+    // mission weight 4,600 kg; five blades (the H155's main rotor), rotor speed, chord and inertia are estimates
+    rotor: { R: 6.3, blades: 5, chord: 0.38, rpm: 350, power: 2 * 770000, vmax: 67.4, hub: 1.75, J: 2300, climbMax: 8.9,
+      at: [0, 1.75, 0.2], tail: { p: [0.26, 0.78, -6.85], r: 0.5, blades: 10, fan: true, ratio: 10 } },
+    cockpit: 'lah', hud: { color: '#a8ffb6', ladder: 'hmd' }, frame: 'framed', sound: { engines: 2, whine: 4600, fan: 0, howl: 0, roar: 0.45, starter: 'APU', rotor: { blades: 5, rpm: 350, slap: 0.75 } },
+    weapons: { internal: false, missiles: 4, cannon: 500, gun: '20MM 3-BARREL', calibre: 20, gunRate: 730 / 60, muzzle: 1030, gunDoor: false, turret: true, flares: 30, chaff: 30, cannonPos: [0, -0.88, 4.75] },
+    loadouts: (() => {
+      const atgm = [-1, 1].flatMap(s => [[2.05, -0.42], [2.35, -0.42]].map(([x, y]) => ['CHEONGEOM', [s * x, y, 0.55]]));
+      const rk = [-1, 1].flatMap(s => Rotorcraft.pod(s * 1.3, -0.38, 0.45, 7).map(p => ['HYDRA-70', p]));
+      return { air: [], strike: [...atgm, ...rk] };
+    })(),
+    escape: 'bailout',
+    liveries: [
+      { id: 'army', name: 'ROK Army Green', paint: ['#465039', '#363e2c', '#b3ad84'], pattern: 2 },
+      { id: 'grey', name: 'Low-Visibility Grey', paint: ['#6b7177', '#53595e', '#b4b9bd'], pattern: 2 },
+    ],
+    points: { eye: [0.42, 0.62, 3.1], nose: [0, -0.1, 4.95], canopy: [3, 0.8, 3.4], wingtips: [[-6.3, 1.75, 0.2], [6.3, 1.75, 0.2]],
+      tail: [0, 0.7, -7.6], nozzles: [{ p: [-0.55, 1.15, -1.7], r: 0.15, cold: true }, { p: [0.55, 1.15, -1.7], r: 0.15, cold: true }],
+      rails: [], bay: null, gearHinge: -0.72, navLights: [[-2.35, -0.12, 0.5], [2.35, -0.12, 0.5], [0, 2.1, -7.5]] },
+    build(mb) {
+      Airframe.fuselage(mb, [[4.6, 0.45, 0.45, 0.45, -0.1, 1], [3.8, 0.75, 0.75, 0.65, 0, 1], [2.6, 0.85, 0.9, 0.75, 0.05, 1], [0.5, 0.85, 0.95, 0.75, 0.05, 1], [-1.3, 0.75, 0.85, 0.6, 0.2, 1],
+        [-2.4, 0.35, 0.45, 0.35, 0.45, 1], [-6.15, 0.25, 0.3, 0.25, 0.55, 1], [-6.55, 0.25, 0.4, 0.3, 0.6, 1]],
+        [4.95, -0.1], s => (s === 0 ? MAT.RADOME : MAT.PAINT));
+      Airframe.canopy(mb, [[4.6, 0.3, 0.15], [4.1, 0.7, 0.6], [3.2, 0.82, 0.85], [2.4, 0.8, 0.85]], 0.15, 2.4);   // side-by-side seats under one windscreen
+      mb.box(-0.12, 0.12, 0.92, 1.55, 0.05, 0.35, MAT.METAL);                                       // the mast
+      mb.box(-0.6, 0.6, 0.9, 1.3, -1.5, 0.9, MAT.PAINT);                                            // the engine deck
+      mb.box(-0.15, 0.15, -0.95, -0.7, 3.2, 3.6, MAT.DARK); mb.box(-0.05, 0.05, -0.92, -0.84, 3.6, 4.65, MAT.METAL);   // the gun turret and barrels
+      mb.box(-0.18, 0.18, 0.95, 1.3, 4.1, 4.4, MAT.SEEKER);                                         // the sight on the nose
+      // the shrouded fan (Fenestron) in the tail, a fin above it and the stabiliser with end plates
+      mb.box(-0.22, 0.22, 0.15, 1.42, -7.5, -6.2, MAT.PAINT);
+      mb.box(-0.24, 0.24, 0.3, 1.26, -7.35, -6.35, MAT.DARK);
+      Airframe.fin(mb, p => p, [0, 1.4], 0, [[0, -6.55], [1.2, -7.25], [1.2, -7.6], [0, -7.5]], 0.12, 0.05);
+      mb.mirrored((m, X) => {
+        m.box(X([0.35, 0, 0])[0], X([0.6, 0, 0])[0], 1.0, 1.25, -1.85, -1.5, MAT.DARK);            // an exhaust
+        Airframe.wing(m, X, [[0.75, -0.05, 0.9], [2.45, -0.12, 0.8], [2.45, -0.12, 0.2], [0.75, -0.05, 0.05]], 0.13, 0.05);   // the stub wing
+        m.box(X([1.24, 0, 0])[0], X([1.36, 0, 0])[0], -0.25, -0.05, 0.1, 0.8, MAT.DARK);             // the rocket pylon
+        Rotorcraft.tube(m, X, 1.3, -0.38, -0.2, 1.1, 0.17, MAT.DARK, 10, MAT.METAL);                // the 7-shot rocket pod
+        m.box(X([1.95, 0, 0])[0], X([2.45, 0, 0])[0], -0.3, -0.12, 0.0, 0.9, MAT.DARK);             // the missile launcher
+        Airframe.wing(m, X, [[0.25, 0.5, -5.35], [1.35, 0.5, -5.4], [1.35, 0.5, -5.8], [0.25, 0.5, -5.85]], 0.06, 0.02);
+        m.box(X([1.33, 0, 0])[0], X([1.39, 0, 0])[0], 0.25, 0.85, -5.85, -5.35, MAT.PAINT);         // an end plate
+      });
+    },
+    gear: [[0, -0.75, 3.3, 0.45, 0.22], [-1.0, -0.72, -0.4, 0.55, 0.3], [1.0, -0.72, -0.4, 0.55, 0.3]],
+  },
+});
+AIRCRAFT_ORDER.push('kuh1', 'ah64e', 'lah');
+AIRCRAFT_CATEGORIES.helicopter = { label: 'HELICOPTERS', note: 'ROK Army rotorcraft' };
 // Physical KeyboardEvent.code bindings stay consistent across Latin/Korean layouts.
 const CONTROL_ACTIONS = [
   ['left','Bank / taxi left','ArrowLeft'],['right','Bank / taxi right','ArrowRight'],
@@ -9254,6 +9465,293 @@ class Jet {
 }
 
 // =====================================================================
+// ROTORCRAFT — helicopter flight (KUH-1 Surion, AH-64E Apache, LAH): one main rotor and an anti-torque rotor.
+//   The main rotor by momentum theory (J. G. Leishman, "Principles of Helicopter Aerodynamics", 2nd ed., Cambridge,
+//   2006; W. Johnson, "Helicopter Theory"; G. D. Padfield, "Helicopter Flight Dynamics"; FAA-H-8083-21B,
+//   "Helicopter Flying Handbook"):
+//     hover induced velocity v_h = sqrt(T / 2ρA); in forward flight (Glauert) v_i = sqrt(-V²/2 + sqrt(V⁴/4 + v_h⁴)),
+//       which is why the power needed falls away past 15-25 kt (effective translational lift, with its shudder)
+//     power = κ T v_i (induced, less in ground effect) + σ Cd0 / 8 ρ A (ΩR)³ (1 + 4.65 μ²) (profile)
+//             + ½ ρ f V³ (parasite), with the tail rotor's share and the transmission's losses, + T V_c (a climb; in a
+//             descent the air coming up through the disc gives power back: autorotation)
+//     ground effect (Cheeseman & Bennett): T_IGE / T_OGE = 1 / (1 − (R / 4z)²), fading with forward speed
+//     vortex ring state: a vertical descent faster than about half the hover induced velocity at low airspeed —
+//       thrust falls away and the aircraft shakes; flying forward out of the descent recovers it
+//   The engines (turboshafts: their power falls with air density) hold the rotor speed (Nr) through the governor
+//   while the power needed is inside what they give; past it, or with the engines off, Nr droops and with it the
+//   thrust. The rotor's inertia J sets how fast: with the engines out the collective must go down at once, and the
+//   descent keeps the rotor turning until the flare.
+//   Body: the thrust acts along the rotor shaft (the body's up axis; the disc's flapping is folded in); drag from
+//   equivalent flat-plate areas along each body axis; the attitude follows the cyclic at a rate limit (a stability
+//   augmentation system: rate command, attitude hold).
+// Controls. Assist on (SAFE / STANDARD), a digital AFCS's hover, velocity and altitude holds: the lever sets the
+//   airspeed (idle: hover), the stick up / down the vertical speed (centred: hold the altitude), left / right the turn
+//   (a pedal turn in the hover, a coordinated bank at speed). It flares onto the ground at a gentle sink, keeps out of
+//   the vortex ring at low airspeed and, with the engines out, flies the autorotation and its flare. SAFE also keeps
+//   the aircraft off the ground, water and buildings.
+//   Assist off: the lever is the collective, the stick the cyclic (pitch and roll rate, the attitude held when it is
+//   centred); the pedals keep a turn coordinated at speed and hold the heading in the hover.
+// Per type: the AIRCRAFT entry's `rotor` block (published diameter, blades, power, speed; κ, Cd0, rotor inertia and the
+// side and vertical flat-plate factors are typical values for the class; the forward flat-plate area f is solved so
+// the published top speed comes out with maximum continuous power at the mission weight).
+// =====================================================================
+class RotorModel {
+  constructor(r, mass) {
+    Object.assign(this, { kappa: 1.15, Cd0: 0.0095, tailShare: 0.1, eta: 0.94, installed: 0.9, mcp: 0.88, J: 8000, sideF: 4, upF: 5, climbMax: 9, descentMax: 9 }, r);
+    this.mass = mass; this.W = mass * 9.81;
+    this.A = Math.PI * this.R * this.R; this.omega = this.rpm * TAU / 60; this.tip = this.omega * this.R;
+    this.sigma = this.blades * this.chord / (Math.PI * this.R);
+    this.E = this.J * this.omega * this.omega;   // J Ω²: twice the rotor's kinetic energy at 100% Nr
+    if (!r.f) this.f = this.calibrate();
+  }
+  vh(T, rho) { return Math.sqrt(Math.max(T, 0) / (2 * rho * this.A)); }
+  vi(T, rho, V) { const h = this.vh(T, rho), V2 = V * V; return Math.sqrt(Math.max(0, -V2 / 2 + Math.sqrt(V2 * V2 / 4 + h ** 4))); }
+  profile(rho, V, nr = 1) { const mu = V / this.tip; return this.sigma * this.Cd0 / 8 * rho * this.A * (this.tip * nr) ** 3 * (1 + 4.65 * mu * mu); }
+  parasite(rho, V) { return 0.5 * rho * this.f * V * V * V; }
+  // ground effect at rotor height z (m above the ground): the thrust gained for the same power, gone by about the hover
+  // induced velocity's worth of forward speed
+  ige(z, V, T, rho) {
+    if (!(z < 2 * this.R)) return 1;
+    const q = this.R / (4 * Math.max(z, 0.3 * this.R)), k = Math.min(1.35, 1 / (1 - q * q));
+    return 1 + (k - 1) * clamp(1 - V / (1.2 * this.vh(T, rho) + 1), 0, 1);
+  }
+  // the power the rotor system needs (W) for thrust T at in-plane speed V. Flying (axial): Vc is the air's speed along
+  // the shaft, and T·Vc is the work the tilted disc does: against the drag in cruise (the parasite power), lifting
+  // the weight in a climb, and given back in a descent or a flare (the air driving the rotor). In the steady-state
+  // figures (level flight, the hover ceiling, the top speed) Vc is the climb rate and the drag is the parasite term.
+  need(T, rho, V, Vc, z = Infinity, nr = 1, axial = false) {
+    const Pi = this.kappa * T * this.vi(T, rho, V) / this.ige(z, V, T, rho) ** 1.5;
+    return (Pi * (1 + this.tailShare) + this.profile(rho, V, nr) + (axial ? 0 : this.parasite(rho, V))) / this.eta + T * Vc;
+  }
+  // what the engines give at altitude h: the take-off rating less installation losses, falling with air density;
+  // maximum continuous power (mcp) unless take-off power is pulled
+  available(h, full = false) { return this.power * this.installed * Math.pow(ISA.rho(h) / 1.225, 0.8) * (full ? 1 : this.mcp); }
+  // the most thrust that power P buys in this state (bisection on the power curve)
+  thrustFor(P, rho, V, Vc, z, nr = 1, axial = true) {
+    let lo = 0, hi = this.W * 2.5;
+    if (this.need(hi, rho, V, Vc, z, nr, axial) <= P) return hi;
+    for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (this.need(m, rho, V, Vc, z, nr, axial) > P) hi = m; else lo = m; }
+    return lo;
+  }
+  // the forward flat-plate area that makes the published top speed with maximum continuous power at sea level
+  calibrate() {
+    const V = this.vmax, rho = 1.225, T = this.W, P = this.available(0) * this.eta;
+    const Pi = this.kappa * T * this.vi(T, rho, V) * (1 + this.tailShare);
+    return Math.max(0.5, 2 * (P - Pi - this.profile(rho, V)) / (rho * V ** 3));
+  }
+  // the highest hover out of ground effect (ISA, take-off power) at mass m: the catalogue and the tests
+  hoverCeiling(m = this.mass) {
+    const T = m * 9.81; let lo = 0, hi = 9000;
+    for (let i = 0; i < 30; i++) { const h = (lo + hi) / 2; if (this.need(T, ISA.rho(h), 0, 0) <= this.available(h, true)) lo = h; else hi = h; }
+    return lo;
+  }
+  // the fastest level flight with maximum continuous power at altitude h
+  vmaxAt(h = 0, m = this.mass) { const T = m * 9.81, rho = ISA.rho(h); let lo = 0, hi = 150; for (let i = 0; i < 30; i++) { const V = (lo + hi) / 2; if (this.need(T, rho, V, 0) <= this.available(h)) lo = V; else hi = V; } return lo; }
+}
+
+class Helicopter extends Jet {
+  constructor(def, pos, yaw, livery) {
+    super(def, pos, yaw, livery);
+    this.rotor = new RotorModel(def.rotor, def.aero.mass);
+    this.mass = def.aero.mass; this.W = this.mass * 9.81;
+    this.v = mul(this.F, this.speed); this.nr = 1; this.T = this.W; this.tq = 0.6; this.coll = 0.62; this.track = yaw;
+    this.rotorAngle = 0; this.tailAngle = 0; this.vrs = 0; this.etl = 0; this.Peng = 0; this.Pneed = 0; this.hold = null; this.cold = false;
+    this._vout = this.vel;
+  }
+  get rotorcraft() { return true; }
+  // the wheels are fixed: always down, no gear lever
+  get gear() { return 1; } set gear(v) {}
+  get gearTarget() { return 1; } set gearTarget(v) {}
+  toggleGear() {}
+  startRoll() { return false; }
+  trim() { this.n = 1; this.T = this.W; this.thrust = 0; }
+  teleport(p, yaw) { super.teleport(p, yaw); this.v = [0, 0, 0]; this.track = yaw; this.hold = null; this.cold = true; this._vout = null; }
+  // the lever's airspeed (assist): idle is a hover, full the top speed
+  get speedCommand() { return clamp(this.throttle, 0, 1) * this.rotor.vmax; }
+  // rotor speed: the governor gives what the rotor needs plus a pull back toward 100%, up to what the engines have;
+  // the rest comes out of (or goes into) the rotor's spin
+  _rotorSpeed(dt, Pneed, Pav) {
+    const R = this.rotor, gov = this.engine ? clamp(Pneed + R.E * (1 - this.nr) * 1.5, 0, Pav) : 0;
+    let d = (gov - Pneed) / (R.E * Math.max(this.nr, 0.25));
+    if (this.engine && this.nr < 0.95) d = Math.min(d, 0.08);   // the engines bring the rotor up gently
+    if (!this.engine && this.grounded) d = Math.min(d, -0.05);  // shut down on the ground: the rotor brake
+    this.nr = clamp(this.nr + d * dt, 0, 1.12);
+    this.Peng = gov; this.Pneed = Pneed;
+    this.tq = Pneed / (R.power * R.installed * R.mcp);           // torque against the maximum continuous rating
+  }
+  update(dt, cmd, boost, world) {
+    if (this.health <= 0) return;
+    if (this._vout !== this.vel) this.v = (this.vel || [0, 0, 0]).slice();   // set from outside: a start, a reset, a test
+    if (this.grounded) { this.groundStep(dt, cmd, boost, world); return; }
+    this.cold = false;
+    const from = this.p.slice(), R = this.rotor, c = this.cfg, G0 = 9.81, m = this.mass, h = this.p[1], rho = ISA.rho(h);
+    this.hard += ((this.hardInput ? 1 : 0) - this.hard) * expk(this.hardInput ? 6 : 3, dt);
+    if (this.recover > 0 && (Math.abs(cmd.turn) > 0.05 || Math.abs(cmd.climb) > 0.05)) this.recover = 0;
+    this.recover = Math.max(0, (this.recover || 0) - dt);
+    const yF = [Math.sin(this.yaw), 0, -Math.cos(this.yaw)], yR = [Math.cos(this.yaw), 0, Math.sin(this.yaw)];
+    const vh = [this.v[0], 0, this.v[2]], Vh = vlen(vh), vf = dot(this.v, yF), vz = this.v[1];
+    const body = basisYPR(this.yaw, this.pitch, this.bank), Vc = dot(this.v, body.U), Vin = vlen(sub(this.v, mul(body.U, Vc)));
+    const agl = this.ralt, z = agl + R.hub, s = smoothstep(8, 22, Math.max(vf, 0));   // s: 0 hovering .. 1 in forward flight
+    const trackV = Vh > 3 ? Math.atan2(vh[0], -vh[2]) : this.yaw;
+    // drag on the fuselage, from flat-plate areas along each body axis
+    const vb = [dot(this.v, body.R), Vc, dot(this.v, body.F)], q = -0.5 * rho * R.f;
+    const D = add(add(mul(body.R, q * R.sideF * Math.abs(vb[0]) * vb[0]), mul(body.U, q * R.upF * Math.abs(vb[1]) * vb[1])), mul(body.F, q * Math.abs(vb[2]) * vb[2]));
+    const Pav = this.engine ? R.available(h, boost && this.reheatOk) * (0.65 + this.health * 0.0035) * this.power : 0;
+    const vh0 = R.vh(this.W, rho);
+    let T, yawRate = 0;
+    if (this.assist) {
+      // ---- the AFCS: speed from the lever, vertical speed from the stick, the turn; out comes an attitude and a thrust
+      const hk = this.hard, phiMax = lerp(30, 55, hk) * DEG, turn = this.recover > 0 ? 0 : cmd.turn, climb = this.recover > 0 ? 0 : cmd.climb;
+      const rate = turn * lerp(0.55, G0 * Math.tan(phiMax) / Math.max(vf, 12), s);
+      this.track = s < 0.05 ? this.yaw : wrapA(this.track + rate * dt);
+      let Vt = this.speedCommand;
+      if (!this.engine) Vt = agl > 40 ? Math.max(Vt, 33) : agl > 8 ? Math.min(Vt, 33 * (agl - 8) / 32) : 0;   // autorotation: glide at about 65 kt, the flare from 40 m
+      let vzc = climb >= 0 ? climb * R.climbMax : climb * R.descentMax;
+      if (Math.abs(climb) < 0.04) { this.hold ??= h; vzc = clamp((this.hold - h) * 0.6, -3, 3); } else this.hold = null;
+      vzc = Math.max(vzc, -lerp(0.45 * vh0, R.descentMax, s));                          // out of the vortex ring at low airspeed
+      if (!this.engine && agl > 12) vzc = 5;   // autorotation: all the lift the rotor's speed allows (the collective holds Nr; the descent rate follows)
+      if (agl < 30) vzc = Math.max(vzc, -Math.max(0.6, agl * 0.22));                    // the last 30 m: a gentle touchdown
+      // terrain and buildings ahead: climb over them (SAFE), warn (STANDARD)
+      let need = -Infinity;
+      if (Vh > 8) for (let k = 1; k <= 8; k++) {
+        const d = k * Math.max(Vh, 10) * 0.6, ax = this.p[0] + vh[0] / Vh * d, az = this.p[2] + vh[2] / Vh * d;
+        const clr = world.ground(ax, az) > 0 ? c.clearLand : c.clearWater;
+        need = Math.max(need, (world.obstacle(ax, az) + clr - h) / (d / Vh));
+      }
+      this.pullUp = need > vzc + 1 && need > 0;
+      if (this.protect && this.pullUp) { vzc = Math.min(Math.max(vzc, need), R.climbMax * 1.5); if (need > R.climbMax) Vt = Math.min(Vt, Vh * 0.8); }
+      const vt = mul([Math.sin(this.track), 0, -Math.cos(this.track)], Vt);
+      let ah = add(mul(sub(vt, vh), 0.55), mul([-vt[2], 0, vt[0]], rate));            // close on the speed, and the turn's pull
+      const amax = G0 * Math.tan(lerp(24, 45, hk) * DEG), al = vlen(ah); if (al > amax) ah = mul(ah, amax / al);
+      const ay = clamp((vzc - vz) * 1.4, -0.45 * G0, 0.55 * G0);
+      // as much thrust as the power buys (with the engines out: what the rotor's spin can spare; in the last 15 m it
+      // is spent on the flare); short of it, the height comes first and the speed gets what is left
+      const spare = this.engine ? Pav : Math.max(0, this.nr - (agl < 12 ? 0.55 + 0.43 * agl / 12 : 0.98)) * R.E * 2,   // the cushion: the rotor's spin spent through the last 12 m
+        Tav = R.thrustFor(spare, rho, Vin, Vc, z, this.nr);
+      let Tv = sub(add(mul([ah[0], ay, ah[2]], m), [0, m * G0, 0]), D);
+      if (vlen(Tv) > Tav) {
+        const hl = Math.hypot(Tv[0], Tv[2]);
+        if (this.engine || agl < 12) { const vy = Math.min(Tv[1], Tav), hm = Math.sqrt(Math.max(0, Tav * Tav - vy * vy)), k = hl > hm ? hm / hl : 1; Tv = [Tv[0] * k, vy, Tv[2] * k]; }
+        else { const k = hl > Tav * 0.8 ? Tav * 0.8 / hl : 1, hx = Tv[0] * k, hz = Tv[2] * k; Tv = [hx, Math.sqrt(Math.max(0, Tav * Tav - hx * hx - hz * hz)), hz]; }   // gliding: the attitude for the speed first (the flare)
+      }
+      const Ud = norm(Tv);
+      const thC = clamp(-Math.atan2(dot(Ud, yF), Ud[1]), -lerp(22, 30, hk) * DEG, lerp(16, 25, hk) * DEG);
+      const phC = clamp(Math.atan2(dot(Ud, yR), Math.hypot(dot(Ud, yF), Ud[1])), -phiMax, phiMax);
+      this.pitch += clamp((thC - this.pitch) * 3, -0.6, 0.6) * dt;
+      this.bank += clamp((phC - this.bank) * 3.5, -0.9, 0.9) * dt;
+      yawRate = (1 - s) * rate + s * clamp(3 * wrapA(trackV - this.yaw), -1, 1);
+      T = Math.min(Math.max(0, dot(Tv, body.U)), Tav);   // along the shaft
+      this.coll = clamp(T / (1.6 * this.W), 0, 1);
+    } else {
+      // ---- manual: the cyclic flies pitch and roll rates (attitude held when centred), the lever is the collective
+      this.pitch = clamp(this.pitch + cmd.climb * 0.5 * dt, -35 * DEG, 35 * DEG);
+      this.bank = clamp(this.bank + cmd.turn * 0.9 * dt, -60 * DEG, 60 * DEG);
+      yawRate = s * clamp(3 * wrapA(trackV - this.yaw), -1, 1);                         // the pedals: coordinated at speed
+      this.coll = clamp(this.throttle, 0, 1);
+      const etl = 1 + 0.12 * smoothstep(5, 12, Vin), heave = clamp(1 - Vc / (2.5 * vh0), 0.6, 1.4);
+      T = this.coll * 1.6 * this.W * (rho / 1.225) * etl * heave * R.ige(z, Vin, this.W, rho) * this.nr * this.nr;
+      this.pullUp = false;
+    }
+    this.yaw = wrapA(this.yaw + yawRate * dt); this.yawRate = yawRate;
+    // vortex ring state: thrust lost and the airframe shaking in a steep slow descent
+    const x = -Vc / Math.max(vh0, 1);
+    this.vrs = smoothstep(0.35, 0.75, x) * (1 - smoothstep(1.6, 2.4, x)) * (1 - smoothstep(0.7, 1.5, Vin / Math.max(vh0, 1)));
+    this.etl = clamp(1 - Math.abs(Vin - 10) / 4, 0, 1) * 0.4;                          // the shudder through translational lift
+    T = Math.min(T, 2.5 * this.W * this.nr * this.nr) * (1 - 0.3 * this.vrs);   // a slowing rotor cannot lift
+    this._rotorSpeed(dt, R.need(T, rho, Vin, Vc, z, this.nr, true), Pav);
+    if (this.vrs > 0.05) { this.pitch += rnd(-1, 1) * 0.5 * this.vrs * dt; this.bank += rnd(-1, 1) * 0.8 * this.vrs * dt; }   // the vortex ring's buffeting
+    this.T = T; this.n = T / this.W; this.thrust = T;
+    this.buffet = Math.max(this.vrs, this.etl * 0.5); this.buffetG = 0.12 * this.buffet; this.buffetHz = 6;
+    // the equations of motion
+    const nb = basisYPR(this.yaw, this.pitch, this.bank), a = add(mul(nb.U, T / m), mul(D, 1 / m)); a[1] -= G0;
+    this.v = madd(this.v, a, dt); this.p = madd(this.p, this.v, dt);
+    this._ground(world, from);
+    const b = basisYPR(this.yaw, this.pitch, this.bank);
+    this.R = this.bR = b.R; this.U = this.bU = b.U; this.F = this.bF = b.F; this.rp = this.p.slice();
+    this.speed = vlen(this.v); this.d = this.speed > 1 ? norm(this.v) : this.F.slice(); this.l = this.U.slice(); this._ypr = null;
+    if (!this.protect && !this.grounded) this.contact(from, world, false);   // the rotor or the nose into a building
+    this._telemetry(dt, world);
+  }
+  // touching the ground: a landing (gentle enough, level enough, slow enough), a hard landing, or a crash; SAFE keeps
+  // it off water and roofs and simply holds it above the ground when the landing would be bad
+  _ground(world, from) {
+    const x = this.p[0], zz = this.p[2], ground = world.surface(x, zz), wheel = ground + this.wheelHeight();
+    const obst = world.obstacle(x, zz), roof = obst > ground + 1.5, water = world.isWater(x, zz), c = this.cfg;
+    // where it touches: the wheels on the ground or the water, a roof; SAFE keeps a margin over water and roofs
+    const floor = this.protect && water ? ground + c.floorWater : roof ? (this.protect ? obst + 6 : obst) : wheel;
+    if (this.p[1] > floor) return;
+    const vz = this.v[1], Vh = Math.hypot(this.v[0], this.v[2]);
+    const slope = Math.max(Math.abs(world.surface(x + 4, zz) - world.surface(x - 4, zz)), Math.abs(world.surface(x, zz + 4) - world.surface(x, zz - 4))) / 8;
+    if (water || roof) {
+      if (this.protect) { this.p[1] = floor; this.v[1] = Math.max(0, vz); return; }
+      this.hit({ type: roof ? 'structure' : 'terrain', p: [x, roof ? obst : ground, zz] }, roof ? 'BUILDING COLLISION' : 'WATER IMPACT (DITCHED)'); return;
+    }
+    const level = Math.abs(this.bank) < 0.3 && this.pitch > -0.25 && this.pitch < 0.35 && slope < 0.2;
+    const soft = vz > -3.5 && (Vh < 14 || !this.engine) && level;   // (with the engines out a run-on landing will do)
+    if (this.protect && !soft && this.nr > 0.5) { this.p[1] = wheel; this.v[1] = Math.max(0, vz); return; }   // SAFE: hold off a bad landing (while the rotor can)
+    if (!this.protect) {
+      if (vz < -6 || Vh > 22 || Math.abs(this.bank) > 0.45 || this.pitch < -0.35 || slope > 0.3) { this.hit({ type: 'terrain', p: [x, ground, zz] }, Math.abs(this.bank) > 0.45 || slope > 0.3 ? 'DYNAMIC ROLLOVER' : Vh > 22 ? 'ROTOR STRIKE' : 'HARD LANDING'); return; }
+      if (vz < -3.5) this.health = Math.max(5, this.health - (-vz - 3.5) * 18);   // a hard landing: the gear and the airframe take it
+    }
+    this.grounded = true; this.landed = true; this.p[1] = wheel; this.pitch = 0; this.bank = 0; this.hold = null;
+    this.v = [this.v[0], 0, this.v[2]];
+    if (this.assist) this.throttle = 0;   // the lever back to hover: it stays put on the ground
+  }
+  // on the wheels: the rotor turning up or winding down, a taxi on the wheels (assist: the lever, up to a fast walk;
+  // manual: the cyclic forward), the pedals, and the lift-off (assist: the stick up; manual: the collective above the
+  // weight)
+  groundStep(dt, cmd, boost, world) {
+    const R = this.rotor, h = this.p[1], rho = ISA.rho(h), G0 = 9.81;
+    if (this.cold && !this.engine) this.nr = 0;   // a cold aircraft on the ground: the rotor stopped
+    this.cold = false;
+    this.pitch = 0; this.bank = 0; this.hard = 0; this.vrs = 0; this.etl = 0; this.pullUp = false;
+    const Pav = this.engine ? R.available(h, boost) * (0.65 + this.health * 0.0035) * this.power : 0;
+    const z = this.wheelHeight() + R.hub, ige = R.ige(z, 0, this.W, rho);
+    let T = 0, lift = false;
+    if (this.assist) { lift = this.engine && this.nr > 0.95 && cmd.climb > 0.15; T = lift ? this.W * 1.05 : 0.05 * this.W; this.coll = T / (1.6 * this.W); }
+    else { this.coll = clamp(this.throttle, 0, 1); T = this.coll * 1.6 * this.W * (rho / 1.225) * ige * this.nr * this.nr; lift = T > this.W * 1.02; }
+    this._rotorSpeed(dt, R.need(T, rho, 0, 0, z, this.nr), Pav);
+    const rolling = this.engine && this.nr > 0.9;
+    const Vt = this.assist ? (rolling ? Math.min(this.speedCommand, 8) : 0) : (rolling && cmd.climb < -0.2 ? -cmd.climb * 6 : 0);
+    let sp = Math.max(0, dot(this.v, [Math.sin(this.yaw), 0, -Math.cos(this.yaw)]));
+    sp += clamp((Vt - sp) * 0.8, this.brakes ? -3 : -1.5, 1.2) * dt; if (this.brakes) sp = Math.max(0, sp - 3 * dt); sp = Math.max(0, sp);
+    if (rolling || sp > 0.3) this.yaw = wrapA(this.yaw + cmd.turn * dt * 0.7);
+    const fwd = [Math.sin(this.yaw), 0, -Math.cos(this.yaw)];
+    this.p = madd(this.p, fwd, sp * dt); this.p[1] = world.surface(this.p[0], this.p[2]) + this.wheelHeight();
+    this.v = mul(fwd, sp); this.speed = sp; this.T = T; this.n = 1; this.thrust = T;
+    if (lift) { this.grounded = false; this.landed = false; this.p[1] += 0.3; this.v[1] = 1; this.hold = null; }
+    const b = basisYPR(this.yaw, 0, 0);
+    this.R = this.bR = b.R; this.U = this.bU = b.U; this.F = this.bF = b.F; this.rp = this.p.slice(); this.d = this.F.slice(); this.l = this.U.slice(); this._ypr = null;
+    this._telemetry(dt, world);
+  }
+  _telemetry(dt, world) {
+    this._systems(dt);
+    const v = this.v.slice();
+    if (this._prevV && dt > 0) this.acc = vlerp(this.acc, mul(sub(v, this._prevV), 1 / dt), expk(8, dt));
+    this._prevV = v; this._prevP = this.rp.slice(); this.vel = v; this._vout = v;
+    const f = add(this.acc, [0, 9.81, 0]);
+    this.G = lerp(this.G, this.grounded ? 1 : this.n, expk(8, dt));
+    this.slip = lerp(this.slip, clamp(dot(f, this.R) / 9.81, -1, 1), expk(5, dt));
+    this.aoa = 0; this.mach = this.speed / ISA.a(this.p[1]); this.cl = 0; this.ab = 0;
+    this.ralt = this.rp[1] - world.surface(this.rp[0], this.rp[2]);
+    // the engines' gas generators (Ng) and turbine temperature follow the power they give; the rotor turns at Nr
+    const R = this.rotor, load = clamp(this.Peng / (R.power * R.installed), 0, 1.1), ng = this.engine ? 0.6 + 0.38 * load : 0;
+    this.rpm[0] = lerp(this.rpm[0], ng, expk(1.5, dt)); this.rpm[1] = lerp(this.rpm[1], ng, expk(1.3, dt));
+    this.egt[0] = lerp(this.egt[0], this.engine ? 0.3 + 0.6 * load : 0, expk(1, dt)); this.egt[1] = lerp(this.egt[1], this.engine ? 0.31 + 0.6 * load : 0, expk(0.9, dt));
+    this.noz = 0; this.lever = lerp(this.lever, this.throttle, expk(10, dt));
+    this.rotorAngle = (this.rotorAngle + dt * R.omega * this.nr) % TAU;
+    this.tailAngle = (this.tailAngle + dt * R.omega * this.nr * (this.def.rotor.tail?.ratio ?? 5)) % TAU;
+    this.prop = this.rotorAngle;
+  }
+  telemetry() {
+    const t = super.telemetry(), Vh = Math.hypot(this.v[0], this.v[2]);
+    return Object.assign(t, { rotorcraft: true, kt: Vh * MPS2KT, tq: this.tq, nr: this.nr, coll: this.coll, hover: Vh < 5 && !this.grounded,
+      vrs: this.vrs > 0.3, lowRotor: !this.grounded && this.nr < 0.95, engineOut: !this.engine && !this.grounded,
+      lowAlt: !this.grounded && this.ralt < 12 && this.v[1] < -4, overG: this.n > 3.2, boost: this.tq > 1.0, G: this.n,
+      ff: this.engine ? 0.2 + 1.4 * clamp(this.tq, 0, 1.2) : 0 });
+  }
+}
+// =====================================================================
 // CAMERAS — each view is a strategy; the rig blends between them
 // =====================================================================
 class TopCamera {
@@ -9631,6 +10129,29 @@ WEAPONS['KITE-RF'] = { name: 'Bandit radar missile (fictional)', kind: 'aam', gu
 // and the guided bomb a Melbourne striker carries on a raid (air_force.js): a satellite-guided 500 lb class bomb
 WEAPONS['KITE-B'] = { name: 'Bandit guided bomb (fictional)', kind: 'bomb', guidance: 'gps', label: 'GB', fictional: true, published: [], sources: [],
   sim: { ...WEAPONS['GBU-38'].sim, life: 75 }, model: WEAPONS['GBU-38'].model };
+// Helicopter weapons (AH-64E, LAH). A rocket ('rocket') is unguided: it leaves along the launcher's axis, the motor
+// burns out in about a second and gravity curves the rest of its flight; it locks nothing (the pilot aims the nose).
+WEAPONS['AGM-114'] = {
+  name: 'AGM-114R Hellfire II', kind: 'agm', guidance: 'laser', label: 'HF',
+  published: [['Role', 'Air-to-surface anti-armour / multi-purpose missile (AH-64)'], ['Speed', 'Mach 1.3'], ['Range', '8 km (Navy fact file); up to 11 km depending on trajectory'], ['Weight', '49.4 kg (Hellfire II)'], ['Warhead', 'Tandem shaped charge / multi-purpose, about 9 kg']],
+  sources: [['U.S. Navy AGM-114 Hellfire fact file', 'https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2168362/agm-114bkmn-hellfire-missile'], ['Lockheed Martin: Hellfire II product card', 'https://sustainability.lockheedmartin.com/content/dam/lockheed-martin/mfc/pc/hellfire/23-05810-TM_AGMS-HELLFIRE-II-Product-Card-1.pdf'], ['Wikipedia: AGM-114 Hellfire', 'https://en.wikipedia.org/wiki/AGM-114_Hellfire']],
+  sim: { speed: 425, accel: 300, burn: 3, drag: 0.0001, g: 20, life: 26, lockRange: 8000, cone: 0.4, lockTime: 0.8, blast: 14, damage: 190, crater: 0.6, charge: 4, smoke: 0.8 },
+  model: { len: 1.63, dia: 0.178, nose: 'seeker', wings: [0.6, 0.12, 0.3], tail: [0.13, 0.25] },
+};
+WEAPONS['HYDRA-70'] = {
+  name: 'Hydra 70 rocket (M151 HE, Mk 66 motor)', kind: 'rocket', guidance: 'none', label: 'RKT',
+  published: [['Role', 'Unguided 2.75 in (70 mm) air-to-ground rocket'], ['Motor', 'Mk 66: burn time 1.07 s, burnout velocity 739 m/s'], ['Warhead', 'M151 HE, 10 lb; complete rocket 10.4 kg, 1.38 m'], ['Range', 'Effective 500-8,000 m by warhead and platform']],
+  sources: [['General Dynamics OTS: Hydra 70 rocket system', 'https://www.gd-ots.com/wp-content/uploads/2017/11/Hydra-70.pdf'], ['Designation-Systems: air-launched 2.75-inch rockets', 'https://www.designation-systems.net/dusrm/app4/275in-rockets.html'], ['Wikipedia: Hydra 70', 'https://en.wikipedia.org/wiki/Hydra_70']],
+  sim: { speed: 739, accel: 650, burn: 1.07, drag: 0.00025, g: 0, life: 12, lockRange: 6000, cone: 0.35, lockTime: 0, blast: 10, damage: 75, crater: 0.35, charge: 1.9, smoke: 0.45, salvo: 2 },
+  model: { len: 1.38, dia: 0.07, nose: 'blunt', tail: [0.05, 0.2] },
+};
+WEAPONS['CHEONGEOM'] = {
+  name: 'Cheongeom (TAipers) air-to-ground missile', kind: 'agm', guidance: 'wire', label: 'ATGM',
+  published: [['Role', 'Helicopter-launched anti-armour missile (LAH), lock-on before launch'], ['Guidance', 'Imaging seeker, fibre-optic link'], ['Range', 'About 8 km'], ['Weight', '35 kg'], ['Diameter', '150 mm']],
+  sources: [['Janes: South Korea completes development of Cheongeom ATGM', 'https://www.janes.com/defence-news/weapons-headlines/latest/south-korea-completes-development-of-cheongeom-atgm'], ['Asia Economy: Hanwha completes development of Cheonggeom', 'https://www.asiae.co.kr/en/article/2022121909083717120']],
+  sim: { speed: 300, accel: 220, burn: 4, drag: 0.0001, g: 18, life: 32, lockRange: 8000, cone: 0.4, lockTime: 1.0, blast: 12, damage: 180, crater: 0.5, charge: 3, smoke: 0.7 },
+  model: { len: 1.6, dia: 0.15, nose: 'seeker', wings: [0.55, 0.1, 0.35], tail: [0.12, 0.25] },
+};
 const WEAPON_DEFAULT = 'AIM-120C';   // spec for missiles created without one (bandit launches, tests)
 const weaponSpec = id => WEAPONS[id] || WEAPONS[WEAPON_DEFAULT];
 
@@ -9667,7 +10188,8 @@ class Loadout {
   static get RELOAD() { return CFG.missile.reload; }
   constructor(def, role = 'air', spares = 0) {
     this.role = role; this.spares = this.spares0 = spares;
-    const list = def.loadouts?.[role] || def.loadouts?.air || def.points.rails.map(p => [WEAPON_DEFAULT, p]);
+    const pick = r => def.loadouts?.[r]?.length ? def.loadouts[r] : null;   // a role the aircraft has no load for: its air load, else its strike load (a helicopter)
+    const list = pick(role) || pick('air') || pick('strike') || def.points.rails.map(p => [WEAPON_DEFAULT, p]);
     this.stations = list.map(([w, p]) => ({ w, p, ready: true, slide: 1, reload: 0 }));
     this.types = [...new Set(this.stations.map(s => s.w))];
     this.sel = role === 'strike' || role === 'sead' ? Math.max(0, this.types.findIndex(t => weaponSpec(t).kind !== 'aam')) : 0;   // a strike or SEAD load starts on its air-to-ground weapon
@@ -10042,9 +10564,19 @@ class MissileSystem extends GameSystem {
   cycle() { const w = this.loadout?.cycle(); this.bus.emit('weapon:selected', { weapon: w, ready: this.ready }); return w; }
   rearm() { this.loadout?.rearm(); this.bus.emit('missile:armed', { spares: this.spares, ready: this.ready }); }
   fire(g) {
+    const first = weaponSpec(this.selected);
+    for (let k = 0; k < (first.kind === 'rocket' ? first.sim.salvo || 1 : 1); k++) if (!this._launch(g) && k === 0) return;   // rockets go in pairs
+  }
+  _launch(g) {
     const st = this.loadout?.take();
-    if (!st) { this.bus.emit('missile:empty'); return; }
+    if (!st) { this.bus.emit('missile:empty'); return false; }
     const j = g.jet, w = weaponSpec(st.w), c = g.combat;
+    if (w.kind === 'rocket') {   // unguided, straight off the launcher at its exit speed (no free fall clear of the aircraft)
+      this.flying.push({ id: st.w, w, p: j.toWorld(st.p), v: madd(j.vel, j.F, 45), F: j.F.slice(), age: this.cfg.drop, target: madd(j.p, j.F, w.sim.lockRange * 3), track: null, owner: 'player', smoke: 0, rocket: true });
+      if (c) c.shots++;
+      this.bus.emit('missile:fired', { spares: this.spares, ready: this.ready, weapon: st.w });
+      return true;
+    }
     if (this.internal) j.openBay();
     const air = w.kind === 'aam', lockedAir = c?.lock >= 1 && c.target && !c.target.ground, lockedGround = c?.lock >= 1 && c.target?.ground;
     const track = air ? (lockedAir ? c.target : null) : (lockedGround ? c.target : null);
@@ -10052,6 +10584,7 @@ class MissileSystem extends GameSystem {
     this.flying.push({ id: st.w, w, p: j.toWorld(st.p), v: madd(j.vel, j.U, this.internal ? -9 : -6), F: j.F.slice(), age: this.internal ? -0.12 : 0, target, track, owner: 'player', smoke: 0 });
     if (c) c.shots++;
     this.bus.emit('missile:fired', { spares: this.spares, ready: this.ready, weapon: st.w });
+    return true;
   }
   // where the nose points on the ground, or the ground ahead when flying level (bombs and air-to-ground missiles)
   target(j, w, range = this.cfg.range) {
@@ -10102,6 +10635,7 @@ class MissileSystem extends GameSystem {
   // one round's flight: boost / sustain / coast, then proportional navigation toward its target
   _fly(m, dt, g) {
     const w = m.w || (m.w = weaponSpec(m.id)), S = w.sim, P = g.particles;
+    if (w.kind === 'rocket') return this._rocket(m, dt, P);
     if (w.guidance === 'ir') this._irSeeker(m, dt, g);
     // semi-active radar: the player's missile homes only while the fighter's radar keeps its lock on that target
     if (w.guidance === 'sarh' && m.owner === 'player' && m.track && !(g.combat?.lock >= 1 && g.combat.target === m.track)) { m.track = null; m.lost = 'RADAR'; }
@@ -10156,6 +10690,18 @@ class MissileSystem extends GameSystem {
     }
     return np;
   }
+  // an unguided rocket: the motor drives it along its axis for its burn, gravity bends the path, drag slows it after
+  _rocket(m, dt, P) {
+    const S = m.w.sim; m.age += dt;
+    m.v[1] -= 9.81 * dt;
+    let sp = vlen(m.v);
+    sp = m.age < S.burn ? Math.min(S.speed, sp + S.accel * dt) : Math.max(30, sp - S.drag * sp * sp * dt);
+    const dir = norm(m.v); m.v = mul(dir, sp); m.F = dir;
+    const np = madd(m.p, m.v, dt);
+    if (m.age < S.burn) { const tail = madd(m.p, dir, -0.8); P.spawn(tail[0], tail[1], tail[2], -dir[0] * 30, -dir[1] * 30, -dir[2] * 30, rnd(0.04, 0.08), rnd(0.6, 0.9), 0.3, RAMP.FLAME, 1, 0, 0); }
+    if (m.age < S.burn + 0.3) { m.smoke += vlen(mul(m.v, dt)) * S.smoke; while (m.smoke > 6) { m.smoke -= 6; const q = madd(np, dir, -1 - m.smoke); P.spawn(q[0], q[1], q[2], rnd(-0.4, 0.4), rnd(0.2, 0.8), rnd(-0.4, 0.4), rnd(2, 3), 0.6, rnd(2.5, 4), RAMP.SMOKE, 1, 0.3, -0.2, 0.6); } }
+    return np;
+  }
   update(dt, g) {
     for (const st of this.loadout?.stations || []) if (st.slide < 1) st.slide = Math.min(1, st.slide + dt / 0.4);
     if (this.loadout?.tick(dt)) this.bus.emit('missile:armed', { spares: this.spares, ready: this.ready });
@@ -10163,7 +10709,8 @@ class MissileSystem extends GameSystem {
       const np = this._fly(m, dt, g), w = m.w, S = w.sim;
       if (!(m.owner === 'sam' && m.age < CFG.missile.drop + 1.2) && g.combat?.missileHit(m, m.p, np)) return false;   // a SAM climbing out clears its own launcher first
       // reached the aim point; an air-to-air missile's proximity fuze fires within half its lethal radius of the target
-      if (vlen(sub(m.target, np)) < Math.max(vlen(mul(m.v, dt)) * 1.2, w.kind === 'aam' || w.kind === 'sam' ? (m.track ? S.blast * 0.5 : 4) : 6)) {
+      // (a rocket has no aim point: it goes off where it hits)
+      if (!m.rocket && vlen(sub(m.target, np)) < Math.max(vlen(mul(m.v, dt)) * 1.2, w.kind === 'aam' || w.kind === 'sam' ? (m.track ? S.blast * 0.5 : 4) : 6)) {
         g.structures.blast(m.target, S.blast * 1.6, S.damage * 1.5);
         g.combat?.splash(m.target, S.blast, S.damage, m.owner, m.site, w.kind);
         const air = m.target[1] > g.world.surface(m.target[0], m.target[2]) + 3;
@@ -10465,6 +11012,23 @@ const ExhaustSmoke = {
     for (let n = 0; j.exAcc > 1 && n < 6; n++) {
       j.exAcc--;
       for (const nz of j.def.points.nozzles) { const q = madd(j.toWorld(nz.p), j.vel, -dt * Math.random()); g.particles.spawn(q[0], q[1], q[2], j.vel[0] * 0.08, j.vel[1] * 0.08 + 0.4, j.vel[2] * 0.08, 3.5, 1.2, 4.5, RAMP.DARK, SHAPE.DISC, 1, -0.03, 0.35 * k); }
+    }
+  },
+};
+// A helicopter's rotor wash on the surface below: within about two rotor diameters of the ground, dust (or spray
+// over water) blown out in a ring from under the rotor, stronger the lower and the more thrust
+const RotorWash = {
+  emit(g, j, dt) {
+    if (!j.rotorcraft || !j.nr || j.nr < 0.5 || j.health <= 0) return;
+    const R = j.rotor.R, h = j.ralt + j.rotor.hub, reach = 2 * 2 * R;
+    if (h > reach || vlen(sub(j.p, g.rig.cam?.p || j.p)) > 3000) return;
+    const w = g.world, k = (1 - h / reach) * clamp(j.T / j.W, 0.2, 1.3) * j.nr, P = g.particles;
+    j.washAcc = (j.washAcc || 0) + dt * 60 * k;
+    for (let n = 0; j.washAcc > 1 && n < 8; n++) {
+      j.washAcc--;
+      const a = Math.random() * TAU, d = R * rnd(0.6, 1.4), x = j.p[0] + Math.cos(a) * d, z = j.p[2] + Math.sin(a) * d, water = w.isWater(x, z), y = w.surface(x, z) + 0.4;
+      const v = rnd(9, 16) * (0.5 + 0.5 * k);
+      P.spawn(x, y, z, Math.cos(a) * v, rnd(0.5, 2.5), Math.sin(a) * v, rnd(1.2, 2.2), rnd(1, 1.6), rnd(4, 7), water ? RAMP.SPRAY : RAMP.DUST, SHAPE.DISC, 0.6, -0.15, 0.45);
     }
   },
 };
@@ -10834,6 +11398,17 @@ class CombatSystem extends GameSystem {
     this.message(this.flares > 0 && this.chaff > 0 ? 'FLARE CHAFF' : this.flares > 0 ? 'FLARE' : 'CHAFF');
   }
   static get SALVO() { return 6; }
+  static get RESTOCK() { return { idle: 3, every: 0.4 }; }   // s quiet before the dispensers refill; s per cartridge pair
+  // free flight and air combat: the flares and chaff refill like the gun and the missiles — once the dispenser has
+  // been quiet for 3 s, a flare and a chaff cartridge every 0.4 s (a full load of 30 in 12 s). Missions keep the
+  // finite load; the ground crew refills it after landing (operations.js).
+  _restock(dt, j, g) {
+    const W = j.def.weapons, F = W.flares || 0, C = W.chaff ?? F;
+    if (g.session?.def || (this.flares >= F && this.chaff >= C)) { this.restockT = 0; return; }
+    if (this.salvo?.left > 0 || this.flareCool > 0) { this.restockT = -CombatSystem.RESTOCK.idle; return; }
+    if ((this.restockT = (this.restockT ?? 0) + dt) < CombatSystem.RESTOCK.every) return;
+    this.restockT = 0; this.flares = Math.min(F, this.flares + 1); this.chaff = Math.min(C, this.chaff + 1);
+  }
   // release what the salvo owes after dt; `tracked` is what incoming missiles are chasing (the jet or its entity)
   _salvo(jet, tracked, s, dt) {
     s.t -= dt;
@@ -11032,6 +11607,7 @@ class CombatSystem extends GameSystem {
     // free flight and air combat: the gun refills like the missiles — once the trigger has been off for 1.5 s,
     // the drum is topped up at a full load per 2.5 s (missions keep a finite load; the ground crew rearms)
     else if(!g.session?.def){const cap=j.def.weapons.cannon;this.gunIdle=(this.gunIdle||0)+dt;if(this.gunIdle>1.5&&this.ammo<cap)this.ammo=Math.min(cap,this.ammo+Math.max(1,Math.round(cap*dt/2.5)));}
+    this._restock(dt,j,g);
     this.incoming=g.missiles.flying.some(m=>m.owner==='enemy'&&m.track===j);
     if(this.incoming && Math.floor(g.time*2)!==Math.floor((g.time-dt)*2))g.audio.blip(400,0.08);
   }
@@ -11226,6 +11802,7 @@ class FlightOperations extends GameSystem {
     this.phase=j.grounded?'ENGINE OFF':'AIRBORNE';this.guide=false;this.route=[];this.index=0;this.recovered=false;this.turned=null;this.goAround=null;this.approach=null;
   }
   toggle() {
+    if(this.g.jet.rotorcraft){this.guide=false;this.g.combat.message('HELICOPTER: HOVER OVER CLEAR, LEVEL GROUND AND DESCEND TO LAND');return;}   // lands anywhere: no runway guide
     if(!this.g.jet.assist){this.guide=false;this.g.combat.message('FLIGHT ASSIST OFF - MANUAL CONTROL');return;}
     this.guide=!this.guide;this.index=0;this.goAround=null;
     if(!this.guide){this.g.combat.message('GUIDANCE OFF');return;}
@@ -11333,6 +11910,7 @@ class FlightOperations extends GameSystem {
     this.turned=field&&field.field!=='BASE'?field.field:null;
     if(this.turned&&this.turned!==wasField){g.missiles.rearm();g.cargo?.reload();g.combat.ammo=j.def.weapons.cannon;g.combat.flares=j.def.weapons.flares;g.combat.chaff=j.def.weapons.chaff??j.def.weapons.flares;j.health=Math.max(j.health,100);g.combat.message('REARMED, REFUELLED, REPAIRED - '+this.turned);}
     if(this.recovered)this.phase='PARKED';
+    else if(j.rotorcraft)this.phase=j.grounded?(j.engine?(j.nr<0.95?'ROTOR START':'ON THE GROUND'):'ENGINE OFF'):(j.speed<5?'HOVER':'AIRBORNE');   // a helicopter: no gear, no taxi guide
     else if(!this.guide)this.phase=j.grounded?(j.engine?(j.landed?'TAXI TO APRON':'TAXI / TAKEOFF'):'ENGINE OFF'):(j.gearTarget?'GEAR DOWN':'AIRBORNE');
   }
 }
@@ -11909,7 +12487,7 @@ const GUN = {
   span: 10,         // m: a fighter's wingspan, for the pipper's on-target test
   tail: 38,         // m: drawn length of a tracer (rounds fly about 40 m apart, so the streak reads as a line)
   spinUp: 0.3,      // s for the barrels to reach full rate
-  calibre: { 20: { air: 2.5, ground: 3.7, k: 0.00038 }, 23: { air: 3.5, ground: 5.2, k: 0.00033 }, 25: { air: 5, ground: 7.3, k: 0.00028 } },   // damage per real round, drag constant (23: the ZSU-23-4's 23x152 mm)
+  calibre: { 20: { air: 2.5, ground: 3.7, k: 0.00038 }, 23: { air: 3.5, ground: 5.2, k: 0.00033 }, 25: { air: 5, ground: 7.3, k: 0.00028 }, 30: { air: 7, ground: 12, k: 0.0006 } },   // 30: the AH-64's 30x113 mm (M789 HEDP)   // damage per real round, drag constant (23: the ZSU-23-4's 23x152 mm)
   rho: h => Math.exp(-Math.max(0, h) / 8500),   // air density relative to sea level
   // distance flown along the path after t seconds from speed V0 (drag only), and the time to fly distance s
   dist: (t, V0, k) => Math.log(1 + k * V0 * t) / k,
@@ -11973,10 +12551,19 @@ class GunSystem extends GameSystem {
     }
     return fired;
   }
+  // a helicopter's chin turret (weapons.turret: the AH-64's M230, the LAH's 20 mm) is slaved to the target: it lays
+  // the lead solution on the selected target when that is inside its traverse (±110°) and elevation (-60° to +11°),
+  // otherwise it fires along the boresight
+  _turret(jet, origin, w) {
+    const t = jet === this.g.jet ? this.g.combat?.target : null; if (!(t?.health > 0)) return jet.F;
+    const tj = t.jet || t, k = (GUN.calibre[w.calibre] || GUN.calibre[20]).k, sol = Pursuit.solve(origin, jet.vel || [0, 0, 0], tj.p, tj.vel || [0, 0, 0], w.muzzle || GUN.muzzle, k);
+    const d = sol ? sol.dir : norm(sub(tj.p, origin)), az = Math.atan2(dot(d, jet.R), dot(d, jet.F)), el = Math.asin(clamp(dot(d, jet.U), -1, 1));
+    return Math.abs(az) < 110 * DEG && el > -60 * DEG && el < 11 * DEG ? d : jet.F;
+  }
   _fire(jet, owner, n, spread) {
-    const w = jet.def.weapons, origin = jet.toWorld(w.cannonPos);
-    let dir = jet.F;
-    if (spread > 0) dir = norm(add(jet.F, add(mul(jet.R, rnd(-spread, spread)), mul(jet.U, rnd(-spread, spread)))));
+    const w = jet.def.weapons, origin = jet.toWorld(w.cannonPos), aim = w.turret ? this._turret(jet, origin, w) : jet.F;
+    let dir = aim;
+    if (spread > 0) dir = norm(add(aim, add(mul(jet.R, rnd(-spread, spread)), mul(jet.U, rnd(-spread, spread)))));
     const cal = w.calibre || 20;
     this.rounds.push({ origin: origin.slice(), p: origin.slice(), prev: origin.slice(), tail: origin.slice(), v: madd(jet.vel, dir, w.muzzle || GUN.muzzle), age: 0, life: GUN.life, owner, n, cal, k: (GUN.calibre[cal] || GUN.calibre[20]).k, jet });
   }
@@ -14505,6 +15092,7 @@ class GroundUnit {
     agm: { heavy: 2.0, medium: 2.0, light: 2.0, foot: 0.6, structure: 1.0, ship: 1.0 },
     bomb: { heavy: 1.2, medium: 1.6, light: 2.0, foot: 1.5, structure: 1.3, ship: 1.0 },
     aam: { heavy: 0.2, medium: 0.4, light: 0.8, foot: 0.6, structure: 0.2, ship: 0.1 },
+    rocket: { heavy: 0.45, medium: 1.0, light: 2.0, foot: 1.5, structure: 1.0, ship: 0.4 },   // a 70 mm HE rocket
   };
   get cls() { return this.T.cls || { mbt: 'heavy', ifv: 'medium', apc: 'medium', truck: 'light', tanker: 'light', squad: 'foot', atsquad: 'foot' }[this.type] || 'structure'; }
   factor(kind) { return (GroundUnit.VS[kind === 'cruise' ? 'bomb' : kind] || GroundUnit.VS.bomb)[this.cls]; }
@@ -16642,13 +17230,15 @@ class CombatHud {
     text(g.world.airspace(j.p[0], j.p[2])?.name || 'SEOUL AIRSPACE', 10, top);
     text(`HP ${Math.round(j.health)}  GUN ${b.ammo}  FLR ${b.flares}  CHF ${b.chaff ?? 0}  KILLS ${b.kills}`, 10, top + 10, j.health < 35 ? PAL.red : undefined);
     const fuel = g.director?.enabled ? g.director.fuel.level : null;   // free flight's abstract fuel (radio taskings)
-    text(`THR ${Math.round(j.throttle * 100)}%  ${fuel !== null ? 'FUEL ' + Math.round(fuel * 100) + '%  ' : ''}${g.ops.phase}`, 10, top + 20, fuel !== null && fuel < 0.2 ? PAL.amber : undefined);
+    // the lever: a helicopter's commanded airspeed (assist) or its collective (manual)
+    const lever = j.rotorcraft ? (j.assist ? `SPD ${Math.round(j.speedCommand * MPS2KT)} KT` : `COLL ${Math.round(j.coll * 100)}%`) : `THR ${Math.round(j.throttle * 100)}%`;
+    text(`${lever}  ${fuel !== null ? 'FUEL ' + Math.round(fuel * 100) + '%  ' : ''}${g.ops.phase}`, 10, top + 20, fuel !== null && fuel < 0.2 ? PAL.amber : undefined);
     if (g.session.def) {
       const next = g.session.objectives().find(o => !o.done), t = g.session.elapsed;
       text(next?.text || 'MISSION COMPLETE', 10, top + 30);
       text(`TIME ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, 10, top + 40);
     } else RadioHud.status(pc, g, text, top + 30);
-    if (j.grounded) text(`${g.key('engine')} ENGINE  ${g.key('throttleUp')}/${g.key('throttleDown')} THR  ${g.key('brakes')} BRAKE  ${g.key('approach')} GUIDE`, 10, H - (c.cockpit > 0.5 ? g.PH + 12 : 34), PAL.amber);
+    if (j.grounded) text(j.rotorcraft ? `${g.key('engine')} ENGINE  ${g.key('climb')} / POINTER UP LIFT OFF  ${g.key('throttleUp')}/${g.key('throttleDown')} ${j.assist ? 'TAXI' : 'COLLECTIVE'}  ${g.key('brakes')} BRAKE` : `${g.key('engine')} ENGINE  ${g.key('throttleUp')}/${g.key('throttleDown')} THR  ${g.key('brakes')} BRAKE  ${g.key('approach')} GUIDE`, 10, H - (c.cockpit > 0.5 ? g.PH + 12 : 34), PAL.amber);
     if (b.noticeT > 0) { const m = b.notice; pc.frect((W - m.length * 4) / 2 - 4, top + 53, m.length * 4 + 8, 11, PAL.black); pc.text(m, W / 2, top + 56, PAL.amber, 1); }
     if (b.incoming && Math.floor(g.time * 4) % 2 === 0) pc.text(`INCOMING MISSILE - ${g.key('flare')} FLARES`, W / 2, top + 74, PAL.red, 1);
   }
@@ -17069,8 +17659,62 @@ class C130JPanel extends GlassCockpitPanel {
   }
 }
 
+// A helicopter's engine and rotor page: each engine's torque (against maximum continuous), gas generator speed (NG)
+// and turbine gas temperature (TGT); the rotor's speed (NR) and the collective, with the low-rotor and over-torque
+// cautions in amber.
+class RotorEnginePage extends MfdPage {
+  constructor() { super('ENG'); }
+  draw(pc, b, c) {
+    const t = c.tel, cw = (b.w - 8) / 2, gap = Math.min(9, Math.floor((b.h - 34) / 3));
+    for (let i = 0; i < 2; i++) {
+      const x = b.x + 4 + i * cw, bar = (v, row, label, warn) => { pc.text(label, x, b.y + row, b.dim); pc.rect(x + 16, b.y + row, cw - 20, 5, b.dim); pc.frect(x + 17, b.y + row + 1, Math.round((cw - 22) * clamp(v, 0, 1)), 3, warn ? MFD.amber : b.col); };
+      pc.text(i ? '2' : '1', x + cw / 2 - 4, b.y + 3, b.col, 1);
+      bar((t.tq ?? 0) / 1.2, 11, 'TQ', t.tq > 1); bar(t.rpm[i] ?? t.rpm[0], 11 + gap, 'NG'); bar(t.egt[i] ?? t.egt[0], 11 + gap * 2, 'TGT', (t.egt[i] ?? 0) > 0.95);
+    }
+    const nr = Math.round((t.nr ?? 0) * 100);
+    pc.text('NR ' + nr + '%  TQ ' + Math.round((t.tq ?? 0) * 100) + '%', b.x + 4, b.y + b.h - 17, t.lowRotor || t.tq > 1 ? MFD.amber : b.col);
+    pc.text(c.jet.assist ? 'SPD CMD ' + Math.round(c.jet.speedCommand * MPS2KT) + ' KT' : 'COLL ' + Math.round((t.coll ?? 0) * 100) + '%', b.x + 4, b.y + b.h - 9, b.col);
+  }
+}
+
+// The rotorcraft panels: the Surion's four multifunction displays, the Apache's two multipurpose displays and
+// the LAH's three, each with the flight, map and engine pages
+class KUH1Panel extends GlassCockpitPanel {
+  build(cx, PH, S) {
+    const top = 20, h = PH - top - 8, w = S(112), gap = S(8), x0 = Math.round(cx - 2 * w - 1.5 * gap);
+    return [
+      new DisplayUnit(x0, top, w, h, [new FlightPage()]),
+      new DisplayUnit(x0 + w + gap, top, w, h, [new TsdPage('NAV', 12000)], { col: MFD.cyan }),
+      new DisplayUnit(x0 + 2 * (w + gap), top, w, h, [new RotorEnginePage()]),
+      new DisplayUnit(x0 + 3 * (w + gap), top, w, h, [new FlightPage()]),
+      new ClockGauge(cx + S(290), 40, 12),
+    ];
+  }
+}
+class AH64EPanel extends GlassCockpitPanel {
+  build(cx, PH, S) {
+    const shows = c => (c.game?.controls.cannon || Hud.gunMode(c.game)) ? 1 : 0, m = S(104), top = 22, h = PH - top - 10;
+    return [
+      new DisplayUnit(cx - S(8) - m, top, m, h, [new TsdPage('TSD', 10000), new SmsPage()], { pick: shows }),
+      new DisplayUnit(cx + S(8), top, m, h, [new RotorEnginePage()]),
+      new DisplayUnit(cx - S(150) - S(74), top + 8, S(74), h - 8, [new FlightPage()]),
+      new ClockGauge(cx + S(260), 44, 12),
+    ];
+  }
+}
+class LAHPanel extends GlassCockpitPanel {
+  build(cx, PH, S) {
+    const top = 20, h = PH - top - 8, w = S(118), gap = S(10), x0 = Math.round(cx - 1.5 * w - gap);
+    return [
+      new DisplayUnit(x0, top, w, h, [new FlightPage()]),
+      new DisplayUnit(x0 + w + gap, top, w, h, [new TsdPage('TSD', 10000), new SmsPage()], { pick: c => (c.game?.controls.cannon || Hud.gunMode(c.game)) ? 1 : 0 }),
+      new DisplayUnit(x0 + 2 * (w + gap), top, w, h, [new RotorEnginePage()]),
+    ];
+  }
+}
+
 const COCKPIT_PANELS = { f4e: () => new F4EPanel(), kt1: () => new KT1Panel(), c130j: () => new C130JPanel(), f16: () => new F16Panel(), f22: () => new F22Panel(), f35: () => new F35Panel(),
-  f15k: () => new F15KPanel(), kf21: () => new KF21Panel(), fa50: () => new FA50Panel() };
+  f15k: () => new F15KPanel(), kf21: () => new KF21Panel(), fa50: () => new FA50Panel(), kuh1: () => new KUH1Panel(), ah64e: () => new AH64EPanel(), lah: () => new LAHPanel() };
 // =====================================================================
 // HUD — pitch ladder projected with the real camera, so it sits on the horizon
 // =====================================================================
@@ -17128,13 +17772,13 @@ class Hud {
       pc.line(x - 8, y, x - 4, y, H); pc.line(x - 4, y, x - 2, y + 3, H); pc.line(x - 2, y + 3, x, y, H);
       pc.line(x, y, x + 2, y + 3, H); pc.line(x + 2, y + 3, x + 4, y, H); pc.line(x + 4, y, x + 8, y, H);
     }
-    const v = P(norm(c.jet.vel));
+    const v = tel.rotorcraft && c.jet.speed < 8 ? null : P(norm(c.jet.vel));   // a hovering helicopter's flight path means nothing
     if (v) {
       const [x, y] = v;
       pc.circle(x, y, 3, H); pc.hline(x - 8, x - 4, y, H); pc.hline(x + 4, x + 8, y, H); pc.vline(x, y - 6, y - 4, H);
     }
     if (c.game) { this.sight.draw(pc, c, H); this.msl.draw(pc, c, H, cam.p); }
-    if (b) Hud.ils(pc, b[0], b[1], H, FlightOperations.ils(c.jet, c.world));
+    if (b && !tel.rotorcraft) Hud.ils(pc, b[0], b[1], H, FlightOperations.ils(c.jet, c.world));   // a helicopter flies no ILS
     if (hmd) pc.setClip(pc.ox, pc.oy, W + pc.ox, c.panelTop + pc.oy);
     if (!hmd) pc.setClip(cx - hw + pc.ox, top + pc.oy, cx + hw + 1 + pc.ox, bottom + pc.oy);
     // heading tape
@@ -17160,14 +17804,21 @@ class Hud {
     pc.text((tel.vsFpm >= 0 ? '+' : '-') + Math.abs(Math.round(tel.vsFpm / 10) * 10), cx + hw - 15, by + 19, H, 1);
     // G, missiles, warnings
     const ly = bottom - 9;
-    pc.text('G ' + tel.G.toFixed(1), cx - hw + 4, ly, H);
+    if (tel.rotorcraft) {   // a helicopter: torque (against maximum continuous) and rotor speed in place of g
+      pc.text('TQ ' + Math.round(tel.tq * 100) + '%', cx - hw + 4, ly, H); pc.text('NR ' + Math.round(tel.nr * 100), cx - hw + 4, ly - 8, H);
+      if (tel.hover) pc.text('HOVER', cx, by + 12, H, 1);
+    } else pc.text('G ' + tel.G.toFixed(1), cx - hw + 4, ly, H);
     pc.text((c.weapon ? weaponSpec(c.weapon).label + ' ' : 'MSL ') + c.missiles.filter(Boolean).length, cx + hw - 4, ly, H, 2);
-    if (tel.boost) pc.text('AB', cx - hw + 4, ly - 8, H);
+    if (tel.boost && !tel.rotorcraft) pc.text('AB', cx - hw + 4, ly - 8, H);
+    if (tel.rotorcraft && tel.tq > 1) pc.text('MAX PWR', cx - hw + 4, ly - 16, H);
     if (tel.hardTurn) pc.text('HI-G TURN', cx - hw + 4, ly - 16, H);
     const blink = (c.time * 3) % 1 < 0.6;
     if (tel.pullUp && blink) { pc.rect(cx - 17, c.centerY + 22, 35, 9, H); pc.text('PULL UP', cx, c.centerY + 24, H, 1); }
     else if (tel.lowAlt) pc.text('LOW ALT', cx, c.centerY + 24, H, 1);
     if (tel.overG) pc.text('OVER G', cx, c.centerY + 34, H, 1);
+    // a helicopter's warnings: the rotor slowing, the vortex ring, the engines out (autorotate)
+    const warn = tel.engineOut ? 'ENGINE OUT - AUTOROTATE' : tel.lowRotor ? 'LOW ROTOR RPM' : tel.vrs ? 'VORTEX RING - FLY FORWARD' : null;
+    if (warn && blink) { const w = warn.length * 2 + 6; pc.rect(cx - w, c.centerY + 44, w * 2 + 1, 9, H); pc.text(warn, cx, c.centerY + 46, H, 1); }
     pc.resetClip();
   }
   // The F-4E's lead-computing optical sight (no HUD): a 50-mil reticle ring with a centre pipper and four ticks on the
@@ -17385,6 +18036,16 @@ class EngineVoice {
       const bpf = p.prop.blades * p.prop.rpm / 60, lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = bpf * 4; lp.Q.value = 0.8; lp.connect(out);
       this.prop = [tone('sawtooth', bpf, lp), tone('square', bpf * 2, lp)]; this.bpf = bpf;
     }
+    if (p.rotor && detune === 1) {   // a helicopter's main rotor (on the first engine's voice): blade slap and the thump
+      // blade slap: band-limited noise pulsed at the blade-passing frequency (blades x rpm / 60), through an LFO on its gain
+      const bpf = p.rotor.blades * p.rotor.rpm / 60, src = ctx.createBufferSource(); src.buffer = n.white; src.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 260; bp.Q.value = 0.9;
+      const g = ctx.createGain(); g.gain.value = 0; const lfo = ctx.createOscillator(); lfo.type = 'sawtooth'; lfo.frequency.value = bpf;
+      const depth = ctx.createGain(); depth.gain.value = 0; lfo.connect(depth); depth.connect(g.gain);
+      src.connect(bp); bp.connect(g); g.connect(out); src.start(0, Math.random()); lfo.start();
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 110; lp.connect(out);
+      this.rotor = { bpf, g, depth, lfo, thump: tone('triangle', bpf * 2, lp) };
+    }
     if (p.howl) {   // the F135's intake howl, wavering slightly
       this.howl = tone('triangle', p.howl);
       const lfo = ctx.createOscillator(), depth = ctx.createGain(); lfo.frequency.value = 5.3; depth.gain.value = p.howl * 0.012; lfo.connect(depth); depth.connect(this.howl.o.frequency); lfo.start();
@@ -17404,6 +18065,11 @@ class EngineVoice {
     T(this.fan.o.frequency, p.fan * rpm * k); T(this.fanBus.frequency, p.fan * rpm * k + 1);
     T(this.fan.g.gain, p.fan ? vol * 0.05 * Math.max(0, rpm - 0.62) / 0.38 : 0);
     if (this.prop) { const f = this.bpf * (0.88 + 0.12 * clamp(rpm * 1.2, 0, 1)) * k; T(this.prop[0].o.frequency, f); T(this.prop[1].o.frequency, f * 2); T(this.prop[0].g.gain, vol * 0.045 * clamp(rpm * 1.3, 0, 1) * (inside ? 0.8 : 1)); T(this.prop[1].g.gain, vol * 0.012 * rpm); }
+    if (this.rotor) {   // nr: the rotor's speed (rpm for a fixed-wing voice)
+      const r = this.rotor, nr = clamp(this.nr ?? rpm, 0, 1.15), f = r.bpf * nr, a = vol * p.rotor.slap * clamp(nr * 1.2 - 0.1, 0, 1) * (inside ? 0.7 : 1);
+      T(r.lfo.frequency, Math.max(0.5, f)); T(r.thump.o.frequency, Math.max(1, f * 2));
+      T(r.g.gain, a * 0.05); T(r.depth.gain, a * 0.06 * (1 + 0.6 * (this.load ?? 0))); T(r.thump.g.gain, a * 0.08);
+    }
     if (this.howl) T(this.howl.g.gain, vol * 0.016 * clamp(rpm * 1.4 - 0.25, 0, 1) * (1 - ab) * (inside ? 0.5 : 1));
   }
 }
@@ -17500,7 +18166,7 @@ class AudioEngine {
   // one EngineVoice per engine, rebuilt when the aircraft type changes
   _engines(def) {
     if (this.profile === def.sound) return;
-    for (const e of this.engines || []) for (const x of [e.rumble, e.roar, e.burner, ...e.whine, e.fan, e.howl, ...(e.prop || [])]) x?.g.disconnect();
+    for (const e of this.engines || []) for (const x of [e.rumble, e.roar, e.burner, ...e.whine, e.fan, e.howl, ...(e.prop || []), e.rotor, e.rotor?.thump]) x?.g.disconnect();
     this.profile = def.sound;
     this.engines = Array.from({ length: def.sound.engines || 1 }, (_, i) => new EngineVoice(this.ctx, this.cabin, this.noise, def.sound, i ? def.sound.detune || 1.008 : 1));
   }
@@ -17519,7 +18185,7 @@ class AudioEngine {
     if (jet.def) this._engines(jet.def);
     this.cabin.frequency.setTargetAtTime(inside ? 1100 : 16000, t, 0.25);
     const n = this.engines.length;
-    this.engines.forEach((e, i) => e.update(t, jet.rpm[i] ?? rpm, jet.ab, vol / Math.sqrt(n), inside));
+    this.engines.forEach((e, i) => { e.nr = jet.nr; e.load = jet.tq; e.update(t, jet.rpm[i] ?? rpm, jet.ab, vol / Math.sqrt(n), inside); });
     this.wind.g.gain.setTargetAtTime((clamp(jet.speed / 240, 0, 1) ** 2 * (inside ? 0.05 : 0.09) + (jet.rolling ? 0.05 : 0) + (jet.hard || 0) * 0.04) * vol, t, 0.2);
     this.wind.f.frequency.setTargetAtTime(500 + jet.speed * 5, t, 0.3);
     this.ecs.g.gain.setTargetAtTime(inside && jet.engine ? 0.006 * vol : 0, t, 0.4);
@@ -18014,7 +18680,7 @@ function registerCoreScreens(menu, app) {
 function registerModeScreens(menu,app) {
   // air combat and missions need an armed aircraft; free flight and formation flight take any (trainers and transports too)
   // the aircraft a flight can take: air combat and missions an armed one; a combined-arms operation the categories it names
-  const allowFor=(options)=>{const roles=MISSIONS.find(m=>m.id===options.mission)?.roles;return roles?(def=>roles.includes(Aircraft.category(def))&&(Aircraft.category(def)==='transport'||Aircraft.armed(def))):['combat','mission'].includes(options.mode)?Aircraft.armed:undefined;};
+  const allowFor=(options)=>{const roles=MISSIONS.find(m=>m.id===options.mission)?.roles;return roles?(def=>roles.includes(Aircraft.category(def))&&(Aircraft.category(def)==='transport'||Aircraft.armed(def))):['combat','mission'].includes(options.mode)?Aircraft.armed:options.mode==='formation'?(def=>Aircraft.category(def)!=='helicopter'):undefined;};   // formation flight: fixed-wing four-ships only
   const back=()=>app.quitToMenu(), select=(options)=>menu.show('select',options.title||'SELECT AIRCRAFT',(aircraft,livery)=>app.launch({...options,aircraft,livery}),back,allowFor(options));
   const button=(label,fn,note='',disabled=false)=>h('button',{type:'button',class:'mbtn'+(['SELECT AIRCRAFT','NEXT OPERATION','RETRY SORTIE'].includes(label)?' primary':''),onclick:fn,disabled},label,note?h('span',{class:'note'},note):null);
   const screen=(title,...kids)=>h('div',{class:'scr'},h('h1',{class:'mtitle',style:'font-size:clamp(24px,4vw,46px)'},title),...kids);
@@ -18307,7 +18973,7 @@ class Game {
     const def = AIRCRAFT[id] || AIRCRAFT.f16, old = this.jet;
     const livery = def.liveries.find(l => l.id === liveryId) || def.liveries[0];
     const s = CFG.world.start;
-    this.jet = new Jet(def, old ? old.p : [s[0], CFG.world.startAlt, s[1]], old ? old.yaw : CFG.world.startYaw * DEG, livery);
+    this.jet = new (def.rotor ? Helicopter : Jet)(def, old ? old.p : [s[0], CFG.world.startAlt, s[1]], old ? old.yaw : CFG.world.startYaw * DEG, livery);   // a helicopter flies the rotorcraft model (rotor.js)
     this.aircraftId = def.id;
     this.cockpitCam.eye = def.points.eye;
     this.trails.tips = def.points.wingtips; this.trails.reset();
@@ -18393,6 +19059,7 @@ class Game {
     for (const s of this.systems) s.update(dt, this);
     DamageSmoke.emit(this, this.jet, dt);   // the player's own jet trails smoke when hit
     ExhaustSmoke.emit(this, this.jet, dt);
+    RotorWash.emit(this, this.jet, dt);   // a helicopter low over the ground
     // G tolerance: with a g-suit and the straining manoeuvre a pilot holds 9 g for a while, but sustained
     // load above about 5.5 g greys the vision out until it is eased (visual only, no loss of control)
     const G = this.jet.grounded ? 1 : this.jet.n;
