@@ -176,7 +176,31 @@
   canvas.war-map { position:static; display:block; width:min(480px,100%); height:auto; margin:8px auto 12px; image-rendering:pixelated; border:1px solid #6c5b72; }
   .site-list { display:grid; grid-template-columns:auto 1fr auto; gap:4px 12px; font-size:12px; align-items:baseline; margin:6px 0 12px; }
   .site-list b { font-family:'Silkscreen',monospace; font-size:11px; } .site-list .down { color:#958ca8; } .site-list .damaged { color:#ffb347; } .site-list .active { color:#ff4a3a; }
-  .sel-tabs { margin-bottom:4px; } .sel-tabs .tab { flex:1; padding:10px 6px; font-size:12px; text-align:center; }   /* the aircraft list's categories: equal widths */
+  /* aircraft select: the filters (who flies it, then the category, each with its count) over the list of rows */
+  .sel-col { display:flex; flex-direction:column; gap:8px; min-height:0; }
+  .sel-filters { display:flex; flex-direction:column; gap:6px; flex-shrink:0; }
+  .sel-col > .mlist { width:auto; flex:1; min-height:0; overflow-y:auto; gap:6px; padding-right:2px; }
+  .sel-col > .mlist > * { flex-shrink:0; }
+  .sel-side { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; }
+  .sel-side .chip { text-align:center; min-height:32px; padding:4px 6px; }
+  .sel-side .chip[data-count]::after, .sel-tabs .tab[data-count]::after { content:' ' attr(data-count); opacity:.6; }
+  .tabs.sel-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; border-bottom:0; }
+  .sel-tabs .tab { padding:7px 2px; font-size:11px; text-align:center; white-space:nowrap; border:1px solid #89718c50; border-bottom:3px solid transparent; }
+  .sel-tabs .tab[data-cat="all"] { grid-column:1 / -1; }   /* every category across the top, the six below in two rows of three */
+  .sel-tabs .tab.on { border-bottom-color:#ffb56b; }
+  .sel-tabs .tab:disabled { opacity:.35; cursor:default; }
+  .sel-col .sel-row { display:grid; grid-template-columns:1fr auto; align-items:center; gap:0 8px; min-height:0; padding:6px 12px; }
+  .sel-row .sel-des { font-size:14px; white-space:nowrap; }
+  .sel-row .note { grid-column:1 / -1; margin-top:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sel-badges { display:flex; gap:3px; justify-self:end; }
+  .badge { font:10px/1.5 'JetBrains Mono',monospace; padding:0 4px; border:1px solid currentColor; letter-spacing:0; white-space:nowrap; }
+  .badge.rok { color:#9ee8ff; } .badge.us { color:#ffbd82; }
+  .mbtn.primary .badge, .mbtn:hover .badge { color:#241830; }
+  .sel-empty { font-size:12px; color:#c5b8c9; padding:8px 2px; }
+  .sel-count { font:12px 'JetBrains Mono',monospace; color:#c5b8c9; margin-left:auto; }
+  .sel-head { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 2px; }
+  .arm { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:12px; }
+  .arm > span:nth-child(odd) { color:#c5b8c9; } .arm > span:nth-child(even) { color:#ffe2c0; }
   .settings-body, .controls-body { flex:1; width:100%; }
   .settings-grid { display:grid; grid-template-columns:1fr 1fr; gap:24px 32px; }
   .setting-field { border-bottom:1px solid #ffffff15; padding-bottom:18px; min-width:0; }
@@ -195,7 +219,7 @@
   .guide-step { border-left:2px solid #d6aa7e; padding:0 16px; }
   .guide-step .mh { font-size:18px; }
   .guide-step .brief { font-size:12px; }
-  .sel-grid { grid-template-columns:220px minmax(240px,1fr) 310px; gap:20px; }
+  .sel-grid { grid-template-columns:300px minmax(240px,1fr) 320px; gap:20px; }
   .hangar-footer { justify-content:flex-start; gap:10px; }
   .hangar-footer .mbtn { font-size:12px; padding:10px 12px; }
   .hangar-footer .grow { min-width:0; }
@@ -4365,6 +4389,48 @@ function sampleH(H, N, x, z) {   // x, z in texel units, bilinear, wrapping
   var a = H[z0 * N + x0], b = H[z0 * N + x1], c = H[z1 * N + x0], d = H[z1 * N + x1];
   return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
 }
+// Fictional wartime deployments within the game's existing compounds, not real Korean deployments.
+// Six radar batteries (2 area / 3 medium / 1 point), five guns, ten IR teams and one early-warning radar.
+function seoulDefence(L, H, N, inst) {
+  var cell=TILE/N, occupied=new Uint8Array(N*N), sites=[];
+  var ground=function(x,z){return sampleH(H,N,x/cell-.5,z/cell-.5);};
+  for(var i=0;i<inst.length;i+=12) if(inst[i+5]>2 || inst[i+7]===S.RUNWAY)
+    footprintCells(N,cell,inst[i],inst[i+2],inst[i+3],inst[i+4],inst[i+6],3,function(k){occupied[k]=1;});
+  function deploy(site,role,anchor) {
+    var width=role==='ewr'?12:role==='radar'?8:role==='team'?4:7, depth=role==='launcher'?14:width, pos=null;
+    search: for(var radius=0;radius<=240;radius+=12) for(var j=0;j<(radius?32:1);j++) {
+      var a=j/32*TP,x=anchor[0]+Math.cos(a)*radius,z=anchor[1]+Math.sin(a)*radius,lo=1e9,hi=-1e9;
+      if(!footprintCells(N,cell,x,z,0,width,depth,3,function(k,px,pz){var y=ground(px,pz);lo=Math.min(lo,y);hi=Math.max(hi,y);return !occupied[k]&&y>.8;}))continue;
+      if(hi-lo>2 || site.bounds && padOut(site.bounds,x,z)>-12)continue;
+      pos=[x,lo,z];break search;
+    }
+    if(!pos)throw new Error('No clear defence position: '+site.label+' '+role);
+    var x=pos[0],y=pos[1],z=pos[2],first=inst.length/12;
+    function box(st,dx,dy,dz,w,h,d){inst.push(x+dx,y+dy,z+dz,0,w,h,d,st,0,0,0,MESH.BOX);}
+    if(role==='team') {box(S.MILVEH,0,0,0,1,1.6,1);box(S.STEEL,.6,1.2,0,.5,.5,2);}
+    else if(role==='radar'||role==='ewr') {var h=role==='ewr'?12:4;box(S.MILVEH,0,0,0,4,2,6);box(S.PYLON,0,2,0,1,h,1);box(S.RADAR,0,h+1,0,width-1,3,1);}
+    else {box(S.MILVEH,0,0,0,3.5,2.4,role==='launcher'?10:6);box(S.MILVEH,0,2.4,0,3,2,role==='launcher'?8:3);
+      if(role==='gun'){box(S.STEEL,-.6,3.8,-3,.3,.3,5);box(S.STEEL,.6,3.8,-3,.3,.3,5);box(S.RADAR,0,4.3,1,2,1,.4);}}
+    footprintCells(N,cell,x,z,0,width,depth,3,function(k){occupied[k]=1;});
+    var u={role:role,x:x,z:z,first:first,count:inst.length/12-first};site.units.push(u);return [x,z];
+  }
+  var configs=[['56TH DIV','long','M-SAM',1,2],['MARINE 2ND DIV','medium','M-SAM',1,2],
+    ['CDC','medium','M-SAM',1,2],['AF SAM BDE','medium','M-SAM',0,1],['NAVAL BASE','long','SM-2',1,1],['SEOUL AB','short','M-SAM',1,1]];
+  configs.forEach(function(c,index){
+    var b=L.bases.find(function(b){return b.label===c[0];});if(!b)throw new Error('Missing defence base '+c[0]);
+    var site={label:'SEOUL SAM '+(index+1),name:c[0]+' air defence',kind:'sam',ad:c[1],weapon:c[2],x:b.x,z:b.z,bounds:b,units:[],guns:[],teams:[],launchers:[]};
+    // Keep the airport deployment beside its runway, inside the broad graded compound.
+    var anchor=b.kind==='airbase'?[b.x+Math.cos(b.yaw)*(b.w*.3),b.z-Math.sin(b.yaw)*(b.w*.3)]:[b.x,b.z];
+    site.radar=deploy(site,'radar',anchor);
+    for(var k=0;k<4;k++)site.launchers.push(deploy(site,'launcher',anchor));
+    for(var k=0;k<c[3];k++)site.guns.push(deploy(site,'gun',anchor));
+    for(var k=0;k<c[4];k++)site.teams.push(deploy(site,'team',anchor));
+    delete site.bounds;sites.push(site);
+  });
+  var hill=L.centralHill,ew={label:'SEOUL EW',name:'Seoul early warning',kind:'ewr',x:hill.x,z:hill.z,units:[],guns:[],teams:[],launchers:[]};
+  ew.radar=deploy(ew,'ewr',[hill.x+70,hill.z+70]);ew.teams.push(deploy(ew,'team',ew.radar));sites.push(ew);
+  return sites;
+}
 // ---- features: roads, rails, bridges, buildings, props, lights, occluders ----
 function genFeatures(H, Zn, N, prog) {
   var L = lay(), cell = TILE / N, NN = N * N;
@@ -4787,6 +4853,8 @@ function genFeatures(H, Zn, N, prog) {
   }
   for (var ri = 0; ri < inst.length; ri += 12) footprint(inst[ri], inst[ri+2], inst[ri+3], inst[ri+4], inst[ri+6], true);
 
+  var airDefence = seoulDefence(L, H, N, inst);
+  for (var ri = 0; ri < inst.length; ri += 12) footprint(inst[ri], inst[ri+2], inst[ri+3], inst[ri+4], inst[ri+6], true);
   // Fixed infrastructure is placed first; ordinary lots cannot grow through cranes or approach-light supports.
   // city blocks: walk each district's street grid and fill its blocks with lots
   var famOf = function (zn) { return zn === Z.DOWNTOWN || zn === Z.COMM ? [Z.DOWNTOWN, Z.COMM] : [zn]; };
@@ -4887,7 +4955,7 @@ function genFeatures(H, Zn, N, prog) {
     }
   }
   if (prog) prog(1);
-  return { LU: LU, RS: RS, Occ: Occ, M: M, inst: new Float32Array(inst), lights: new Float32Array(lights), lines: new Float32Array(lines), targets: targets, radars: radars, named: named, parked: parked, lots: lots };
+  return { LU: LU, RS: RS, Occ: Occ, M: M, inst: new Float32Array(inst), lights: new Float32Array(lights), lines: new Float32Array(lines), targets: targets, radars: radars, named: named, parked: parked, lots: lots, airDefence: airDefence };
 }
 // ---- Melbourne: layout, height and zones, features ----
 // Built from OpenStreetMap (data/melbourne_map.js) through the same projection as Seoul's: Port Phillip Bay from the
@@ -8187,6 +8255,7 @@ const AIRCRAFT = {
     sources: [['U.S. Air Force F-22 Raptor fact sheet', 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104506/f-22-raptor/'],
       ['Airman magazine, Airframe: the F-22 Raptor (gun inside the right wing)', 'https://www.airmanmagazine.af.mil/Features/Display/Article/2594193/airframe-the-f-22-raptor/'],
       ['Holloman AFB, M61A2 (about 6,000 rounds per minute)', 'https://www.holloman.af.mil/News/Photos/igphoto/2000165167/']],
+    operators: ['USAF'],   // deployed to Korea for exercises
     id: 'f22', name: 'F-22A Raptor', designation: 'F-22A', role: 'Fifth-generation air-superiority fighter',
     engines: 'Two Pratt & Whitney F119-PW-100 turbofans with afterburners and 2D thrust-vectoring nozzles, 35,000-pound class each',
     specs: [['Length', '62 ft 1 in (18.9 m)'], ['Wingspan', '44 ft 6 in (13.6 m)'], ['Height', '16 ft 8 in (5.1 m)'], ['Weight', '43,340 lb (19,700 kg)'],
@@ -8238,6 +8307,7 @@ const AIRCRAFT = {
       ['Air Force Materiel Command: F-35 fires first airborne shots (181 rounds)', 'https://www.afmc.af.mil/News/Article-Display/Article/803782/f-35-fires-first-airborne-shots-successfully/'],
       ['Lockheed Martin: F-35A first aerial gun test (GAU-22/A in the left wing, 3,000 rounds per minute)', 'https://news.lockheedmartin.com/2015-11-02-F-35A-Lightning-II-Completes-First-Successful-Aerial-Gun-Test'],
       ['Lockheed Martin F-35 fast facts (9 g)', 'https://www.lockheedmartin.com/content/dam/lockheed-martin/aero/documents/F-35/FG19-24749_004%20F35FastFacts4_2020.pdf']],
+    operators: ['ROKAF', 'USAF'],
     id: 'f35', name: 'F-35A Lightning II', designation: 'F-35A', role: 'Fifth-generation stealth multirole fighter',
     engines: 'One Pratt & Whitney F135-PW-100 turbofan with afterburner, 43,000 lb thrust',
     specs: [['Length', '51 ft (15.7 m)'], ['Wingspan', '35 ft (10.7 m)'], ['Height', '14 ft (4.38 m)'], ['Max takeoff weight', '70,000 lb class'],
@@ -8285,6 +8355,7 @@ const AIRCRAFT = {
     reference: 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104505/f-16-fighting-falcon/',
     sources: [['U.S. Air Force F-16 Fighting Falcon fact sheet', 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104505/f-16-fighting-falcon/'],
       ['Air Combat Command F-16 fact sheet (2022)', 'https://www.acc.af.mil/Portals/92/Docs/Fact%20Sheets%20-%202020%20Update/Facts%20Sheets%202022%20Final/F-16%20Fact%20Sheet_final.pdf']],
+    operators: ['ROKAF', 'USAF'],   // ROKAF KF-16; USAF at Osan and Kunsan
     id: 'f16', name: 'F-16C Fighting Falcon', designation: 'F-16C', role: 'Multirole fighter',
     engines: 'One Pratt & Whitney F100 or General Electric F110 turbofan with afterburner, 27,000 lb thrust (C/D)',
     specs: [['Length', '49 ft 5 in (14.8 m)'], ['Wingspan', '32 ft 8 in (9.8 m)'], ['Height', '16 ft (4.8 m)'], ['Max takeoff weight', '37,500 lb (16,875 kg)'],
@@ -8344,6 +8415,7 @@ const AIRCRAFT = {
       ['U.S. Air Force F-15E Strike Eagle fact sheet (gun: 20 mm, 500 rounds; the F-15K is its derivative)', 'https://www.af.mil/about-us/fact-sheets/display/article/104499/f-15e-strike-eagle/'],
       ['U.S. Air Force F-15 Eagle fact sheet (M61A1 20 mm)', 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104501/f-15-eagle/'],
       ['The Aviationist: ROKAF Taurus KEPD 350 live fire (missile under the left wing)', 'https://theaviationist.com/2024/10/12/rokaf-shows-rare-taurus-kepd-alcm-live-fire/']],
+    operators: ['ROKAF'],
     id: 'f15k', name: 'F-15K Slam Eagle', designation: 'F-15K', role: 'Two-seat long-range strike fighter (ROKAF)',
     engines: 'Two General Electric F110-GE-129 turbofans with afterburners, 29,000 lb thrust each (ROKAF)',
     specs: [['Length', '19.4 m'], ['Wingspan', '13.1 m'], ['Height', '5.6 m'], ['Max takeoff weight', '36,742 kg'], ['Speed', 'Mach 2.5'],
@@ -8394,6 +8466,7 @@ const AIRCRAFT = {
       ['General Dynamics OTS: KF-21 internal gun system, M61A2 20 mm', 'https://www.gd-ots.com/wp-content/uploads/2021/09/KF-21-Brochure-V06-2022.pdf'],
       ['MBDA: Meteor integrated on the KF-21', 'https://www.mbda-systems.com/meteoric-success-korea'],
       ['The War Zone: gun port on top of the fuselage, left side, behind the cockpit', 'https://www.twz.com/40113/meet-south-koreas-new-kf-21-hawk-indigenous-fighter']],
+    operators: ['ROKAF'],
     id: 'kf21', name: 'KF-21 Boramae', designation: 'KF-21', role: '4.5-generation multirole fighter (KAI, ROKAF)',
     engines: 'Two afterburning turbofans, 44,000 lb total maximum thrust',
     specs: [['Length', '16.9 m'], ['Wingspan', '11.2 m'], ['Height', '4.7 m'], ['Max takeoff weight', '25,600 kg'], ['Speed', 'Mach 1.81'],
@@ -8442,6 +8515,7 @@ const AIRCRAFT = {
     sources: [['Korea Aerospace Industries: FA-50', 'https://m.koreaaero.com/en/business/FA50.aspx'],
       ['Republic of Korea Air Force: aircraft (FA-50)', 'https://rokaf.airforce.mil.kr/airforce/1620/subview.do'],
       ['Airforce Technology: A-50/FA-50 (three-barrel 20 mm gun behind the cockpit, 205 rounds)', 'https://www.airforce-technology.com/projects/fa-50-light-combat-aircraft-south-korea/']],
+    operators: ['ROKAF'],
     id: 'fa50', name: 'FA-50 Fighting Eagle', designation: 'FA-50', role: 'Light combat aircraft (KAI, ROKAF)',
     engines: 'One General Electric F404-GE-102 turbofan with afterburner, 17,700 lb thrust',
     specs: [['Length', '13.14 m'], ['Wingspan', '9.45 m'], ['Height', '4.82 m'], ['Max takeoff weight', '12,383 kg (26,929 lb)'], ['Speed', 'Mach 1.5'],
@@ -8492,6 +8566,7 @@ const AIRCRAFT = {
       ['U.S. Air Force AIM-7 Sparrow fact sheet', 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104575/aim-7-sparrow/'],
       ['The Aviationist: South Korea retires the F-4 Phantom (7 June 2024, Suwon)', 'https://theaviationist.com/2024/06/14/south-korea-phantom-retires/'],
       ['The Aviationist: ROKAF F-4E final AGM-142 Popeye live firing', 'https://theaviationist.com/2024/04/21/rokaf-f-4e-final-live-firing-agm142/']],
+    operators: ['ROKAF'],
     id: 'f4e', name: 'F-4E Phantom II', designation: 'F-4E', role: 'Two-seat multirole fighter (ROKAF 1977-2024)',
     engines: 'Two General Electric J79-GE-17A turbojets, 11,905 lb dry and 17,845 lb with afterburner each',
     specs: [['Length', '63 ft (19.2 m)'], ['Wingspan', '38 ft 5 in (11.7 m)'], ['Height', '16 ft 6 in (5.0 m)'], ['Wing area', '530 sq ft (49.2 m²)'],
@@ -8546,6 +8621,7 @@ const AIRCRAFT = {
     reference: 'https://en.wikipedia.org/wiki/KAI_KT-1_Woongbi',
     sources: [['Wikipedia: KAI KT-1 Woongbi (specifications, ROKAF 85 KT-1 and 20 KA-1)', 'https://en.wikipedia.org/wiki/KAI_KT-1_Woongbi'],
       ['Airforce Technology: KT-1 basic trainer (KAI and the Agency for Defence Development)', 'https://www.airforce-technology.com/projects/kt1/']],
+    operators: ['ROKAF'],
     id: 'kt1', name: 'KT-1 Woongbi', designation: 'KT-1', role: 'Turboprop basic trainer (KAI, ROKAF)',
     engines: 'One Pratt & Whitney Canada PT6A-62 turboprop, 950 shp (708 kW), four-blade Hartzell propeller 2.44 m',
     specs: [['Length', '10.3 m'], ['Wingspan', '10.6 m'], ['Height', '3.7 m'], ['Wing area', '16.01 m²'], ['Empty weight', '1,910 kg'],
@@ -8588,6 +8664,7 @@ const AIRCRAFT = {
     sources: [['Air Mobility Command: C-130 Hercules fact sheet (C-130J: four AE 2100D3, 4,700 hp; 362 KTAS at 22,000 ft)', 'https://www.amc.af.mil/About-Us/Fact-Sheets/Display/Article/2848932/c-130-hercules/'],
       ['Wikipedia: Lockheed Martin C-130J Super Hercules (specifications; ROKAF: four C-130J-30, delivered from 2014)', 'https://en.wikipedia.org/wiki/Lockheed_Martin_C-130J_Super_Hercules'],
       ['130th Airlift Wing: C-130J-30 fact sheet (stretched fuselage)', 'https://www.130aw.ang.af.mil/About-Us/Fact-Sheets/Display/Article/4525571/fact-sheet-the-c-130j-30-super-hercules/']],
+    operators: ['ROKAF'],
     id: 'c130j', name: 'C-130J-30 Super Hercules', designation: 'C-130J-30', role: 'Tactical airlifter (ROKAF, stretched C-130J)',
     engines: 'Four Rolls-Royce AE 2100D3 turboprops, 4,637 shp (3,458 kW) each, six-blade Dowty R391 propellers',
     specs: [['Length', '112 ft 9 in (34.37 m), C-130J-30'], ['Wingspan', '132 ft 7 in (40.41 m)'], ['Height', '38 ft 10 in (11.84 m)'], ['Wing area', '1,745 sq ft (162.1 m²)'],
@@ -8636,12 +8713,23 @@ const AIRCRAFT = {
   },
 };
 const AIRCRAFT_ORDER = ['f22', 'f35', 'f16', 'f15k', 'kf21', 'fa50', 'f4e', 'kt1', 'c130j'];
-// the select screen's groups; every aircraft names one (fighter, trainer or transport)
-const AIRCRAFT_CATEGORIES = { fighter: { label: 'FIGHTERS', note: 'Air combat and strike' }, trainer: { label: 'TRAINERS', note: 'Unarmed, aerobatic' }, transport: { label: 'TRANSPORTS', note: 'Airlift and airdrop' } };
+// the select screen's groups, in `order`; every aircraft names one (helicopters.js and us_aircraft.js add theirs)
+const AIRCRAFT_CATEGORIES = { fighter: { label: 'FIGHTERS', note: 'Air combat and strike', order: 1 }, trainer: { label: 'TRAINERS', note: 'Unarmed, aerobatic', order: 6 },
+  transport: { label: 'TRANSPORTS', note: 'Airlift and airdrop', order: 5 } };
+// who flies each type in Korea: the Republic of Korea's services and the United States forces
+const OPERATORS = { ROKAF: { label: 'ROKAF', side: 'rok' }, 'ROK ARMY': { label: 'ROK ARMY', side: 'rok' }, USAF: { label: 'USAF', side: 'us' }, 'US ARMY': { label: 'US ARMY', side: 'us' }, USMC: { label: 'USMC', side: 'us' } };
 const Aircraft = {
   armed: def => def.weapons.cannon > 0 || (def.loadouts?.air?.length || 0) + (def.loadouts?.strike?.length || 0) > 0,
+  // can fight other aircraft: a gun or air-to-air missiles (a bomber carries neither)
+  airCombat: def => def.weapons.cannon > 0 || (def.loadouts?.air?.length || 0) > 0,
   category: def => def.category || 'fighter',
+  categories: () => Object.keys(AIRCRAFT_CATEGORIES).sort((a, b) => AIRCRAFT_CATEGORIES[a].order - AIRCRAFT_CATEGORIES[b].order),
+  operators: def => def.operators || ['ROKAF'],
+  sides: def => [...new Set(Aircraft.operators(def).map(o => OPERATORS[o]?.side || 'rok'))],
   length: def => def.points.nose[2] - (def.points.tail?.[2] ?? Math.min(...def.points.nozzles.map(n => n.p[2] - (n.r || 0.3)))),
+  span: def => def.points.wingtips[1][0] - def.points.wingtips[0][0],
+  // how big it looks: the length, or most of the span for a flying wing (cameras frame by this)
+  size: def => Math.max(Aircraft.length(def), 0.65 * Aircraft.span(def)),
 };
 
 // GPU meshes for every aircraft, built once
@@ -8662,6 +8750,10 @@ class AircraftLibrary {
       const r = def.rotor, t = r.tail;
       m.rotor = new Mesh(this.gl, Rotorcraft.rotor(r.R, r.blades, r.chord, 'y'), L);
       if (t) m.tailRotor = new Mesh(this.gl, t.fan ? Rotorcraft.fan(t.r, t.blades) : Rotorcraft.rotor(t.r, t.blades, t.chord, 'x', 0.15), L);
+    }
+    if (def.swing) {   // variable-sweep outer wings, built apart so they can pivot (the B-1B; us_aircraft.js)
+      const side = X => { const wb = new MeshBuilder(); def.swing.build(wb, X); return new Mesh(this.gl, wb.build(), L); };
+      m.wingR = side(p => p); m.wingL = side(p => [-p[0], p[1], p[2]]);
     }
     if (def.points.bay) {
       const b = def.points.bay;
@@ -8702,6 +8794,11 @@ function aircraftParts(lib, id, model, state) {
   if (m.rotor) { const r = m.def.rotor; out.push({ mesh: m.rotor, model: M4.chain(model, M4.T(...r.at), M4.Ry((state.rotorAngle ?? 0) * (r.dir ?? -1))) }); }
   if (m.tailRotor) out.push({ mesh: m.tailRotor, model: M4.chain(model, M4.T(...m.def.rotor.tail.p), M4.Rx(state.tailAngle ?? 0)) });
   if (m.ramp) { const r = p.ramp, a = (state.ramp ?? 0) * 0.62; out.push({ mesh: m.ramp, model: M4.chain(model, M4.T(0, r.y, r.z), M4.Rx(0.36 - a)) }); }
+  if (m.wingR) {   // each outer wing turns about its pivot, from the spread sweep (as built) back to the full sweep
+    const w = m.def.swing, a = (state.sweep ?? 0) * (w.range[1] - w.range[0]), [px, py, pz] = w.pivot;
+    out.push({ mesh: m.wingR, model: M4.chain(model, M4.T(px, py, pz), M4.Ry(a), M4.T(-px, -py, -pz)) });
+    out.push({ mesh: m.wingL, model: M4.chain(model, M4.T(-px, py, pz), M4.Ry(-a), M4.T(px, -py, -pz)) });
+  }
   const g = m.def.rotor ? 1 : state.gear ?? 0;   // a helicopter's gear is fixed
   if (g > 0.02) out.push({ mesh: m.gear, model: M4.chain(model, M4.T(0, p.gearHinge, 0), M4.S(1, g, 1), M4.T(0, -p.gearHinge, 0)) });
   if (m.doorL) {
@@ -8760,6 +8857,7 @@ Object.assign(AIRCRAFT, {
     reference: 'https://en.wikipedia.org/wiki/KAI_KUH-1_Surion',
     sources: [['Wikipedia: KAI KUH-1 Surion (specifications from KAI; ROK Army 210 KUH-1, deliveries completed June 2024)', 'https://en.wikipedia.org/wiki/KAI_KUH-1_Surion'],
       ['Naval Technology: KUH-1 Surion amphibious helicopter (rotor 15.8 m, four blades)', 'https://www.naval-technology.com/projects/kuh-1-surion-amphibious-helicopter/']],
+    operators: ['ROK ARMY'],
     id: 'kuh1', name: 'KUH-1 Surion', designation: 'KUH-1', role: 'Utility helicopter (KAI, ROK Army)',
     engines: 'Two GE / Hanwha T700-701K turboshafts, 1,855 shp (1,383 kW) each, dual-channel FADEC',
     specs: [['Length', '19 m with rotors'], ['Main rotor', '15.8 m, four blades'], ['Height', '5 m with the tail rotor'], ['Fuselage width', '3.3 m'], ['Max takeoff weight', '8,709 kg'],
@@ -8807,6 +8905,7 @@ Object.assign(AIRCRAFT, {
     sources: [['U.S. Army: AH-64E Apache attack helicopter (maximum gross weight 23,000 lb, max speed 164 kt)', 'https://www.army.mil/article/137579/ah_64e_apache_attack_helicopter'],
       ['Boeing: AH-64 Apache (rotor diameter 48 ft, maximum operating weight 23,000 lb)', 'https://www.boeing.com/defense/ah-64-apache'],
       ['Wikipedia: Boeing AH-64 Apache (AH-64A/D specifications; AH-64E T700-GE-701D 1,994 shp)', 'https://en.wikipedia.org/wiki/Boeing_AH-64_Apache']],
+    operators: ['ROK ARMY', 'US ARMY'],   // the U.S. Army's 2nd Combat Aviation Brigade in Korea flies the AH-64E too
     id: 'ah64e', name: 'AH-64E Apache Guardian', designation: 'AH-64E', role: 'Attack helicopter (Boeing, ROK Army)',
     engines: 'Two GE T700-GE-701D turboshafts, 1,994 shp (1,487 kW) each',
     specs: [['Length', '17.73 m with rotors (fuselage 15.06 m)'], ['Main rotor', '14.63 m (48 ft), four blades'], ['Height', '3.87 m'], ['Empty weight', '5,165 kg (AH-64A/D)'],
@@ -8861,6 +8960,7 @@ Object.assign(AIRCRAFT, {
     reference: 'https://en.wikipedia.org/wiki/KAI_LAH',
     sources: [['Wikipedia: KAI LAH-1 Miron (specifications from KAI and Hanwha Systems; first delivered to the ROK Army 26 December 2024)', 'https://en.wikipedia.org/wiki/KAI_LAH'],
       ['Army Technology: KAI Light Armed Helicopter (LAH)', 'https://www.army-technology.com/projects/kai-light-armed-helicopter-lah/']],
+    operators: ['ROK ARMY'],
     id: 'lah', name: 'LAH Miron', designation: 'LAH-1', role: 'Light armed helicopter (KAI, ROK Army)',
     engines: 'Two Safran / Hanwha Arriel 2L2 turboshafts, 770 kW (1,030 hp) each, take-off power',
     specs: [['Length', '14.3 m'], ['Main rotor', '12.6 m (124.7 m² disc)'], ['Height', '4.3 m'], ['Fuselage width', '3.9 m'], ['Empty weight', '3,400 kg'], ['Max takeoff weight', '4,920 kg'],
@@ -8914,7 +9014,303 @@ Object.assign(AIRCRAFT, {
   },
 });
 AIRCRAFT_ORDER.push('kuh1', 'ah64e', 'lah');
-AIRCRAFT_CATEGORIES.helicopter = { label: 'HELICOPTERS', note: 'ROK Army rotorcraft' };
+AIRCRAFT_CATEGORIES.helicopter = { label: 'HELICOPTERS', note: 'Army and Marine Corps rotorcraft', order: 4 };
+// =====================================================================
+// U.S. AIRCRAFT — the United States forces that fly over Korea: the Air Force's three strategic bombers (B-1B Lancer,
+// B-2A Spirit, B-52H Stratofortress), the A-10C Thunderbolt II close-air-support aircraft and the Marine Corps'
+// AH-1Z Viper attack helicopter. Same AIRCRAFT entries as every other type (aircraft.js, helicopters.js).
+// Figures in `specs` are the published ones (U.S. Air Force and Navy fact sheets, the makers; sources per entry).
+// The game's own values are marked as estimates where nothing is published: the mission weight, drag and lift
+// coefficients, the g limits of the bombers, rotor speed and blade chord. Every bomber flies its stores internally
+// except the B-52H's missiles on the wing pylons; the B-1B's outer wings pivot (`swing`, drawn by aircraftParts).
+// =====================================================================
+// a part's x range, either side of a mirrored build
+const xr = (X, a, b) => { const p = X([a, 0, 0])[0], q = X([b, 0, 0])[0]; return [Math.min(p, q), Math.max(p, q)]; };
+// weapons on a rotary launcher: n stores in a ring of radius r about [x, y], all at z
+const rotary = (id, n, x, y, z, r) => Array.from({ length: n }, (_, k) => [id, [x + r * Math.cos(k / n * TAU), y + r * Math.sin(k / n * TAU), z]]);
+
+Object.assign(AIRCRAFT, {
+  a10c: {
+    category: 'attack',
+    reference: 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104490/a-10-thunderbolt-ii/',
+    sources: [['U.S. Air Force A-10 Thunderbolt II fact sheet (TF34-GE-100, 9,065 lb thrust each; GAU-8/A 30 mm; 16,000 lb of stores)', 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104490/a-10-thunderbolt-ii/'],
+      ['Wikipedia: Fairchild Republic A-10 Thunderbolt II (specifications; 25th Fighter Squadron at Osan Air Base, Korea)', 'https://en.wikipedia.org/wiki/Fairchild_Republic_A-10_Thunderbolt_II'],
+      ['Wikipedia: GAU-8 Avenger (1,174 rounds, 3,900 rounds a minute, PGU-14/B at 1,010 m/s)', 'https://en.wikipedia.org/wiki/GAU-8_Avenger']],
+    operators: ['USAF'],
+    id: 'a10c', name: 'A-10C Thunderbolt II', designation: 'A-10C', role: 'Close air support (USAF, 25th Fighter Squadron, Osan)',
+    engines: 'Two General Electric TF34-GE-100A turbofans, 9,065 lb (40.3 kN) thrust each, high on the rear fuselage',
+    specs: [['Length', '53 ft 4 in (16.26 m)'], ['Wingspan', '57 ft 6 in (17.53 m)'], ['Height', '14 ft 8 in (4.47 m)'], ['Wing area', '506 sq ft (47.0 m²)'],
+      ['Empty weight', '24,959 lb (11,321 kg)'], ['Max takeoff weight', '46,000 lb (20,865 kg)'], ['Speed', '420 mph (Mach 0.56); 381 kt at sea level, clean'], ['Cruise', '300 kt'],
+      ['Ceiling', '45,000 ft (13,636 m)'], ['Gun', 'GAU-8/A Avenger 30 mm, seven barrels, 1,174 rounds, 3,900 a minute'], ['Stores', '16,000 lb (7,200 kg) on 11 stations'], ['Crew', '1']],
+    ratings: { speed: 0.35, agility: 0.7, acceleration: 0.35, stability: 0.95 },
+    // the A-10's design limit is 7.33 g; stall about 112 kt at 15.5 t (CLmax 1.6); approach 128 kt
+    flight: { cruise: 150, minSpeed: 56, maxSpeed: 196, bankRate: 2.4, pitchMax: 0.55, pitchRate: 2.0, pullRate: 3.2, rollTime: 1.8, gMax: 7.33, takeoff: 62, approach: 66, hardTurn: 0.5, gComfort: 3.5, agility: 1.5 },
+    // 15.5 t with fuel and stores; the TF34's thrust falls with airspeed (bypass ratio 6); a draggy straight wing with
+    // pylons and stores (CD0 estimate), so the published 381 kt at sea level comes out of thrust and drag
+    aero: { mass: 15500, S: 506 * FT2, Tmil: 2 * 9065 * LBF, ram: 0.6, CD0: 0.045, K: 0.061, CLmax: 1.6, CLa: 4.9, Mcrit: 0.7, rollRate: 1.9, buffetG: 0.15, buffetHz: 6 },
+    cockpit: 'a10c', hud: { color: '#a8ffb6', ladder: 'classic' }, sound: { engines: 2, detune: 1.008, whine: 2900, fan: 650, howl: 0.4, roar: 0.6, starter: 'APU' },   // the TF34's high whine
+    weapons: { internal: false, missiles: 2, cannon: 1174, gun: 'GAU-8/A 30MM', calibre: '30x173', gunRate: 3900 / 60, muzzle: 1010, gunDoor: false, flares: 60, chaff: 60, cannonPos: [-0.08, -0.34, 8.13] },
+    // AIM-9M pair on a dual rail (LAU-105) on station 11; Mavericks on stations 3 and 9, JDAMs on 4, 5, 7 and 8,
+    // seven-shot rocket pods on 2 and 10
+    loadouts: (() => {
+      const sw = [['AIM-9M', [7.25, -0.8, 0.4]], ['AIM-9M', [7.95, -0.8, 0.4]]];
+      const rk = [-1, 1].flatMap(s => Rotorcraft.pod(s * 6.6, -0.84, 0.6, 7).map(p => ['HYDRA-70', p]));
+      return { air: sw, strike: [...STN('AGM-65', 4.6, -0.9, 0.3), ...STN('GBU-38', 3.2, -0.98, 0.2), ...STN('GBU-38', 1.3, -1.1, 0.4), ...rk, ...sw] };
+    })(),
+    liveries: [
+      { id: 'ghost', name: 'Compass Ghost Grey', paint: ['#7b8188', '#60666e', '#c4c8cc'], pattern: 1 },
+      { id: 'euro', name: 'European I Camouflage', paint: ['#4b5a3e', '#3a4433', '#2f3438'], pattern: 1, unlock: 'm3' },
+    ],
+    points: { eye: [0, 1.3, 4.7], nose: [0, -0.05, 8.13], canopy: [3.0, 1.1, 0.6], wingtips: [[-8.765, -0.25, 0], [8.765, -0.25, 0]],
+      tail: [0, 1.2, -8.13], nozzles: [{ p: [-1.3, 1.2, -4.75], r: 0.45, cold: true }, { p: [1.3, 1.2, -4.75], r: 0.45, cold: true }],
+      rails: [[-7.6, -0.8, 0.4], [7.6, -0.8, 0.4]], bay: null, gearHinge: -0.7, navLights: [[-8.7, -0.25, 0.2], [8.7, -0.25, 0.2], [0, 1.0, -7.9]] },
+    build(mb) {
+      Airframe.fuselage(mb, [[7.7, 0.32, 0.32, 0.38, -0.1, 1], [6.7, 0.6, 0.62, 0.6, 0.0, 1], [5.2, 0.76, 0.85, 0.75, 0.1, 1], [3.2, 0.8, 0.8, 0.82, 0.05, 1], [0.0, 0.74, 0.66, 0.82, 0.0, 1],
+        [-3.0, 0.55, 0.55, 0.6, 0.1, 1], [-6.0, 0.35, 0.42, 0.4, 0.25, 1], [-7.7, 0.25, 0.3, 0.28, 0.35, 1]],
+        [8.0, -0.12], () => MAT.PAINT);   // no radar: the nose is skin over the gun
+      Airframe.canopy(mb, [[6.3, 0.1, 0.05], [5.8, 0.5, 0.45], [4.9, 0.58, 0.62], [3.9, 0.52, 0.55], [3.1, 0.3, 0.25]], 0.85, 5.75);   // bubble canopy, framed windscreen
+      mb.box(-0.22, 0.06, -0.44, -0.22, 6.9, 7.5, MAT.METAL);                                       // the GAU-8's barrels under the nose, a little left of centre
+      mb.mirrored((m, X) => {
+        Airframe.wing(m, X, [[0.7, -0.55, 1.4], [8.765, -0.25, 0.95], [8.765, -0.25, -0.95], [0.7, -0.55, -2.0]], 0.38, 0.12);   // straight wing
+        m.box(...xr(X, 1.9, 2.5), -0.95, -0.45, -0.8, 1.9, MAT.PAINT);                              // the main-gear pod under the wing
+        for (const x of [3.2, 4.6, 6.6, 7.6]) m.box(...xr(X, x - 0.07, x + 0.07), -0.72, -0.42, -0.6, 0.9, MAT.GREY);   // pylons
+        Rotorcraft.tube(m, X, 6.6, -0.84, -0.3, 1.5, 0.21, MAT.DARK, 10, MAT.METAL);                // the seven-shot rocket pod
+        // the TF34 nacelles high on the rear fuselage, clear of debris thrown up on rough strips
+        Rotorcraft.tube(m, X, 1.3, 1.2, -4.6, -1.1, 0.62, MAT.PAINT, 12, MAT.DARK);
+        Rotorcraft.tube(m, X, 1.3, 1.2, -4.75, -4.6, 0.45, MAT.DARK, 12, MAT.DARK);
+        m.box(...xr(X, 0.4, 0.9), 0.55, 1.0, -3.8, -1.8, MAT.PAINT);                               // the nacelle's pylon
+        Airframe.wing(m, X, [[0.25, 0.75, -5.9], [2.55, 0.75, -6.1], [2.55, 0.75, -7.6], [0.25, 0.75, -8.0]], 0.14, 0.04);   // tailplane
+        Airframe.fin(m, X, [2.55, -0.05], 0, [[0, -6.3], [2.62, -6.75], [2.62, -7.85], [0, -8.13]], 0.13, 0.04);              // twin fins on its tips
+      });
+      Rotorcraft.tube(mb, p => p, -7.6, -0.82, -1.3, 1.4, 0.22, MAT.GREY, 10, MAT.GREY);          // ECM pod on station 1
+    },
+    gear: [[0.35, -0.75, 5.6, 0.85, 0.3], [-2.2, -0.9, 0.5, 0.65, 0.38], [2.2, -0.9, 0.5, 0.65, 0.38]],   // the nose leg off to the right of the gun
+  },
+
+  b1b: {
+    category: 'bomber',
+    reference: 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104500/b-1b-lancer/',
+    sources: [['U.S. Air Force B-1B Lancer fact sheet (Mach 1.2 at sea level; 75,000 lb internal; 24 JASSM)', 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104500/b-1b-lancer/'],
+      ['Air Force Global Strike Command: B-1B Lancer', 'https://www.afgsc.af.mil/About/Fact-Sheets/Display/Article/630718/b-1b-lancer/'],
+      ['Wikipedia: Rockwell B-1 Lancer (wing area, sweep 15-67.5°, F101-GE-102 17,390 lb dry / 30,780 lb with afterburner)', 'https://en.wikipedia.org/wiki/Rockwell_B-1_Lancer']],
+    operators: ['USAF'],
+    id: 'b1b', name: 'B-1B Lancer', designation: 'B-1B', role: 'Supersonic long-range bomber, variable-sweep wing (USAF)',
+    engines: 'Four General Electric F101-GE-102 turbofans with afterburners, 30,000+ lb thrust each',
+    specs: [['Length', '146 ft (44.5 m)'], ['Wingspan', '137 ft (41.8 m) spread, 79 ft (24.1 m) swept'], ['Wing sweep', '15° to 67.5°'], ['Height', '34 ft (10.4 m)'], ['Wing area', '1,950 sq ft (181 m²)'],
+      ['Empty weight', '192,000 lb (87,100 kg)'], ['Max takeoff weight', '477,000 lb (216,400 kg)'], ['Speed', '900+ mph (Mach 1.2 at sea level)'], ['Ceiling', 'More than 30,000 ft (9,144 m)'],
+      ['Range', 'Intercontinental, with air refuelling'], ['Payload', '75,000 lb in three internal bays'], ['Weapons', 'GBU-31 / GBU-38 JDAM, AGM-158 JASSM (24)'], ['Crew', '4 (aircraft commander, pilot, two weapon systems officers)']],
+    ratings: { speed: 0.88, agility: 0.32, acceleration: 0.62, stability: 0.86 },
+    // 130 t on a training sortie; spread, stall about 151 kt (CLmax 1.9 with slats and flaps), approach 167 kt;
+    // g limit 3 (estimate). The game's speed scale puts it level with the F-16 low down (Mach 1.2 at sea level)
+    flight: { cruise: 220, minSpeed: 78, maxSpeed: 285, bankRate: 1.8, pitchMax: 0.42, pitchRate: 1.4, pullRate: 2.2, rollTime: 2.6, gMax: 3, takeoff: 84, approach: 86, hardTurn: 0.3, gComfort: 2.2, agility: 1.3 },
+    // drag due to lift spread (aspect ratio 9.6) and swept (3.2); the schedule takes the wings back between 250 and 580 kt
+    aero: { mass: 130000, S: 1950 * FT2, Tmil: 4 * 17390 * LBF, Tab: 4 * 30780 * LBF, CD0: 0.0125, K: 0.0413, CLmax: 1.9, CLa: 4.4, Mcrit: 0.72, rollRate: 1.3, buffetG: 0.08, buffetHz: 3.5,
+      sweep: { K: [0.0413, 0.1312], CLmax: [1.9, 1.0], Mcrit: [0.72, 0.92], at: [130, 300] } },
+    cockpit: 'b1b', hud: { color: '#a8ffb6', ladder: 'none' }, frame: 'flightdeck', sound: { engines: 4, detune: 1.005, whine: 1700, fan: 520, howl: 0, roar: 1.3, starter: 'APU' },
+    weapons: { internal: true, missiles: 24, cannon: 0, gun: null, calibre: 0, gunRate: 0, muzzle: 0, gunDoor: false, flares: 60, chaff: 60, cannonPos: [0, 0, 20] },
+    // the three bays, eight stores each: 2,000 lb JDAMs forward, JASSMs in the intermediate bay, 500 lb JDAMs aft
+    loadouts: (() => {
+      const bay = (w, z) => [-1, 1].flatMap(s => [[0.45, -0.5], [0.45, 0.1]].flatMap(([x, y]) => [0, 1.6].map(dz => [w, [s * x, y, z - dz]])));
+      return { air: [], strike: [...bay('GBU-31', 8.0), ...bay('AGM-158', 2.4), ...bay('GBU-38', -4.0)] };
+    })(),
+    liveries: [
+      { id: 'grey', name: 'Gunship Grey', paint: ['#4b5058', '#3f444b', '#8a9098'], pattern: 2 },
+      { id: 'dark', name: 'Dark Grey', paint: ['#3c4047', '#30343a', '#777d85'], pattern: 2, unlock: 'm3' },
+    ],
+    points: { eye: [-0.55, 1.6, 16.6], nose: [0, 0.15, 22.0], canopy: [3.0, 2.2, 0.7], wingtips: [[-20.9, 0.85, -1.8], [20.9, 0.85, -1.8]],
+      tail: [0, 1.3, -22.5], nozzles: [-4.25, -2.75, 2.75, 4.25].map(x => ({ p: [x, -1.25, -8.0], r: 0.5 })),
+      rails: [], bay: { hinge: 1.0, y: -1.05, z0: 9.5, z1: -8.5 }, gearHinge: -1.2, navLights: [[-6.5, 0.85, -1.5], [6.5, 0.85, -1.5], [0, 6.9, -21.6]] },
+    // the outer wings: built spread (15° at the leading edge) and turned back about the pivot by up to 52.5°
+    swing: { pivot: [6.24, 0.85, 0.5], range: [15 * DEG, 67.5 * DEG],
+      build(mb, X) { Airframe.wing(mb, X, [[6.0, 0.85, 3.1], [20.9, 0.85, -0.9], [20.9, 0.85, -2.7], [6.0, 0.85, -3.2]], 0.32, 0.1); } },
+    build(mb) {
+      Airframe.fuselage(mb, [[21.0, 0.45, 0.4, 0.35, 0.15, 1], [19.0, 1.15, 0.95, 0.85, 0.2, 1], [16.5, 1.55, 1.3, 1.1, 0.25, 1], [13.0, 1.75, 1.25, 1.2, 0.25, 1], [8.0, 1.9, 1.15, 1.25, 0.2, 1],
+        [0.0, 1.9, 1.1, 1.25, 0.2, 1], [-8.0, 1.8, 1.0, 1.15, 0.2, 1], [-14.0, 1.4, 1.0, 0.9, 0.5, 1], [-18.5, 0.9, 0.9, 0.5, 0.95, 1], [-21.6, 0.4, 0.5, 0.3, 1.3, 1]],
+        [22.0, 0.15], s => (s === 0 ? MAT.RADOME : MAT.PAINT));
+      Airframe.canopy(mb, [[18.3, 0.3, 0.1], [17.7, 0.95, 0.5], [16.7, 1.2, 0.62], [15.6, 1.15, 0.55], [14.8, 0.6, 0.25]], 1.2, 16.7);   // two pilots side by side
+      Airframe.fin(mb, p => p, [0, 1.3], 0, [[0, -13.2], [5.6, -19.3], [5.6, -21.6], [0, -22.1]], 0.3, 0.05);
+      mb.mirrored((m, X) => {
+        // the fixed glove: the blended wing root out to the pivots
+        Airframe.wing(m, X, [[1.6, 0.6, 11.5], [6.6, 0.85, 3.2], [6.6, 0.85, -2.8], [1.6, 0.6, -6.5]], 0.5, 0.2);
+        // a nacelle under the glove with two F101s side by side, its intake ahead of the main gear
+        m.box(...xr(X, 1.9, 5.1), -2.0, 0.3, -7.2, 1.0, MAT.PAINT);
+        Airframe.intake(m, X, 2.0, 5.0, -1.9, -0.7, 1.4, 1.0, -1.0, 0.3);
+        for (const x of [2.75, 4.25]) Airframe.nozzleRound(m, X, x, -1.25, -7.2, -8.0, 0.55, 0.5, 10);
+        Airframe.wing(m, X, [[0.6, 1.9, -16.4], [7.0, 1.9, -20.6], [7.0, 1.9, -22.0], [0.6, 1.9, -22.4]], 0.22, 0.06);   // all-moving stabiliser
+      });
+    },
+    gear: [[0, -0.9, 15.3, 2.2, 0.45], [-2.2, -1.9, -1.5, 1.1, 0.55], [2.2, -1.9, -1.5, 1.1, 0.55]],
+  },
+
+  b2a: {
+    category: 'bomber',
+    reference: 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104482/b-2-spirit/',
+    sources: [['U.S. Air Force B-2 Spirit fact sheet (F118-GE-100, 17,300 lb thrust each; 40,000 lb payload; ceiling 50,000 ft)', 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104482/b-2-spirit/'],
+      ['Air Force Global Strike Command: B-2 Spirit', 'https://www.afgsc.af.mil/About/Fact-Sheets/Display/Article/630717/b-2-spirit/'],
+      ['Wikipedia: Northrop B-2 Spirit (wing area 5,140 sq ft; 550 kt at 40,000 ft; two GBU-57 MOP)', 'https://en.wikipedia.org/wiki/Northrop_B-2_Spirit']],
+    operators: ['USAF'],
+    id: 'b2a', name: 'B-2A Spirit', designation: 'B-2A', role: 'Stealth strategic bomber, flying wing (USAF, 509th Bomb Wing)',
+    engines: 'Four General Electric F118-GE-100 turbofans, 17,300 lb (77 kN) thrust each, buried in the wing with the exhausts on top',
+    specs: [['Length', '69 ft (21.0 m)'], ['Wingspan', '172 ft (52.4 m)'], ['Height', '17 ft (5.18 m)'], ['Wing area', '5,140 sq ft (478 m²)'],
+      ['Empty weight', '158,000 lb (71,700 kg)'], ['Max takeoff weight', '336,500 lb (152,600 kg)'], ['Speed', 'High subsonic: 550 kt at 40,000 ft (Mach 0.95)'], ['Cruise', '487 kt (Mach 0.85)'],
+      ['Range', 'Intercontinental (6,000 nmi)'], ['Ceiling', '50,000 ft (15,240 m)'], ['Payload', '40,000 lb (18,144 kg)'],
+      ['Weapons', '16 × 2,000 lb JDAM on two rotary launchers, 80 × 500 lb, 2 × GBU-57 MOP, JASSM'], ['Crew', '2 pilots']],
+    ratings: { speed: 0.62, agility: 0.18, acceleration: 0.3, stability: 0.92 },
+    // 110 t on a training sortie; no flaps on a flying wing (CLmax 0.95, estimate): stall about 121 kt, approach 144 kt;
+    // g limit 2.5 (estimate)
+    flight: { cruise: 200, minSpeed: 62, maxSpeed: 250, bankRate: 1.3, pitchMax: 0.3, pitchRate: 1.0, pullRate: 1.5, rollTime: 3.5, gMax: 2.5, takeoff: 70, approach: 74, hardTurn: 0.25, gComfort: 1.6, agility: 1.15 },
+    // a clean flying wing (CD0 estimate); aspect ratio 5.7
+    aero: { mass: 110000, S: 5140 * FT2, Tmil: 4 * 17300 * LBF, CD0: 0.0075, K: 0.065, CLmax: 0.95, CLa: 3.8, Mcrit: 0.82, rollRate: 0.9, buffetG: 0.05, buffetHz: 3 },
+    cockpit: 'b2a', hud: { color: '#a8ffb6', ladder: 'none' }, frame: 'flightdeck', sound: { engines: 4, detune: 1.004, whine: 1900, fan: 480, howl: 0, roar: 0.7, starter: 'APU' },
+    // no chaff or flares: it relies on not being seen
+    weapons: { internal: true, missiles: 9, cannon: 0, gun: null, calibre: 0, gunRate: 0, muzzle: 0, gunDoor: false, flares: 0, chaff: 0, cannonPos: [0, 0, 10] },
+    // the left bay's rotary launcher with eight 2,000 lb JDAMs; one Massive Ordnance Penetrator fills the right bay
+    loadouts: { air: [], strike: [...rotary('GBU-31', 8, -0.95, -0.2, 0.2, 0.42), ['GBU-57', [0.95, -0.25, 0.2]]] },
+    liveries: [
+      { id: 'grey', name: 'Spirit Grey', paint: ['#4a4f57', '#3c4047', '#7d838c'], pattern: 2 },
+      { id: 'dark', name: 'Night Grey', paint: ['#35383e', '#2b2e33', '#62676e'], pattern: 2, unlock: 'm3' },
+    ],
+    points: { eye: [-0.55, 1.35, 6.2], nose: [0, 0, 10.5], canopy: [2.2, 2.4, 0.6], wingtips: [[-26.2, 0, -7.0], [26.2, 0, -7.0]],
+      tail: [0, 0, -10.5], nozzles: [-4.2, 4.2].map(x => ({ p: [x, 0.32, -7.0], w: 2.2, h: 0.2, cold: true })),   // the exhausts lie in troughs on top of the wing
+      rails: [], bay: { hinge: 1.8, y: -0.6, z0: 3.5, z1: -3.5 }, gearHinge: -0.55, navLights: [[-26.1, 0, -6.9], [26.1, 0, -6.9], [0, 0.5, -9.5]] },
+    build(mb) {
+      // the double-W planform: every edge at 33° (the leading edges and their parallels along the trailing edge)
+      mb.mirrored((m, X) => {
+        Airframe.wing(m, X, [[0, 0, 10.5], [26.2, 0, -6.5], [26.2, 0, -7.6], [21.73, 0, -10.5], [10.87, 0, -3.44], [0, 0, -10.5]], 0.6, 0.35);
+        // the engine humps either side of the crew station, each with its inlet on top and the exhaust trough behind
+        m.box(...xr(X, 2.5, 5.9), 0.25, 0.95, -5.5, 3.0, MAT.PAINT);
+        Airframe.intake(m, X, 2.8, 5.6, 0.55, 1.05, 3.1, 3.4, 0.5, 0.25);
+        m.box(...xr(X, 3.1, 5.3), 0.26, 0.36, -7.8, -5.5, MAT.DARK);
+      });
+      // the centre body: the crew station's hump and the two weapons bays below
+      Airframe.fuselage(mb, [[9.6, 0.9, 0.3, 0.25, 0, 1], [7.5, 2.4, 0.95, 0.5, 0.1, 1], [5.0, 2.8, 1.3, 0.6, 0.15, 1], [2.0, 2.9, 1.1, 0.62, 0.1, 1], [-2.5, 2.7, 0.8, 0.55, 0.05, 1],
+        [-6.5, 1.8, 0.45, 0.38, 0, 1], [-9.8, 0.5, 0.15, 0.15, 0, 1]], [10.5, 0.0], () => MAT.PAINT);
+      Airframe.canopy(mb, [[7.2, 0.3, 0.1], [6.7, 0.95, 0.42], [5.9, 1.2, 0.55], [5.2, 1.1, 0.45]], 0.95, 6.3);   // four windscreen panels
+    },
+    gear: [[0, -0.5, 6.5, 2.65, 0.45], [-3.9, -0.55, -1.2, 2.55, 0.55], [3.9, -0.55, -1.2, 2.55, 0.55]],
+  },
+
+  b52h: {
+    category: 'bomber',
+    reference: 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104465/b-52-stratofortress/',
+    sources: [['U.S. Air Force B-52 Stratofortress fact sheet (TF33-P-3/103, 17,000 lb thrust each; 650 mph; about 70,000 lb of ordnance)', 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104465/b-52-stratofortress/'],
+      ['Air Force Global Strike Command: B-52H Stratofortress', 'https://www.afgsc.af.mil/About/Fact-Sheets/Display/Article/630716/b-52h-stratofortress/'],
+      ['Wikipedia: Boeing B-52 Stratofortress (wing area 4,000 sq ft; 20 JASSM, 8 inside and 12 on the pylons)', 'https://en.wikipedia.org/wiki/Boeing_B-52_Stratofortress']],
+    operators: ['USAF'],
+    id: 'b52h', name: 'B-52H Stratofortress', designation: 'B-52H', role: 'Long-range heavy bomber (USAF)',
+    engines: 'Eight Pratt & Whitney TF33-P-3/103 turbofans in four pods, 17,000 lb (76 kN) thrust each',
+    specs: [['Length', '159 ft 4 in (48.5 m)'], ['Wingspan', '185 ft (56.4 m)'], ['Height', '40 ft 8 in (12.4 m)'], ['Wing area', '4,000 sq ft (371.6 m²)'],
+      ['Empty weight', '185,000 lb (83,250 kg)'], ['Max takeoff weight', '488,000 lb (221,323 kg)'], ['Speed', '650 mph (Mach 0.84)'], ['Range', '8,800 mi (7,652 nmi)'],
+      ['Ceiling', '50,000 ft (15,151 m)'], ['Armament', 'About 70,000 lb (31,500 kg) of bombs, mines and missiles'], ['JASSM', '20: eight inside on the rotary launcher, twelve on the wing pylons'],
+      ['Crew', '5 (aircraft commander, pilot, radar navigator, navigator, electronic warfare officer)']],
+    ratings: { speed: 0.55, agility: 0.1, acceleration: 0.35, stability: 0.96 },
+    // 140 t on a training sortie; stall about 119 kt (CLmax 1.6 with flaps), approach 140 kt; g limit 2 (estimate)
+    flight: { cruise: 190, minSpeed: 61, maxSpeed: 240, bankRate: 1.0, pitchMax: 0.26, pitchRate: 0.8, pullRate: 1.2, rollTime: 4.5, gMax: 2, takeoff: 68, approach: 72, hardTurn: 0.2, gComfort: 1.5, agility: 1.1 },
+    // aspect ratio 8.6; the TF33 (bypass 1.4) loses some thrust with airspeed
+    aero: { mass: 140000, S: 4000 * FT2, Tmil: 8 * 17000 * LBF, ram: 0.3, CD0: 0.0119, K: 0.0496, CLmax: 1.6, CLa: 4.8, Mcrit: 0.77, rollRate: 0.55, buffetG: 0.05, buffetHz: 2.5 },
+    cockpit: 'b52h', hud: { color: '#a8ffb6', ladder: 'none' }, frame: 'flightdeck', sound: { engines: 4, detune: 1.006, whine: 2400, fan: 380, howl: 0.25, roar: 1.0, starter: 'APU' },   // four voices for the eight engines, a pair to a pod
+    weapons: { internal: false, missiles: 20, cannon: 0, gun: null, calibre: 0, gunRate: 0, muzzle: 0, gunDoor: false, flares: 60, chaff: 60, cannonPos: [0, 0, 24] },
+    // six JASSMs on each inboard pylon, eight 2,000 lb JDAMs on the rotary launcher in the bomb bay
+    loadouts: (() => {
+      const pylon = [-1, 1].flatMap(s => [4.25, 4.8, 5.35].flatMap(x => [0.5, -0.1].map(y => ['AGM-158', [s * x, y, 2.0]])));
+      return { air: [], strike: [...pylon, ...rotary('GBU-31', 8, 0, -0.4, 2.5, 0.55)] };
+    })(),
+    liveries: [
+      { id: 'grey', name: 'Gunship Grey', paint: ['#5d636b', '#4a5057', '#a0a6ad'], pattern: 2 },
+      { id: 'dark', name: 'Dark Grey', paint: ['#464b52', '#393d43', '#8b9198'], pattern: 2, unlock: 'm3' },
+    ],
+    points: { eye: [-0.6, 2.0, 19.3], nose: [0, 0.4, 24.0], canopy: [3.2, 2.5, 0.7], wingtips: [[-28.2, 1.5, -13.8], [28.2, 1.5, -13.8]],
+      tail: [0, 3.0, -24.5], nozzles: [[8.5, 0.6, 0.3], [16.3, 0.5, -4.9]].flatMap(([x, y, z]) => [-x - 0.68, -x + 0.68, x - 0.68, x + 0.68].map(px => ({ p: [px, y, z], r: 0.42, cold: true }))),
+      rails: [], bay: null, gearHinge: -1.4, navLights: [[-28.2, 1.5, -13.6], [28.2, 1.5, -13.6], [0, 9.2, -23.0]] },
+    build(mb) {
+      Airframe.fuselage(mb, [[23.4, 0.6, 0.6, 0.6, 0.4, 1], [21.6, 1.35, 1.25, 1.3, 0.3, 1], [18.6, 1.45, 1.7, 1.5, 0.35, 1], [14.0, 1.45, 1.9, 1.6, 0.3, 1], [0.0, 1.45, 1.85, 1.65, 0.2, 1],
+        [-10.0, 1.35, 1.7, 1.45, 0.3, 1], [-16.0, 1.0, 1.25, 0.9, 0.7, 1], [-21.0, 0.6, 0.8, 0.5, 1.1, 1], [-24.2, 0.3, 0.4, 0.3, 1.3, 1]],
+        [24.0, 0.4], s => (s === 0 ? MAT.RADOME : MAT.PAINT));
+      Airframe.canopy(mb, [[20.7, 0.3, 0.1], [20.1, 1.0, 0.5], [19.1, 1.25, 0.62], [18.1, 1.2, 0.55], [17.3, 0.6, 0.2]], 1.75, 19.1);
+      Airframe.fin(mb, p => p, [0, 1.6], 0, [[0, -14.5], [7.6, -20.6], [7.6, -23.6], [0, -24.3]], 0.3, 0.05);   // the tall fin (cut short on the G and H)
+      const wingY = x => lerp(2.0, 1.5, (x - 1.4) / 26.8);
+      mb.mirrored((m, X) => {
+        Airframe.wing(m, X, [[1.4, 2.0, 7.5], [28.2, 1.5, -12.3], [28.2, 1.5, -15.3], [1.4, 2.0, -3.0]], 0.55, 0.25);   // high wing, 35° of sweep
+        Airframe.wing(m, X, [[0.8, 1.7, -18.2], [8.0, 1.7, -22.6], [8.0, 1.7, -23.9], [0.8, 1.7, -24.4]], 0.22, 0.06);
+        // two engines to a pod on a pylon ahead of the wing
+        for (const [x, y, zf] of [[8.5, 0.6, 5.0], [16.3, 0.5, -0.2]]) {
+          m.box(...xr(X, x - 0.15, x + 0.15), y + 0.5, wingY(x) - 0.1, zf - 3.6, zf - 0.8, MAT.PAINT);
+          for (const dx of [-0.68, 0.68]) Rotorcraft.tube(m, X, x + dx, y, zf - 4.6, zf, 0.62, MAT.PAINT, 10, MAT.DARK);
+        }
+        Rotorcraft.tube(m, X, 22.6, 0.95, -12.8, -6.6, 0.45, MAT.PAINT, 10, MAT.PAINT);           // the external fuel tank
+        m.box(...xr(X, 22.5, 22.7), 1.3, wingY(22.6), -11.5, -8.0, MAT.PAINT);
+        m.box(...xr(X, 4.6, 5.0), 0.85, wingY(4.8) - 0.1, 0.4, 3.6, MAT.GREY);                     // the inboard weapons pylon
+      });
+    },
+    // two main gear trucks forward and two aft, and the outriggers near the wing tips
+    gear: [[-1.15, -1.4, 9.0, 1.15, 0.55], [1.15, -1.4, 9.0, 1.15, 0.55], [-1.15, -1.4, -6.0, 1.15, 0.55], [1.15, -1.4, -6.0, 1.15, 0.55], [-20.5, 1.3, -10.0, 3.75, 0.35], [20.5, 1.3, -10.0, 3.75, 0.35]],
+  },
+
+  ah1z: {
+    category: 'helicopter',
+    reference: 'https://www.navair.navy.mil/product/AH-1Z-Viper',
+    sources: [['U.S. Navy fact file: AH-1Z Viper (T700-GE-401C; 160 kt; M197 20 mm, 750 rounds)', 'https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2160217/'],
+      ['NAVAIR: AH-1Z Viper', 'https://www.navair.navy.mil/product/AH-1Z-Viper'],
+      ['Wikipedia: Bell AH-1Z Viper (specifications; rotor 48 ft; competed for the ROK Army in 2013)', 'https://en.wikipedia.org/wiki/Bell_AH-1Z_Viper']],
+    operators: ['USMC'],
+    id: 'ah1z', name: 'AH-1Z Viper', designation: 'AH-1Z', role: 'Attack helicopter (Bell, U.S. Marine Corps)',
+    engines: 'Two General Electric T700-GE-401C turboshafts, 1,800 shp (1,342 kW) each',
+    specs: [['Length', '58 ft 3 in (17.75 m) with rotors'], ['Main rotor', '48 ft (14.63 m), four composite blades, bearingless'], ['Height', '14 ft 4 in (4.37 m)'],
+      ['Empty weight', '12,300 lb (5,579 kg)'], ['Max gross weight', '18,500 lb (8,391 kg)'], ['Speed', '160 kt cruise; 222 kt never exceed'], ['Service ceiling', '20,000 ft'],
+      ['Rate of climb', '2,790 ft/min (14.2 m/s)'], ['Gun', 'M197 20 mm three-barrel turret, 750 rounds'], ['Missiles', 'AGM-114 Hellfire (up to 16), AIM-9 Sidewinder on the wing tips'],
+      ['Rockets', 'Hydra 70 (70 mm)'], ['Crew', '2 (co-pilot/gunner in front, pilot behind)'], ['Landing gear', 'Skids']],
+    ratings: { speed: 0.28, agility: 0.62, acceleration: 0.42, stability: 0.8 },
+    flight: HELO_FLIGHT(0.72 * 82.3, 114),
+    aero: HELO_AERO(7700),
+    // mission weight 7,700 kg; the model's top speed is the published 160 kt; rotor speed, chord and inertia are
+    // estimates; skids, so no taxiing on the ground (it hover-taxies)
+    rotor: { R: 7.315, blades: 4, chord: 0.53, rpm: 298, power: 2 * 1342000, vmax: 82.3, hub: 2.0, J: 5000, climbMax: 14.2, dir: 1, skids: true,
+      at: [0, 2.0, 0.4], tail: { p: [0.4, 1.35, -8.55], r: 1.49, blades: 4, chord: 0.25, ratio: 4.8 } },
+    cockpit: 'ah1z', hud: { color: '#a8ffb6', ladder: 'hmd' }, frame: 'framed', sound: { engines: 2, whine: 4100, fan: 0, howl: 0, roar: 0.5, starter: 'APU', rotor: { blades: 4, rpm: 298, slap: 1.05 } },
+    weapons: { internal: false, missiles: 10, cannon: 750, gun: 'M197 20MM', calibre: 20, gunRate: 730 / 60, muzzle: 1030, gunDoor: false, turret: true, flares: 30, chaff: 30, cannonPos: [0, -0.9, 7.4] },
+    // a Sidewinder on each wing tip, four Hellfires on each outer station, a 19-shot rocket pod on each inner one;
+    // the air role starts on the Sidewinders, the strike role on the Hellfires
+    loadouts: (() => {
+      const sw = [['AIM-9M', [-3.05, -0.05, 0.3]], ['AIM-9M', [3.05, -0.05, 0.3]]];
+      const hf = [-1, 1].flatMap(s => [[2.3, -0.12], [2.56, -0.12], [2.3, -0.38], [2.56, -0.38]].map(([x, y]) => ['AGM-114', [s * x, y, 0.55]]));
+      const rk = [-1, 1].flatMap(s => Rotorcraft.pod(s * 1.35, -0.3, 0.45, 19).map(p => ['HYDRA-70', p]));
+      const load = [...sw, ...hf, ...rk];
+      return { air: load, strike: load };
+    })(),
+    escape: 'bailout',
+    liveries: [
+      { id: 'usmc', name: 'USMC Grey', paint: ['#5e646b', '#4b5157', '#aab0b5'], pattern: 2 },
+      { id: 'green', name: 'Marine Green', paint: ['#4a5340', '#3a4133', '#a9a682'], pattern: 2, unlock: 'm3' },
+    ],
+    points: { eye: [0, 1.2, 2.6], nose: [0, -0.1, 7.25], canopy: [3, 0.9, 3.8], wingtips: [[-7.315, 2.0, 0.4], [7.315, 2.0, 0.4]],
+      tail: [0, 0.55, -9.2], nozzles: [{ p: [-0.72, 1.1, -2.5], r: 0.18, cold: true }, { p: [0.72, 1.1, -2.5], r: 0.18, cold: true }],
+      rails: [], bay: null, gearHinge: -0.72, navLights: [[-2.95, 0.12, 0.5], [2.95, 0.12, 0.5], [0, 2.45, -9.0]] },
+    build(mb) {
+      Airframe.fuselage(mb, [[6.9, 0.3, 0.3, 0.35, -0.1, 1], [6.1, 0.45, 0.55, 0.55, 0, 1], [4.6, 0.5, 0.75, 0.6, 0.05, 1], [2.6, 0.55, 0.9, 0.65, 0.15, 1], [0.6, 0.6, 0.95, 0.7, 0.15, 1],
+        [-1.8, 0.55, 0.8, 0.6, 0.2, 1], [-3.0, 0.33, 0.5, 0.4, 0.3, 1], [-8.4, 0.2, 0.3, 0.25, 0.5, 1], [-9.2, 0.16, 0.25, 0.2, 0.55, 1]],
+        [7.25, -0.1], s => (s === 0 ? MAT.SEEKER : MAT.PAINT));                                     // the Target Sight System on the nose
+      Airframe.canopy(mb, [[5.7, 0.1, 0.05], [5.3, 0.42, 0.4], [4.3, 0.47, 0.56], [3.6, 0.47, 0.6], [3.1, 0.46, 0.78], [2.3, 0.46, 0.84], [1.7, 0.3, 0.62]], 0.55, 3.35);   // tandem, the pilot behind and higher
+      Airframe.fin(mb, p => p, [0, 0.45], 0, [[0, -7.4], [2.0, -8.7], [2.0, -9.3], [0, -9.1]], 0.14, 0.05);
+      mb.box(-0.15, 0.15, 1.3, 1.95, 0.25, 0.55, MAT.METAL);                                       // the mast
+      mb.box(-0.12, 0.12, -1.05, -0.75, 5.8, 6.6, MAT.DARK); mb.box(-0.05, 0.05, -0.95, -0.85, 6.6, 7.4, MAT.METAL);   // the M197 chin turret and its barrels
+      for (const s of [-1, 1]) { mb.box(s * 1.05 - 0.05, s * 1.05 + 0.05, -1.46, -1.38, -2.0, 3.0, MAT.DARK); mb.box(s * 1.05 - 0.05, s * 1.05 + 0.05, -1.42, -1.2, 3.0, 3.35, MAT.DARK); }   // the skids
+      mb.mirrored((m, X) => {
+        Rotorcraft.tube(m, X, 0.68, 0.95, -2.0, 0.9, 0.34, MAT.PAINT, 10, MAT.DARK);                // an engine nacelle
+        m.box(...xr(X, 0.5, 0.95), 0.9, 1.35, -2.6, -2.0, MAT.DARK);                               // its exhaust suppressor
+        Airframe.wing(m, X, [[0.55, 0.2, 0.95], [2.95, 0.12, 0.85], [2.95, 0.12, 0.15], [0.55, 0.2, -0.05]], 0.15, 0.05);   // the stub wing
+        m.box(...xr(X, 1.29, 1.41), -0.12, 0.15, 0.1, 0.8, MAT.DARK);                              // the inner pylon
+        Rotorcraft.tube(m, X, 1.35, -0.3, -0.35, 1.3, 0.24, MAT.DARK, 10, MAT.METAL);              // the 19-shot rocket pod
+        m.box(...xr(X, 2.2, 2.66), -0.52, 0.05, -0.15, 0.25, MAT.DARK);                            // the Hellfire launcher
+        m.box(...xr(X, 2.95, 3.1), 0.0, 0.14, -0.4, 0.9, MAT.DARK);                                 // the wing-tip missile rail
+        Airframe.wing(m, X, [[0.2, 0.45, -5.6], [1.45, 0.45, -5.75], [1.45, 0.45, -6.3], [0.2, 0.45, -6.35]], 0.07, 0.02);   // the elevator
+      });
+    },
+    gear: [[-1.05, -0.72, 2.4, 0.68, 0.06], [1.05, -0.72, 2.4, 0.68, 0.06], [-1.05, -0.72, -1.2, 0.68, 0.06], [1.05, -0.72, -1.2, 0.68, 0.06]],   // the skid struts
+  },
+});
+AIRCRAFT_ORDER.push('a10c', 'b1b', 'b2a', 'b52h', 'ah1z');
+AIRCRAFT_CATEGORIES.attack = { label: 'ATTACK', note: 'Close air support', order: 2 };
+AIRCRAFT_CATEGORIES.bomber = { label: 'BOMBERS', note: 'Strategic bombers', order: 3 };
 // Physical KeyboardEvent.code bindings stay consistent across Latin/Korean layouts.
 const CONTROL_ACTIONS = [
   ['left','Bank / taxi left','ArrowLeft'],['right','Bank / taxi right','ArrowRight'],
@@ -9105,12 +9501,15 @@ const Buffet = {
 // adds reheat thrust. A turboprop is limited by its shaft power: thrust = propeller efficiency x power / airspeed,
 // capped at the static thrust, so it pulls hard from a standstill and less and less as speed builds (Raymer, ch. 13;
 // McCormick, "Aerodynamics, Aeronautics and Flight Mechanics"); in beta range on the ground it gives reverse thrust.
+// A high-bypass fan (the A-10's TF34, bypass ratio about 6) loses thrust as airspeed builds: the ram drag of the big
+// fan's mass flow. `ram` is that loss per unit Mach (Raymer, ch. 10: about 0.6 at bypass 6); 0 keeps thrust flat.
 class Turbofan {
-  constructor(a) { this.Tmil = a.Tmil; this.Tab = a.Tab ?? a.Tmil; }
+  constructor(a) { this.Tmil = a.Tmil; this.Tab = a.Tab ?? a.Tmil; this.ram = a.ram ?? 0; }
   get reheat() { return this.Tab > this.Tmil; }
   lapse(h) { return Math.pow(ISA.rho(h) / 1.225, 0.7); }
+  ramLapse(h, V) { return this.ram ? Math.max(0.3, 1 - this.ram * V / ISA.a(h)) : 1; }
   // the throttle lever from idle to military power: thrust grows about with the cube of fan speed
-  mil(lever, h) { return this.Tmil * (0.04 + 0.96 * Math.pow(clamp(lever, 0, 1), 2.2)) * this.lapse(h); }
+  mil(lever, h, V = 0) { return this.Tmil * (0.04 + 0.96 * Math.pow(clamp(lever, 0, 1), 2.2)) * this.lapse(h) * this.ramLapse(h, V); }
   ab(ab, h) { return (this.Tab - this.Tmil) * ab * this.lapse(h); }
   reverse() { return 0; }
 }
@@ -9129,7 +9528,14 @@ class AeroModel {
     Object.assign(this, { CD0: 0.02, K: 0.12, CLmax: 1.6, CLa: 4.5, Mcrit: 0.88, gearCD: 0.02, brakeCD: 0.05, nMin: -3, spool: 0.9, rollRate: 4, buffetG: 0.15, buffetHz: 9 }, a);
     this.W = this.mass * 9.81;
     this.engine = a.P ? new Turboprop(a) : new Turbofan(a);
+    if (this.sweep) this.setSweep(0);
   }
+  // Variable sweep (the B-1B): `sweep` holds the wing's figures spread and swept back as [spread, swept] pairs (K, CLmax,
+  // Mcrit) and `at`, the airspeeds (m/s) over which the schedule takes the wings back. Spread, the long, straight wing
+  // with its slats and flaps lifts well and has little drag due to lift; swept, the short wing goes faster before its
+  // drag rises. setSweep(0 spread .. 1 swept).
+  setSweep(s) { const w = this.sweep; this.sweepPos = s; this.K = lerp(w.K[0], w.K[1], s); this.CLmax = lerp(w.CLmax[0], w.CLmax[1], s); this.Mcrit = lerp(w.Mcrit[0], w.Mcrit[1], s); }
+  schedule(V) { return this.sweep ? smoothstep(this.sweep.at[0], this.sweep.at[1], V) : 0; }
   get hasReheat() { return this.engine.reheat; }
   q(V, h) { return 0.5 * ISA.rho(h) * V * V; }
   // load factor the wing can make at this airspeed and altitude
@@ -9170,8 +9576,8 @@ class Jet {
     this.grounded = false; this.engine = true; this.throttle = 0.72; this.assist = true; this.protect = true; this.health = 100; this.landed = false;this.crash=null;this.sink=0;
     this.power = 1; this.reheatOk = true;   // engine limits a radio tasking can impose (a simulated engine caution)
     this.gear = 0; this.gearTarget = 0; this.bay = 0; this.bayT = 0; this.ramp = 0; this.rampT = 0;
-    // the chase camera stands farther back from a long airframe (a C-130J is 34 m long)
-    const L = Aircraft.length(def); this.chaseBack = 30 + Math.max(0, L - 19) * 1.6; this.chaseUp = 7.5 + Math.max(0, L - 19) * 0.45;
+    // the chase camera stands farther back from a big airframe (a C-130J is 34 m long, a B-2's wing 52 m across)
+    const L = Aircraft.size(def); this.chaseBack = 30 + Math.max(0, L - 19) * 1.6; this.chaseUp = 7.5 + Math.max(0, L - 19) * 0.45;
     this.p = pos.slice(); this.yaw = yaw; this.pitch = 0; this.bank = 0; this.speed = cfg.cruise; this.ab = 0;
     this.aoa = 0.03; this.rollT = -1; this.rollDir = 1;
     const b = basisYPR(yaw, 0, 0);
@@ -9182,11 +9588,19 @@ class Jet {
     this.hardInput = false; this.hard = 0;   // high-G (brake) turn: input and its smoothed amount
     this.rpm = [0.86, 0.86]; this.egt = [0.55, 0.55]; this.noz = 0; this.lever = 0.72;
     this.aero = new AeroModel(def.aero || AIRCRAFT.f16.aero);   // point-mass dynamics (085_aero.js)
+    this.sweep = this.aero.schedule(this.speed); if (this.aero.sweep) this.aero.setSweep(this.sweep);   // variable-sweep wings (B-1B)
     this.n = 1; this.thrust = this.aero.drag(this.speed, pos[1], 1).D; this.mach = 0; this.cl = 0; this.aoaT = 0.03;
   }
   get rolling() { return this.rollT >= 0; }
-  startRoll(dir) { if (this.rolling || this.def.category === 'transport') return false;   // no barrel rolls in a transport
+  startRoll(dir) { if (this.rolling || ['transport', 'bomber'].includes(this.def.category)) return false;   // no barrel rolls in a transport or a bomber
     this.rollT = 0; this.rollDir = dir || 1; return true; }
+  // The B-1B's wings follow a schedule of airspeed (spread for take-off and landing, back for speed), moving at about
+  // 4 degrees a second; parked or rolling slowly on the ground they are spread
+  _sweep(dt) {
+    const A = this.aero, s = this.grounded ? 0 : A.schedule(this.speed);
+    this.sweep = this.grounded && this.speed < 30 ? 0 : this.sweep + clamp(s - this.sweep, -0.08 * dt, 0.08 * dt);
+    A.setSweep(this.sweep);
+  }
   toWorld(l) { return [
     this.rp[0] + this.R[0] * l[0] + this.U[0] * l[1] + this.F[0] * l[2],
     this.rp[1] + this.R[1] * l[0] + this.U[1] * l[1] + this.F[1] * l[2],
@@ -9217,6 +9631,7 @@ class Jet {
   update(dt, cmd, boost, world) {
     const c = this.cfg;if(this.health<=0)return;
     const from=this.p.slice();
+    if (this.aero.sweep) this._sweep(dt);
     if (this.grounded) { this.groundStep(dt, cmd, boost, world); return; }
     this._frame();
     // high-G turn: held, the flight controls pull to the full available g (and the AoA limiter opens up);
@@ -9711,7 +10126,7 @@ class Helicopter extends Jet {
     if (this.assist) { lift = this.engine && this.nr > 0.95 && cmd.climb > 0.15; T = lift ? this.W * 1.05 : 0.05 * this.W; this.coll = T / (1.6 * this.W); }
     else { this.coll = clamp(this.throttle, 0, 1); T = this.coll * 1.6 * this.W * (rho / 1.225) * ige * this.nr * this.nr; lift = T > this.W * 1.02; }
     this._rotorSpeed(dt, R.need(T, rho, 0, 0, z, this.nr), Pav);
-    const rolling = this.engine && this.nr > 0.9;
+    const rolling = this.engine && this.nr > 0.9 && !R.skids;   // on skids (AH-1Z) it does not taxi: it hover-taxies
     const Vt = this.assist ? (rolling ? Math.min(this.speedCommand, 8) : 0) : (rolling && cmd.climb < -0.2 ? -cmd.climb * 6 : 0);
     let sp = Math.max(0, dot(this.v, [Math.sin(this.yaw), 0, -Math.cos(this.yaw)]));
     sp += clamp((Vt - sp) * 0.8, this.brakes ? -3 : -1.5, 1.2) * dt; if (this.brakes) sp = Math.max(0, sp - 3 * dt); sp = Math.max(0, sp);
@@ -10046,6 +10461,24 @@ const WEAPONS = {
     sources: [['TAURUS Systems KEPD 350E', 'https://taurus-systems.de/wp-content/uploads/2016/10/TAURUS_KEPD_350E-EN-Aug2014.pdf']],
     sim: { speed: 260, accel: 60, burn: 90, drag: 0, g: 6, life: 90, lockRange: 15000, cone: 1.0, lockTime: 0.4, blast: 60, damage: 480, crater: 2.4, charge: 110, smoke: 0, cruiseAlt: 45 },
     model: { len: 5.1, dia: 0.63, nose: 'blunt', wings: [0.45, 1.0, 0.25], tail: [0.4, 0.3], box: true },
+  },
+  'AGM-158': {
+    name: 'AGM-158 JASSM', kind: 'cruise', guidance: 'ins', label: 'JASSM',
+    published: [['Role', 'Stealthy stand-off cruise missile (Joint Air-to-Surface Standoff Missile)'], ['Range', 'More than 200 nmi (370 km); JASSM-ER more than 500 nmi (926 km)'],
+      ['Warhead', 'WDU-42/B, 1,000 lb penetrator'], ['Guidance', 'GPS/INS, imaging infrared terminal seeker'], ['Length', '14 ft (4.27 m)'], ['Weight', '2,250 lb (1,021 kg)'],
+      ['Carried by', 'B-1B (24), B-2A (16), B-52H (20: 8 inside, 12 on the wing pylons), F-15E, F-16']],
+    sources: [['Wikipedia: AGM-158 JASSM', 'https://en.wikipedia.org/wiki/AGM-158_JASSM'], ['U.S. Air Force B-1B Lancer fact sheet (24 JASSM)', 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104500/b-1b-lancer/']],
+    // AFX-757 fill of the 1,000 lb penetrator: about 240 lb (109 kg); cruise and seeker figures as for the KEPD 350
+    sim: { speed: 260, accel: 60, burn: 90, drag: 0, g: 6, life: 90, lockRange: 15000, cone: 1.0, lockTime: 0.4, blast: 60, damage: 480, crater: 2.4, charge: 109, smoke: 0, cruiseAlt: 45 },
+    model: { len: 4.27, dia: 0.55, nose: 'blunt', wings: [0.5, 1.2, 0.22], tail: [0.35, 0.25], box: true },
+  },
+  'GBU-57': {
+    name: 'GBU-57A/B Massive Ordnance Penetrator', kind: 'bomb', guidance: 'gps', label: 'MOP',
+    published: [['Role', 'GPS-guided deep-penetrating bomb, 30,000 lb class, against buried and hardened targets'], ['Length', '20.5 ft (6.2 m)'], ['Diameter', '31.5 in (0.80 m)'],
+      ['Explosive', 'About 5,300 lb (2,423 kg)'], ['Carried by', 'B-2A only: two, one in each weapons bay']],
+    sources: [['Wikipedia: GBU-57A/B MOP', 'https://en.wikipedia.org/wiki/GBU-57A/B_MOP'], ['U.S. Air Force B-2 Spirit fact sheet', 'https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104482/b-2-spirit/']],
+    sim: { speed: 0, accel: 0, burn: 0, drag: 0.00002, g: 2, life: 70, lockRange: 14000, cone: 0.9, lockTime: 0.5, blast: 90, damage: 1400, crater: 4.5, charge: 2423, smoke: 0 },
+    model: { len: 6.2, dia: 0.8, nose: 'blunt', tail: [0.6, 0.6], bomb: true },
   },
 };
 // Surface-to-air missiles of the air defence units around Seoul (MilitarySites). The published figures are the real
@@ -11445,7 +11878,7 @@ class CombatSystem extends GameSystem {
     if(!a.ground)g.impacts.addWreck(j.p,j.vel);   // shot down: the burning wreck falls and craters where it lands
     if (a === g.jet) this.message('AIRCRAFT LOST');
     else if (a.team === 'enemy') { if(credit) this.kills++; this.message(a.id+' DESTROYED'); }
-    else if (!a.groundUnit) { this.friendlyLost++; this.message('FRIENDLY LOST'); }   // the ground battle keeps its own losses
+    else if (!a.ground) { this.friendlyLost++; this.message('FRIENDLY LOST'); }   // ground forces and fixed defence keep their own losses
     if (a === this.target) { this.target = null; this.lock=0; }
   }
   traceProjectile(from,to,owner='player') {
@@ -11500,6 +11933,7 @@ class CombatSystem extends GameSystem {
     const g = this.g, dmg = (GUN.calibre[b.cal] || GUN.calibre[20]).air * b.n;
     if (b.owner === 'enemy' && a === g.jet) g.bus.emit('player:hit', { by: 'gun' });
     if (b.owner === 'enemy') { if (!(a === g.jet && this.shielded)) this.damage(a, dmg * (this.skill || SKILLS.normal).gunDamage, false); }
+    else if (b.owner === 'sam') { this.damage(a,dmg,false,'gun'); if(a.health<=0)g.sites?.splash(b.jet.site,a); }
     else { this.hits++; this.damage(a, dmg, true, 'gun'); }
   }
   // Pursuit curve for a bandit chasing its victim: lag to avoid an overshoot, lead for a gun shot,
@@ -11550,10 +11984,10 @@ class CombatSystem extends GameSystem {
           // a missile closing on it: a break turn across it and the dispensers
           if(g.missiles.flying.some(m=>m.track===a&&m.owner!=='friendly'&&vlen(sub(m.p,n.p))<1300)){a.state='EVADE';dest=madd(n.p,basisYPR(n.yaw+1.5,0,0).F,1000);dest[1]=n.p[1];if(a.flare<=0){a.flare=9;a.salvo={left:4,t:0,side:1};}}
         } else if(this.command==='break')dest=madd(j.p,basisYPR(j.yaw+(this.entities.indexOf(a)%2?1:-1),0,0).F,900);
-        else { const i=this.entities.filter(e=>e.team==='friendly'&&!e.groundUnit).indexOf(a); dest=CombatSystem.slotAim(a,j,(i%2?1:-1)*(70+35*i),-100-40*i);turnLimit=Math.max(turnLimit,1);slotted=true; }
+        else { const i=this.entities.filter(e=>e.team==='friendly'&&!e.ground).indexOf(a); dest=CombatSystem.slotAim(a,j,(i%2?1:-1)*(70+35*i),-100-40*i);turnLimit=Math.max(turnLimit,1);slotted=true; }
         if(!slotted)n.cfg.cruise=clamp(j.speed+(vlen(sub(dest,n.p))-120)*0.2,75,n.cfg.maxSpeed);
       } else if(!a.exit&&!a.route) {
-        const candidates=[j,...this.entities.filter(e=>e.team==='friendly'&&e.health>0&&!e.groundUnit)];
+        const candidates=[j,...this.entities.filter(e=>e.team==='friendly'&&e.health>0&&!e.ground)];
         const victim=candidates.reduce((best,e)=>vlen(sub((e.jet||e).p,n.p))<vlen(sub((best.jet||best).p,n.p))?e:best,j),v=victim.jet||victim;
         const d=sub(v.p,n.p),dist=vlen(d),threat=g.missiles.flying.some(m=>m.track===a&&vlen(sub(m.p,n.p))<1300);
         // radar warning: the player's radar lock (an infrared seeker is passive and gives none) spikes the bandit's
@@ -11633,7 +12067,9 @@ class CombatSystem extends GameSystem {
   static slotAim(a, L, side, back, up = 0) {
     const n = a.jet, slot = add(L.p, add(mul(L.bR, side), add(mul(L.bF, back), [0, up, 0])));
     const gap = sub(slot, n.p), along = dot(gap, L.bF), lead = clamp(vlen(gap) / Math.max(n.speed, 50), 0.3, 1.2);   // look ahead at most 1.2 s: further out, a turning leader's tangent leaves its path
-    n.cfg.cruise = clamp(L.speed + clamp(along * 0.3, -45, 60), Math.max(60, n.cfg.minSpeed), n.cfg.maxSpeed);
+    // closing speed: a heavy aircraft (2-3 g) closes slower, or its turns grow too wide to cut inside the leader's
+    const k = clamp(n.cfg.gMax / 6, 0.4, 1);
+    n.cfg.cruise = clamp(L.speed + clamp(along * 0.3, -45 * k, 60 * k), Math.max(60, n.cfg.minSpeed), n.cfg.maxSpeed);
     a.state = 'FORMATION'; a.leaderJet = L;
     return madd(slot, L.bF, L.speed * lead);
   }
@@ -11761,8 +12197,10 @@ class ApproachPlan {
     return s < -900 && Math.cos(wrapA(yaw - this.hdg)) > 0.55 && Math.abs(p[2] - this.z) < 200 - 0.5 * s && high < 80 + 0.07 * Math.max(0, -toIF);
   }
   // the points from here to touchdown, and the index of the intercept point (from there on: approach speed, gear down)
-  route(p, yaw, v = 0, vp = 0) {
-    const e = Math.max(0, v * v - vp * vp) / 19.62, FIN = 1650, R = 600, IF = this.at(FIN, 5), FIX = this.at(1100), AIM = [this.aim, this.h, this.z];
+  // heavy: a transport or a bomber (g limit under 4) flies its base turn at about 40 degrees of bank, wider at its
+  // pattern speed (a B-52 about 840 m) than the 600 m a fighter turns at 50 degrees
+  route(p, yaw, v = 0, vp = 0, heavy = false) {
+    const e = Math.max(0, v * v - vp * vp) / 19.62, FIN = 1650, R = heavy ? Math.max(600, vp * vp / (9.81 * Math.tan(40 * DEG))) : 600, IF = this.at(FIN, 5), FIX = this.at(1100), AIM = [this.aim, this.h, this.z];
     const inMap = q => q[0] > 800 && q[0] < CFG.world.TILE - 800;
     // straight in: down to near the slope first, then slow down in almost level flight to the intercept point
     if (this.straightIn(p, yaw, e)) { const ahead = [this.at(2900, 40), IF, FIX, AIM].filter(q => inMap(q) && this.s(q[0]) > this.s(p[0]) + 150); return { pts: ahead, final: Math.max(0, ahead.length - 3) }; }
@@ -11815,7 +12253,7 @@ class FlightOperations extends GameSystem {
     this.g.combat.message(this.phase==='TAXI'?'TAXI GUIDE - '+this.g.key('engine')+' START ENGINE':'RECOVERY GUIDE - RUNWAY '+this.approach.name);
     this.g.auto=false;this.g.ui.autopilot(false);
   }
-  plan(approach) { this.orbited=false; const j=this.g.jet,r=approach.route(j.p,j.yaw,j.speed,1.15*(j.cfg.approach??j.cfg.takeoff*1.05));this.approach=approach;this.route=r.pts;this.finalAt=r.final;this.index=0;this.phase='RETURN';this.parkRoute=undefined; }
+  plan(approach) { this.orbited=false; const j=this.g.jet,r=approach.route(j.p,j.yaw,j.speed,1.15*(j.cfg.approach??j.cfg.takeoff*1.05),j.cfg.gMax<4&&!j.def.rotor);this.approach=approach;this.route=r.pts;this.finalAt=r.final;this.index=0;this.phase='RETURN';this.parkRoute=undefined; }
   command(dt,cmd) {
     const g=this.g,j=g.jet,c=g.controls;
     j.throttle=clamp(j.throttle+dt*0.28*((c.throttleUp?1:0)-(c.throttleDown?1:0)),0,1);j.brakes=c.brakes;
@@ -11916,12 +12354,8 @@ class FlightOperations extends GameSystem {
 }
 // =====================================================================
 // MILITARY SITES — what the compounds around Seoul (SEOUL_BASES in the world generator) do in the game
-//  - Air defence: a unit that fields a surface-to-air missile holds a missile engagement zone (MEZ): the weapon's
-//    sim.mez around the site on this map, up to sim.ceiling. An enemy aircraft inside it is engaged, one missile per
-//    site every sim.reload seconds, never two at the same bandit; the player and friendly aircraft are never
-//    targets (IFF), and the kills are the unit's, not the player's. Dragging bandits into a friendly MEZ works.
-//    Cheongung (M-SAM): the Air Force missile defence brigade; SM-2: the fleet base's destroyer; Chiron: the CDC,
-//    the 56th Division and the Marine division.
+//  - Air defence: SeoulAirDefence owns detection, tracking, finite ammunition and destructible radar / launchers.
+//    This facade exposes its engagement circles to the map and credits its kills separately from the player's.
 //  - Airfields: Seoul Air Base takes a landing like home (Runways); stopped there the jet is refuelled, rearmed and
 //    repaired (FlightOperations).
 //  - Combat search and rescue: after an ejection the nearest special forces or army aviation unit sends a rescue
@@ -11956,35 +12390,13 @@ class MilitarySites extends GameSystem {
     g.bus.on('impact', e => { if (e.collapse && e.p) this._friendlyFire(e.p); });
     g.bus.on('eject:canopy', () => this._csar(g));                               // the game's systems rest during an ejection
   }
-  get airDefence() { return this.sites.filter(s => s.weapon); }
+  get airDefence() { const n=this.g.seoulDefence;return n?.built?n.batteries.map(b=>({x:b.radar.p[0],z:b.radar.p[2],spec:b.spec,label:b.label})):this.sites.filter(s=>s.weapon); }
   reset() { for (const s of this.sites) s.reset(); this.g.ejection.rescue = null; }
   update(dt, g) {
-    for (const s of this.sites) { s.ffClock = Math.max(0, s.ffClock - dt); if (s.weapon) this._defend(s, dt, g); }
-  }
-  // one site's air defence: pick the nearest enemy inside the MEZ that no SAM is already chasing, and fire
-  _defend(s, dt, g) {
-    s.cool -= dt;
-    if (s.cool > 0 || g.state !== 'play') return;
-    const S = s.spec.sim, w = g.world, j = g.jet, x = s.lx, z = s.lz;
-    const y = Math.max(w.surface(x, z), 0) + (s.kind === 'naval' ? 12 : 4), from = [x, y, z];
-    let best = null, bestD = Infinity;
-    for (const a of g.combat.entities) {
-      if (a.team !== 'enemy' || a.health <= 0 || a.ground) continue;
-      const p = a.jet.p, dh = Math.hypot(p[0] - x, p[2] - z);
-      if (dh > S.mez || p[1] > S.ceiling || p[1] - w.surface(p[0], p[2]) < 30) continue;
-      if (g.missiles.flying.some(m => m.owner === 'sam' && m.track === a)) continue;
-      if (terrainHit(w, from, p)) continue;                                   // the site's radar or seeker has to see it
-      if (dh < bestD) { bestD = dh; best = a; }
-    }
-    if (!best) { s.cool = 0.5; return; }
-    const t = best.jet.p, up = norm(add(norm(sub(t, from)), [0, 1.2, 0]));
-    g.missiles.flying.push({ id: s.weapon, w: s.spec, p: from, v: mul(up, 45), F: up, age: CFG.missile.drop, target: t.slice(), track: best, owner: 'sam', site: s.label, smoke: 0 });
-    s.cool = S.reload;
-    g.waves.add(from, { W: 0.6 }, g.time, true);                              // the booster's roar reaches the listener at the speed of sound
-    g.combat.message(`${s.label} ${s.spec.label} LAUNCH`);
+    for (const s of this.sites) s.ffClock = Math.max(0, s.ffClock - dt); // SeoulAirDefence owns all launches.
   }
   // credited by CombatSystem when a SAM brings an aircraft down
-  splash(label, a) { const s = this.sites.find(x => x.label === label); if (s) s.kills++; this.g.combat.message(`SPLASH ${a.id} - ${label}`); }
+  splash(label, a) { const s = this.sites.find(x => x.label === label); if (s) s.kills++; if(this.g.seoulDefence)this.g.seoulDefence.kills++; this.g.combat.message(`SPLASH ${a.id} - ${label}`); }
   _friendlyFire(p) {
     for (const s of this.sites) if (s.inside(p) && !s.ffClock) { s.ffClock = 10; this.g.combat.message('FRIENDLY FIRE - ' + s.label); this.g.combat.friendlyFire = (this.g.combat.friendlyFire || 0) + 1; }
   }
@@ -12487,7 +12899,8 @@ const GUN = {
   span: 10,         // m: a fighter's wingspan, for the pipper's on-target test
   tail: 38,         // m: drawn length of a tracer (rounds fly about 40 m apart, so the streak reads as a line)
   spinUp: 0.3,      // s for the barrels to reach full rate
-  calibre: { 20: { air: 2.5, ground: 3.7, k: 0.00038 }, 23: { air: 3.5, ground: 5.2, k: 0.00033 }, 25: { air: 5, ground: 7.3, k: 0.00028 }, 30: { air: 7, ground: 12, k: 0.0006 } },   // 30: the AH-64's 30x113 mm (M789 HEDP)   // damage per real round, drag constant (23: the ZSU-23-4's 23x152 mm)
+  calibre: { 20: { air: 2.5, ground: 3.7, k: 0.00038 }, 23: { air: 3.5, ground: 5.2, k: 0.00033 }, 25: { air: 5, ground: 7.3, k: 0.00028 }, 30: { air: 7, ground: 12, k: 0.0006 },
+    '30x173': { air: 12, ground: 30, k: 0.00022 } },   // '30x173': the A-10's GAU-8/A (PGU-14/B armour-piercing incendiary, 425 g, 1,010 m/s)   // 30: the AH-64's 30x113 mm (M789 HEDP)   // damage per real round, drag constant (23: the ZSU-23-4's 23x152 mm)
   rho: h => Math.exp(-Math.max(0, h) / 8500),   // air density relative to sea level
   // distance flown along the path after t seconds from speed V0 (drag only), and the time to fly distance s
   dist: (t, V0, k) => Math.log(1 + k * V0 * t) / k,
@@ -12622,7 +13035,7 @@ class GunSystem extends GameSystem {
 // from buildings, and sparks, metal fragments and a puff of smoke from an aircraft.
 const GunImpact = {
   burst(g, hit, b) {
-    const P = g.particles, p = hit.p, big = b.cal >= 25 ? 1.3 : 1, n = Math.min(3, Math.round(b.n / 2)) || 1;
+    const P = g.particles, p = hit.p, big = parseFloat(b.cal) >= 25 ? 1.3 : 1, n = Math.min(3, Math.round(b.n / 2)) || 1;
     const cam = g.rig.cam?.p || g.jet.p, near = vlen(sub(p, cam)), vis = clamp(near / 400, 1, 5);   // keep far hits readable
     P.spawn(p[0], p[1] + 0.3, p[2], 0, 1, 0, 0.08, 2.4 * big * vis, 4.6 * big * vis, RAMP.FLASH, SHAPE.DISC);               // HEI detonation
     P.spawn(p[0], p[1] + 0.5, p[2], rnd(-1, 1), rnd(2, 4), rnd(-1, 1), rnd(0.22, 0.38), 2 * big * vis, 4.2 * big * vis, RAMP.BLAZE, SHAPE.DISC, 2, -2, 1, RAMP.DARK);
@@ -13014,7 +13427,7 @@ class RadioTasking {
 
 // ---------------------------------------------------------------- COMMON
 class GateCourse extends RadioTasking {
-  static id = 'course'; static roles = ['fighter', 'trainer']; static rarity = 'common'; static weight = 1.2;
+  static id = 'course'; static roles = ['fighter', 'trainer', 'attack']; static rarity = 'common'; static weight = 1.2;
   static eligible(ctx) { return ctx.fuel > 0.3 && ctx.weather !== 'rain'; }
   constructor(d, params) {
     super(d, params);
@@ -13072,7 +13485,7 @@ class GateCourse extends RadioTasking {
 }
 
 class RoutinePatrol extends RadioTasking {
-  static id = 'patrol'; static roles = ['fighter', 'trainer', 'transport']; static rarity = 'common'; static weight = 1;
+  static id = 'patrol'; static roles = ['fighter', 'trainer', 'transport', 'attack', 'bomber']; static rarity = 'common'; static weight = 1;
   static eligible(ctx) { return ctx.fuel > 0.25; }
   constructor(d, params) {
     super(d, params);
@@ -13102,7 +13515,7 @@ class RoutinePatrol extends RadioTasking {
 }
 
 class FormationInvite extends RadioTasking {
-  static id = 'formation'; static roles = ['fighter', 'trainer', 'transport']; static rarity = 'common'; static weight = 1.1;
+  static id = 'formation'; static roles = ['fighter', 'trainer', 'transport', 'attack', 'bomber']; static rarity = 'common'; static weight = 1.1;
   static eligible(ctx) { return ctx.fuel > 0.3 && ctx.weather !== 'rain' && ctx.nearby < 2; }
   constructor(d, params) {
     super(d, params);
@@ -13223,7 +13636,7 @@ class UnknownContact extends RadioTasking {
 }
 
 class WeatherFront extends RadioTasking {
-  static id = 'weather'; static roles = ['fighter', 'trainer', 'transport']; static rarity = 'uncommon'; static weight = 0.9;
+  static id = 'weather'; static roles = ['fighter', 'trainer', 'transport', 'attack', 'bomber']; static rarity = 'uncommon'; static weight = 0.9;
   static eligible(ctx) { return !['rain', 'heavy'].includes(ctx.weather) && ctx.weatherSetting !== 'rain'; }
   constructor(d, params) { super(d, params); this.field = Airfields.nearest(this.g.jet.p, this.g.world); this.k = 0; }
   brief() {
@@ -13246,7 +13659,7 @@ class WeatherFront extends RadioTasking {
 }
 
 class WingmanEscort extends RadioTasking {
-  static id = 'wingman'; static roles = ['fighter', 'trainer']; static rarity = 'uncommon'; static weight = 1;
+  static id = 'wingman'; static roles = ['fighter', 'trainer', 'attack']; static rarity = 'uncommon'; static weight = 1;
   static eligible(ctx) { return ctx.fuel > 0.25; }
   constructor(d, params) { super(d, params); this.field = Airfields.nearest(this.g.jet.p, this.g.world); this.near = 0; }
   brief() {
@@ -13415,7 +13828,7 @@ class BaseAlert extends RadioTasking {
 }
 
 class EngineCaution extends RadioTasking {
-  static id = 'fault'; static roles = ['fighter', 'trainer', 'transport']; static rarity = 'rare'; static weight = 1;
+  static id = 'fault'; static roles = ['fighter', 'trainer', 'transport', 'attack', 'bomber']; static rarity = 'rare'; static weight = 1;
   static eligible(ctx) { return ctx.fuel > 0.2; }
   constructor(d, params) { super(d, params); this.real = this.g.jet.health < 60; this.field = Airfields.nearest(this.g.jet.p, this.g.world); }
   brief() {
@@ -13619,7 +14032,7 @@ class MissionDirector extends GameSystem {
       aircraft: g.aircraftId, category: Aircraft.category(j.def), cargo: g.cargo?.loads ?? 0, health: j.health, fuel: this.fuel.level, time: g.env.timeId, night: g.env.night,
       weather: g.env.weatherNow, weatherSetting: g.env.weatherId, airborne: !j.grounded, agl: j.p[1] - w.surface(j.p[0], j.p[2]), speed: j.speed,
       // aircraft only: the western ground battle (GroundForceSystem) goes on in the background and never blocks a tasking
-      phase: g.ops.phase, nearby: g.combat.entities.filter(a => a.health > 0 && !a.groundUnit && vlen(sub(a.jet.p, j.p)) < 8000).length,
+      phase: g.ops.phase, nearby: g.combat.entities.filter(a => a.health > 0 && !a.ground && vlen(sub(a.jet.p, j.p)) < 8000).length,
       enemies: g.combat.enemies.filter(a => !a.groundUnit).length, active: !!this.event, history: this.history, zone: w.airspace(j.p[0], j.p[2])?.id,
       ground: GroundTasking.context(g),   // free flight's western battle, when it runs (ground_taskings.js)
     };
@@ -14140,20 +14553,21 @@ class SeohanAlert extends GameSystem {
       g.director?.radio.say('base', 'SEOHAN CONTROL. HANUL flight, scramble, scramble. Raid inbound from the west.', true);
     });
   }
-  reset() { this.off = false; this.up = []; this.pending = 0; this.quiet = 0; this.serial = 0; this.seen = new Set(); this.home = new Departures(this.g); }
+  reset() { this.off = false; this.up = []; this.pending = 0; this.quiet = 0; this.gap = 0; this.serial = 0; this.seen = new Set(); this.home = new Departures(this.g); }
   // on watch in free flight, and in an operation that stands the alert line up (RaidDefenceOp: alertLine)
   get on() { const s = this.g.session; return !this.off && !!s && (s.mode === 'free' || !!s.op?.constructor.alertLine); }
   // Melbourne's aircraft over the Korean side of the median line (not one holding its CAP, not one going home)
   intruders() { const g = this.g; return g.combat.entities.filter(e => e.maf && e.team === 'enemy' && e.health > 0 && !e.standby && !e.exit && AirWar.past(g, e.jet.p) > 0); }
-  // the alert jets on hand: two, or one when the battlefield is short of aircraft (battlefield.js)
-  get jets() { return Math.min(2, this.g.battlefield?.data?.aircraft ?? 2); }
+  // The saved reserve supports the same four-aircraft alert line as Melbourne; launch a pair at a time.
+  get capacity() { return Math.min(QuickReactionAlert.MAX_UP, this.g.battlefield?.data?.aircraft ?? 4); }
+  get jets() { return Math.min(2, Math.max(0,this.capacity-this.up.filter(a=>a.health>0&&!a.exit).length)); }
   _launch(toward) {
     const g = this.g, r = AirWar.seohan(), n = this.jets;
     if (n <= 0) { g.director?.radio.say('base', 'SEOHAN CONTROL. No alert aircraft available.', true); return; }
     const T = [r.x, 0, r.z], hdg = dot([Math.sin(r.hdg), 0, -Math.cos(r.hdg)], sub(toward, T)) >= 0 ? r.hdg : r.hdg + Math.PI;
     for (let k = 0; k < n; k++) {
       const a = g.combat.spawn('friendly', AirWar.climbOut(g, { x: r.x, z: r.z, hdg }, k), 'kf21');
-      Object.assign(a, { id: `HANUL ${++this.serial}`, engage: true, alert: true, bvr: QuickReactionAlert.BVR, rounds: 4 }); a.jet.yaw = hdg;
+      Object.assign(a, { id: `HANUL ${++this.serial}`, engage: true, alert: true, bvr: QuickReactionAlert.BVR, rounds: 6 }); a.jet.yaw = hdg;
       this.up.push(a);
     }
     g.director?.radio.say('hanul', `HANUL flight, airborne with ${n > 1 ? 'two' : 'one'}. Committing on the bandits.`, true);
@@ -14171,10 +14585,19 @@ class SeohanAlert extends GameSystem {
       g.director?.radio.say('watch', `ALL STATIONS, WATCHTOWER. ${n > 1 ? `${n} Melbourne aircraft` : 'Melbourne aircraft'} across the median line, bearing ${AirWar.brg([r.x, 0, r.z], bad[0].jet.p)} from Seohan, hostile. Seohan, scramble the alert pair.`, true);
       this.pending = SeohanAlert.DELAY; this.toward = bad[0].jet.p.slice();
     }
+    if(!bad.length&&!g.raids?.raid&&!g.session?.op?.raiding){this.pending=0;this.gap=0;}
     if (this.pending > 0 && (this.pending -= dt) <= 0) { this.pending = 0; this._launch(this.toward); }
+    // The threat persists: bring up the reserve pair, and replace losses while aircraft remain available.
+    if(bad.length && !this.pending && this.jets>0) {
+      if((this.gap+=dt)>QuickReactionAlert.NEXT[0]) {
+        this.gap=0;this.pending=QuickReactionAlert.NEXT[1];this.toward=bad[0].jet.p.slice();
+        g.director?.radio.say('base','SEOHAN CONTROL. Threat remains. Next HANUL pair, scramble.',true);
+      }
+    } else this.gap=0;
     if (!this.up.length) return;
     // no farther than the pursuit limit into the Melbourne ADIZ (its CAP and missile belt): back to Seohan
     const r = AirWar.seohan();
+    for(const a of this.up)if(a.rounds<=0&&!a.exit)this.home.send(a,[r.x,AirWar.ground(g,r.x,r.z)+600,r.z]);
     for (const a of this.up) if (AirWar.past(g, a.jet.p) < -AirWar.PURSUIT) this.home.send(a, [r.x, AirWar.ground(g, r.x, r.z) + 600, r.z]);
     this.quiet = bad.length || g.raids?.raid || g.session?.op?.raiding ? 0 : this.quiet + dt;
     if (this.quiet > SeohanAlert.HOME) {
@@ -14426,7 +14849,7 @@ class DefenceElement {
   constructor(net, site) { this.net = net; this.site = site; this.label = site.label; this.units = []; this.state = 'OFF'; this.think = Math.random() * 0.25; }
   unit(role, xz, health, armor) {
     const w = this.net.g.world, p = [xz[0], Math.max(0, w.surface(xz[0], xz[1])) + DefenceUnit.HEIGHT[role], xz[1]];
-    const u = new DefenceUnit(this.site, role, p, health, armor); this.units.push(u); return u;
+    const u = new DefenceUnit(this.site, role, p, health, armor); u.team = this.net.side || 'enemy'; this.units.push(u); return u;
   }
   update() {}
   threat() { return null; }   // what the radar warning receiver hears from it: { p, sym, level } (0 search, 1 lock, 2 launch)
@@ -14448,7 +14871,7 @@ class SamBattery extends DefenceElement {
   static SYSTEM = { long: 'SA-10', medium: 'SA-11', short: 'SA-15' };
   constructor(net, site, d) {
     super(net, site);
-    this.weapon = SamBattery.SYSTEM[site.ad] || 'SA-11'; this.spec = weaponSpec(this.weapon); this.S = this.spec.sim;
+    this.weapon = site.weapon || SamBattery.SYSTEM[site.ad] || 'SA-11'; this.spec = net.batterySpec?.(site) || weaponSpec(this.weapon); this.S = this.spec.sim;
     this.radar = this.unit('radar', d.radar, 140, 1);
     this.launchers = d.launchers.map(q => this.unit('launcher', q, 90, 0.7));
     this.ammo = this.S.rounds; this.cool = 3 + Math.random() * 3; this.trackT = 0; this.silentT = 0; this.target = null; this.guiding = [];
@@ -14475,7 +14898,7 @@ class SamBattery extends DefenceElement {
     const ready = this.launchers.filter(u => u.alive);
     if (this.trackT >= S.track && this.cool <= 0 && this.ammo > 0 && ready.length && !this.guiding.some(m => m.track === t)) {
       const L = ready[Math.floor(Math.random() * ready.length)], from = add(L.p, [0, 2, 0]), tp = net.pos(t), up = norm(add(norm(sub(tp, from)), [0, 1.2, 0]));
-      const m = { id: this.weapon, w: this.spec, p: from, v: mul(up, 45), F: up, age: CFG.missile.drop, target: tp.slice(), track: t, owner: 'enemy', site: this.label, smoke: 0 };
+      const m = { id: this.weapon, w: this.spec, p: from, v: mul(up, 45), F: up, age: CFG.missile.drop, target: tp.slice(), track: t, owner: net.missileOwner || 'enemy', site: this.label, smoke: 0 };
       g.missiles.flying.push(m); this.guiding.push(m); this.ammo--; this.cool = S.reload;
       g.waves.add(from, { W: 0.6 }, g.time, true);
       net.launched(this, t);
@@ -14491,7 +14914,7 @@ class SamBattery extends DefenceElement {
 // a ZSU-23-4: radar-laid four-barrel 23 mm bursts at the lead point (through the game's gun system)
 class AaaGun extends DefenceElement {
   constructor(net, site, xz) {
-    super(net, site); this.spec = AAA['ZSU-23-4']; this.S = this.spec.sim;
+    super(net, site); this.spec = net.gunSpec || AAA['ZSU-23-4']; this.S = this.spec.sim;
     this.gun = this.unit('gun', xz, 70, 0.6);
     const p = this.gun.p;
     this.mount = { p, vel: [0, 0, 0], F: [0, 0, -1], R: [1, 0, 0], U: [0, 1, 0], def: { weapons: { gunRate: this.S.rate / 60, calibre: 23, muzzle: this.S.muzzle, cannonPos: [0, 1, 1.5] } },
@@ -14500,7 +14923,7 @@ class AaaGun extends DefenceElement {
   }
   update(dt, g, net) {
     const S = this.S, G = this.gun;
-    if (!G.alive) { G.on = false; g.guns.trigger(this.mount, 'enemy', false, dt); return; }
+    if (!G.alive) { G.on = false; g.guns.trigger(this.mount, net.missileOwner || 'enemy', false, dt); return; }
     if ((this.think -= dt) <= 0) { this.think = 0.25; this.seen = net.pick(G.p, S); }
     const t = this.seen && net.alive(this.seen) ? this.seen : null;
     G.on = !!t; this.burst -= dt; this.rest -= dt;
@@ -14514,7 +14937,7 @@ class AaaGun extends DefenceElement {
       if (this.trackT > S.track && this.rest <= 0 && this.burst <= 0) { this.burst = S.burst; this.rest = S.burst + S.rest * (0.8 + Math.random() * 0.4); }
       held = this.burst > 0;
     }
-    g.guns.trigger(this.mount, 'enemy', held, dt, Infinity, S.spread);
+    g.guns.trigger(this.mount, net.missileOwner || 'enemy', held, dt, Infinity, S.spread);
     this.state = held ? 'FIRING' : t ? 'TRACK' : 'READY';
   }
   threat() { return this.gun.emitting ? { p: this.gun.p, sym: 'A', level: this.burst > 0 && this.target === this.net.g.jet ? 2 : this.target === this.net.g.jet ? 1 : 0, unit: this.gun } : null; }
@@ -14522,14 +14945,14 @@ class AaaGun extends DefenceElement {
 
 // an SA-18 team: an infrared missile, two rounds, no warning (a passive seeker: nothing for the receiver to hear)
 class ManpadsTeam extends DefenceElement {
-  constructor(net, site, xz) { super(net, site); this.spec = weaponSpec('SA-18'); this.S = this.spec.sim; this.team = this.unit('team', xz, 30, 1.2); this.ammo = this.S.rounds; this.cool = 2 + Math.random() * 6; }
+  constructor(net, site, xz) { super(net, site); this.weapon = net.teamWeapon || 'SA-18'; this.spec = net.teamSpec || weaponSpec(this.weapon); this.S = this.spec.sim; this.team = this.unit('team', xz, 30, 1.2); this.ammo = this.S.rounds; this.cool = 2 + Math.random() * 6; }
   update(dt, g, net) {
     const S = this.S, T = this.team; this.cool -= dt;
     if (!T.alive || this.ammo <= 0 || this.cool > 0) return;
     if ((this.think -= dt) > 0) return; this.think = 0.4;
     const t = net.pick(T.p, S); if (!t) return;
     const from = add(T.p, [0, 1.5, 0]), tp = net.pos(t), up = norm(add(norm(sub(tp, from)), [0, 0.5, 0]));
-    g.missiles.flying.push({ id: 'SA-18', w: this.spec, p: from, v: mul(up, 60), F: up, age: CFG.missile.drop, target: tp.slice(), track: t, owner: 'enemy', site: this.label, smoke: 0 });
+    g.missiles.flying.push({ id: this.weapon, w: this.spec, p: from, v: mul(up, 60), F: up, age: CFG.missile.drop, target: tp.slice(), track: t, owner: net.missileOwner || 'enemy', site: this.label, smoke: 0 });
     this.ammo--; this.cool = S.reload; this.state = 'FIRED';
     net.launched(this, t);
   }
@@ -14540,6 +14963,7 @@ class AirDefenceNetwork extends GameSystem {
   reset() { this.elements = []; this.built = false; this.ewr = null; this.log = []; }
   // from the hostile regions' sites, once their data has been generated (a new flight's combat list is fresh)
   build() {
+    if (this.built) return;
     const g = this.g; if (!g.world.regions.some(r => r.hostile)) { this.built = true; return; }
     if (g.world.regions.some(r => r.hostile && !r.data)) return;
     for (const r of g.world.regions) {
@@ -14593,6 +15017,77 @@ class AirDefenceNetwork extends GameSystem {
   launched(e, t) { this.log.push({ site: e.label, weapon: e.spec.label || e.weapon, at: this.g.time, target: t === this.g.jet ? 'player' : t.id }); if (this.log.length > 40) this.log.shift(); }
   // what the radar warning receiver hears: every emitting radar's symbol and how hard it is looking at the player
   threats() { return this.elements.map(e => e.threat()).filter(Boolean); }
+}
+// Seoul's wartime network uses the same track / finite magazine / radar-loss rules as Melbourne.
+// Engagement profiles are game balance presets, not claimed performance of real Korean deployments.
+class SeoulAirDefence extends AirDefenceNetwork {
+  constructor(g) {
+    super(g); this.side='friendly'; this.missileOwner='sam'; this.teamWeapon='Chiron';
+    this.teamSpec={...weaponSpec('Chiron'),sim:{...weaponSpec('Chiron').sim,floor:10,track:1.5,reload:20,rounds:2}};
+    this.gunSpec={...AAA['ZSU-23-4'],label:'SEOUL AAA',name:'Seoul point-defence gun',side:'friendly'};
+  }
+  reset() { super.reset(); this.off=false; this.picture=false; this.contacts=[]; this.kills=0; }
+  batterySpec(site) {
+    const base=weaponSpec(site.weapon), peer=weaponSpec(SamBattery.SYSTEM[site.ad]).sim, sim={...base.sim};
+    for(const key of ['mez','ceiling','floor','track','reload','rounds','lockRange'])sim[key]=peer[key];
+    return {...base,sim};
+  }
+  build() {
+    if(this.built)return;
+    const g=this.g, data=g.world.data.airDefence;
+    if(!data)return;
+    for(const s of data) {
+      if(s.kind==='ewr')this.elements.push(this.ewr=new EarlyWarningRadar(this,s,s.radar));
+      else this.elements.push(new SamBattery(this,s,s));
+      for(const q of s.guns)this.elements.push(new AaaGun(this,s,q));
+      for(const q of s.teams)this.elements.push(new ManpadsTeam(this,s,q));
+      for(const e of this.elements.filter(e=>e.site===s&&e instanceof AaaGun)) {
+        e.mount.site=s.label;e.mount.def.weapons.cannonPos=[0,2,4]; // clear the rendered turret
+      }
+      const parts=this.elements.filter(e=>e.site===s).flatMap(e=>e.units), available=s.units.slice();
+      for(const u of parts) {
+        const i=available.findIndex(d=>d.role===u.role&&Math.hypot(d.x-u.p[0],d.z-u.p[2])<1);
+        if(i<0)throw new Error('Missing Seoul defence model '+u.id);
+        const d=available.splice(i,1)[0];
+        u.parts=g.structures.items.slice(d.first,d.first+d.count);
+        if(u.role==='gun')u.id=s.label+' AAA';
+        if(u.role==='team')u.id=s.label+' CHIRON TEAM';
+      }
+    }
+    g.combat.entities.push(...this.units);this.built=true;
+  }
+  targets() { return this.g.combat.entities.filter(t=>t.team==='enemy'&&t.health>0&&!t.ground&&!t.jet.grounded); }
+  update(dt,g) {
+    if(!this.built)this.build();
+    if(this.off||g.state!=='play')return;
+    // A bomb striking the rendered vehicle disables the logical unit, and vice versa.
+    for(const u of this.units) {
+      if(u.alive&&u.parts.some(b=>b.dead))g.combat.damage(u,1e5,false,'bomb');
+      if(!u.alive)for(const b of u.parts)if(!b.dead)g.structures.damage(b,1e5,u.p);
+    }
+    this.contacts=this.targets().filter(t=>this.ewr?.sees(t.jet.p));this.picture=this.contacts.length>0;
+    for(const e of this.elements) {
+      e.update(dt,g,this);
+      if(e instanceof SamBattery && e.radar.alive && !e.guiding.length && e.state!=='SILENT') {
+        if(!e.launchers.some(u=>u.alive))e.state='NO LAUNCHERS';
+        else if(e.ammo<=0)e.state='EMPTY';
+      }
+    }
+  }
+  pick(from,S) {
+    const w=this.g.world;
+    return this.targets().map(t=>({t,p:t.jet.p,d:Math.hypot(t.jet.p[0]-from[0],t.jet.p[2]-from[2])}))
+      .filter(q=>q.d<=S.mez&&q.p[1]-Math.max(0,w.surface(q.p[0],q.p[2]))>=S.floor&&q.p[1]-from[1]<=S.ceiling&&this.clear(from,q.p))
+      .sort((a,b)=>a.d-b.d)[0]?.t || null;
+  }
+  cued(p,r) {
+    const targets=this.ewr?.alive?this.contacts:this.targets();
+    return targets.some(t=>Math.hypot(t.jet.p[0]-p[0],t.jet.p[2]-p[2])<r);
+  }
+  harmOn(unit,r) { return this.g.missiles.flying.some(m=>m.owner==='enemy'&&(m.w||weaponSpec(m.id)).guidance==='arm'&&m.track===unit&&vlen(sub(m.p,unit.p))<r); }
+  launched(e,t) { super.launched(e,t);this.g.combat.message(`${e.label} ${e.spec.label} LAUNCH`); }
+  threats() { return []; } // allied radars never create hostile RWR warnings
+  snapshot() { return {built:this.built,earlyWarning:!!this.ewr?.alive,contacts:this.contacts.length,batteries:this.batteries.map(b=>({site:b.label,state:b.state,rounds:b.ammo,launchers:b.launchers.filter(u=>u.alive).length})),kills:this.kills}; }
 }
 // =====================================================================
 // WAR DAMAGE — Melbourne's military sites keep what was done to them from one sortie to the next (the saved
@@ -15601,7 +16096,7 @@ const WesternFront = {
 // All of it is fictional and abstract: game weapons and damage, not real tactics or real installations.
 // =====================================================================
 class GroundOperation {
-  static roles = ['fighter']; static start = 'runway'; static limit = 900; static stores = 'strike'; static land = true;
+  static roles = ['fighter', 'attack']; static start = 'runway'; static limit = 900; static stores = 'strike'; static land = true;
   static orders = { objectives: [], success: '', failure: '', support: '', threats: '' };
   static effects = { completed: {}, failed: {} };
   // the entry in the Missions menu
@@ -16030,7 +16525,7 @@ class GroundTasking extends RadioTasking {
 
 // ---------------------------------------------------------------- fighters
 class TroopsInContact extends GroundTasking {
-  static id = 'tic'; static roles = ['fighter']; static rarity = 'uncommon'; static weight = 1.4;
+  static id = 'tic'; static roles = ['fighter', 'attack']; static rarity = 'uncommon'; static weight = 1.4;
   static eligible(ctx) { return !!ctx.ground && ctx.ground.vehicles >= 3 && ctx.health > 40; }
   static effects = { completed: { enemy: -6, friendly: 3 }, failed: { friendly: -4 } };
   brief() {
@@ -16058,7 +16553,7 @@ class TroopsInContact extends GroundTasking {
 }
 
 class ConvoyCover extends GroundTasking {
-  static id = 'convoy'; static roles = ['fighter']; static rarity = 'uncommon'; static weight = 1;
+  static id = 'convoy'; static roles = ['fighter', 'attack']; static rarity = 'uncommon'; static weight = 1;
   static eligible(ctx) { return !!ctx.ground && ctx.ground.depot < 14000 && ctx.fuel > 0.35; }
   static effects = { completed: { supplies: 15 }, failed: { supplies: -6 } };
   brief() {
@@ -16091,7 +16586,7 @@ class ConvoyCover extends GroundTasking {
 }
 
 class OutpostRaid extends GroundTasking {
-  static id = 'outpost'; static roles = ['fighter']; static rarity = 'rare'; static weight = 0.8;
+  static id = 'outpost'; static roles = ['fighter', 'attack']; static rarity = 'rare'; static weight = 0.8;
   static eligible(ctx) { return !!ctx.ground && ctx.ground.outpost >= 2 && ctx.health > 50; }
   static effects = { completed: { enemy: -8, front: -0.5 }, failed: {} };
   brief() {
@@ -16197,6 +16692,7 @@ SORTIES.push(TroopsInContact, ConvoyCover, OutpostRaid, ForwardAirdrop, ReliefAi
 // =====================================================================
 class MelbourneStrikeOp extends GroundOperation {
   static start = 'airborne'; static land = false; static limit = 1320; static theatre = 'melbourne';
+  static roles = ['fighter', 'attack', 'bomber'];   // the strikes across the sea: the U.S. bombers fly them too
   static INGRESS = [-14000, 3000, 7000];   // over the sea, east of the median line (the KADIZ)
   static get mission() { return { ...super.mission, theatre: this.theatre }; }
   get M() { return this.g.world.region('melbourne'); }
@@ -16459,7 +16955,7 @@ for (const O of MELBOURNE_OPS) { GROUND_OPS[O.id] = O; MISSIONS.push(O.mission);
 // flight (bombs on the airfield, raiders shot down).
 class RaidDefenceOp extends GroundOperation {
   static id = 'raiddef'; static title = 'Air Raid on Seohan'; static area = 'Seohan Airbase · over the sea'; static start = 'runway'; static limit = 1080; static stores = 'air';
-  static alertLine = true;
+  static alertLine = true; static roles = ['fighter'];   // an interception: fighters only
   static WAVES = [{ at: 20, from: [-42000, 6000] }, { at: 230, from: [-40000, 13500] }];   // [x, z] where each raid is first seen, at height
   static MAX_HITS = 3;   // bombs on the airfield that close Seohan
   static brief = 'Korean radar has a Melbourne raid forming over the sea and a second one behind it, both for Seohan: two GRAVEL strikers with guided bombs and two TALON escorts each. Launch off the alert line with HANUL flight, meet them over the water and stop the strikers before they release, 6.5 km short of the runway. Three bombs on the airfield close Seohan. Land once both raids are done.';
@@ -17364,8 +17860,10 @@ class SmsPage extends MfdPage {
   draw(pc, b, c) {
     const g = c.game, w = c.jet.def.weapons, firing = g?.controls.cannon, ms = g?.missiles, sel = ms?.selected, spec = sel ? weaponSpec(sel) : null;
     pc.text(firing ? 'GUN' : spec ? spec.label : 'SMS', b.x + b.w / 2, b.y + 3, b.col, 1);
-    pc.text(w.gun || 'GUN', b.x + 4, b.y + 14, firing ? MFD.white : b.col);
-    pc.text(String(g?.combat.ammo ?? w.cannon), b.x + b.w - 4, b.y + 14, (g?.combat.ammo ?? 1) <= 0 ? MFD.red : b.col, 2);
+    if (w.cannon) {   // no gun line on an aircraft without one (the bombers)
+      pc.text(w.gun || 'GUN', b.x + 4, b.y + 14, firing ? MFD.white : b.col);
+      pc.text(String(g?.combat.ammo ?? w.cannon), b.x + b.w - 4, b.y + 14, (g?.combat.ammo ?? 1) <= 0 ? MFD.red : b.col, 2);
+    } else pc.text((g?.missiles?.readyCount ?? 0) + ' READY', b.x + 4, b.y + 14, b.col);
     // every station left to right: filled when loaded, the selected weapon's stations bright
     const st = (ms?.loadout?.stations || []).slice().sort((p, q) => p.p[0] - q.p[0]), n = st.length, sw = Math.floor((b.w - 8) / Math.max(n, 1));
     st.forEach((s, i) => { const x = b.x + 4 + i * sw, on = s.w === sel; pc.rect(x, b.y + 25, sw - 2, 9, on ? b.col : b.dim); if (s.ready) pc.frect(x + 2, b.y + 27, sw - 6, 5, on ? MFD.white : b.dim); });
@@ -17381,6 +17879,7 @@ class EnginePage extends MfdPage {
   constructor(engines, turboprop = false) { super('ENG'); this.engines = engines; this.turboprop = turboprop; }
   draw(pc, b, c) {
     const t = c.tel, n = this.engines, cw = (b.w - 8) / n, rows = b.h >= 62 ? 3 : 2, gap = Math.min(9, Math.floor((b.h - 30) / rows));   // fit the bars above the two text lines
+    if (cw < 26) return this._tapes(pc, b, c);
     for (let i = 0; i < n; i++) {
       const x = b.x + 4 + i * cw, bar = (v, row, label) => { pc.text(label, x, b.y + row, b.dim); pc.rect(x + 16, b.y + row, cw - 20, 5, b.dim); pc.frect(x + 17, b.y + row + 1, Math.round((cw - 22) * clamp(v, 0, 1)), 3, v > 0.98 ? MFD.amber : b.col); };
       pc.text(n > 2 ? String(i + 1) : n > 1 ? (i ? 'R' : 'L') : 'ENG', x + cw / 2 - 4, b.y + 3, b.col, 1);
@@ -17388,8 +17887,22 @@ class EnginePage extends MfdPage {
       if (this.turboprop) { bar(c.jet.throttle * 0.95 + 0.04, 11, 'TRQ'); bar(e, 11 + gap, 'ITT'); if (rows > 2) bar(r > 0.3 ? 1 : r, 11 + gap * 2, 'NP'); }
       else { bar(r, 11, 'RPM'); bar(e, 11 + gap, 'TIT'); if (rows > 2) bar(t.noz, 11 + gap * 2, 'NOZ'); }
     }
+    this._totals(pc, b, c);
+  }
+  _totals(pc, b, c) {
+    const t = c.tel;
     pc.text('FF ' + Math.round(t.ff * 1000) + ' PPH', b.x + 4, b.y + b.h - 17, b.col);
     pc.text('THR ' + Math.round(c.jet.throttle * 100) + '%' + (t.boost ? ' AB' : ''), b.x + 4, b.y + b.h - 9, t.boost ? MFD.amber : b.col);
+  }
+  // many engines on one page (the B-52's eight): a vertical fan-speed tape for each, numbered
+  _tapes(pc, b, c) {
+    const t = c.tel, n = this.engines, cw = (b.w - 8) / n, top = b.y + 12, hgt = b.h - 40;
+    for (let i = 0; i < n; i++) {
+      const x = Math.round(b.x + 4 + i * cw + cw / 2) - 2, r = clamp(t.rpm[i % t.rpm.length] ?? t.rpm[0], 0, 1), fill = Math.round((hgt - 2) * r);
+      pc.text(String(i + 1), x + 2, b.y + 3, b.col, 1);
+      pc.rect(x, top, 5, hgt, b.dim); pc.frect(x + 1, top + hgt - 1 - fill, 3, fill, r > 0.98 ? MFD.amber : b.col);
+    }
+    this._totals(pc, b, c);
   }
 }
 
@@ -17713,8 +18226,82 @@ class LAHPanel extends GlassCockpitPanel {
   }
 }
 
+// A-10C: the two colour multifunction displays either side of the standby attitude indicator (the tactical
+// awareness display on the left, the stores page on the right), airspeed and altimeter beside the attitude ball,
+// the TF34s' fan speed and turbine temperature on the right, the radar warning scope in the top right corner.
+class A10CPanel extends GlassCockpitPanel {
+  build(cx, PH, S) {
+    const m = S(92);
+    return [
+      new ThrottleQuadrant(cx - S(300), 22, 80, 'MAX'),
+      new DisplayUnit(cx - S(112) - m, 24, m, 86, [new TsdPage('TAD', 20000)], { col: MFD.cyan }),
+      new AirspeedGauge(cx - S(62), 40, 14), new AttitudeIndicator(cx, 44, 20), new Altimeter(cx + S(62), 40, 14),
+      new TurnSlipGauge(cx - S(62), 94, 11), new HeadingIndicator(cx, 98, 15), new VerticalSpeedGauge(cx + S(62), 94, 11),
+      new DisplayUnit(cx + S(112), 24, m, 86, [new SmsPage()]),
+      new RpmGauge(cx + S(234), 34, 11, 0), new RpmGauge(cx + S(260), 34, 11, 1), new EngineBars(cx + S(226), 62),
+      new RwrScope(cx + S(292), 92, 17),
+    ];
+  }
+}
+// The bombers' flight decks, the pilot's side: B-1B (analog flight instruments, the Integrated Battle Station's
+// colour displays for engines, navigation and stores), B-2A (four colour displays in a row), B-52H (steam gauges and
+// the CONECT displays: a tape for each of the eight engines and the moving map).
+class B1BPanel extends GlassCockpitPanel {
+  build(cx, PH, S) {
+    const top = 22, h = PH - top - 10, w = S(96);
+    return [
+      new ThrottleQuadrant(cx - S(300), 22, 80),
+      new AirspeedGauge(cx - S(222), 40, 15), new AttitudeIndicator(cx - S(176), 44, 19), new Altimeter(cx - S(130), 40, 15),
+      new TurnSlipGauge(cx - S(222), 94, 12), new HeadingIndicator(cx - S(176), 98, 15), new VerticalSpeedGauge(cx - S(130), 94, 12),
+      new DisplayUnit(cx - S(100), top, w, h, [new EnginePage(4)]),
+      new DisplayUnit(cx + S(4), top, w, h, [new TsdPage('NAV', 30000)], { col: MFD.cyan }),
+      new DisplayUnit(cx + S(108), top, w, h, [new SmsPage()]),
+      new RwrScope(cx + S(250), 40, 18), new ClockGauge(cx + S(250), 96, 11),
+    ];
+  }
+}
+class B2APanel extends GlassCockpitPanel {
+  build(cx, PH, S) {
+    const top = 20, h = PH - top - 8, w = S(104), gap = S(8), x0 = Math.round(cx - 2 * w - 1.5 * gap);
+    return [
+      new ThrottleQuadrant(cx - S(300), 22, 80, 'MAX'),
+      new DisplayUnit(x0, top, w, h, [new FlightPage()]),
+      new DisplayUnit(x0 + w + gap, top, w, h, [new TsdPage('NAV', 30000)], { col: MFD.cyan }),
+      new DisplayUnit(x0 + 2 * (w + gap), top, w, h, [new EnginePage(4)]),
+      new DisplayUnit(x0 + 3 * (w + gap), top, w, h, [new SmsPage()]),
+      new ClockGauge(cx + S(290), 40, 12),
+    ];
+  }
+}
+class B52HPanel extends GlassCockpitPanel {
+  build(cx, PH, S) {
+    const top = 20, h = PH - top - 10;
+    return [
+      new ThrottleQuadrant(cx - S(300), 22, 80, 'MAX'),
+      new AirspeedGauge(cx - S(212), 40, 16), new AttitudeIndicator(cx - S(162), 44, 19), new Altimeter(cx - S(112), 40, 16),
+      new TurnSlipGauge(cx - S(212), 94, 12), new HeadingIndicator(cx - S(162), 98, 15), new VerticalSpeedGauge(cx - S(112), 94, 12),
+      new DisplayUnit(cx - S(84), top, S(132), h, [new EnginePage(8)]),
+      new DisplayUnit(cx + S(58), top, S(104), h, [new TsdPage('NAV', 30000), new SmsPage()], { col: MFD.cyan, pick: c => c.game?.combat?.target ? 1 : 0 }),   // the stores page once a target is designated
+      new RwrScope(cx + S(240), 40, 18), new ClockGauge(cx + S(240), 96, 11),
+    ];
+  }
+}
+// AH-1Z: the pilot's two multifunction displays and the dual-function display to their right
+class AH1ZPanel extends GlassCockpitPanel {
+  build(cx, PH, S) {
+    const shows = c => (c.game?.controls.cannon || Hud.gunMode(c.game)) ? 1 : 0, m = S(100), top = 22, h = PH - top - 10;
+    return [
+      new DisplayUnit(cx - S(8) - m, top, m, h, [new FlightPage()]),
+      new DisplayUnit(cx + S(8), top, m, h, [new TsdPage('TSD', 10000), new SmsPage()], { pick: shows }),
+      new DisplayUnit(cx + S(8) + m + S(14), top + 8, S(74), h - 8, [new RotorEnginePage()]),
+      new ClockGauge(cx - S(190), 44, 12),
+    ];
+  }
+}
+
 const COCKPIT_PANELS = { f4e: () => new F4EPanel(), kt1: () => new KT1Panel(), c130j: () => new C130JPanel(), f16: () => new F16Panel(), f22: () => new F22Panel(), f35: () => new F35Panel(),
-  f15k: () => new F15KPanel(), kf21: () => new KF21Panel(), fa50: () => new FA50Panel(), kuh1: () => new KUH1Panel(), ah64e: () => new AH64EPanel(), lah: () => new LAHPanel() };
+  f15k: () => new F15KPanel(), kf21: () => new KF21Panel(), fa50: () => new FA50Panel(), kuh1: () => new KUH1Panel(), ah64e: () => new AH64EPanel(), lah: () => new LAHPanel(),
+  a10c: () => new A10CPanel(), b1b: () => new B1BPanel(), b2a: () => new B2APanel(), b52h: () => new B52HPanel(), ah1z: () => new AH1ZPanel() };
 // =====================================================================
 // HUD — pitch ladder projected with the real camera, so it sits on the horizon
 // =====================================================================
@@ -18496,8 +19083,9 @@ class HangarScene {
     if (this.spin) this.yaw += dt * 0.35;
     const def = AIRCRAFT[this.id], m = this.lib.get(this.id);
     const floorY = -Math.max(...def.gear.map(g => -(g[1] - g[3] - g[4])));
-    const target = [0, 0.4, 0];
-    const distance=this.dist*Math.max(1,Aircraft.length(def)/17);   // a long airframe (a C-130J) is framed from farther out
+    // a big airframe (a C-130J, a B-52's 56 m span) is framed from farther out, so it fits between the list and the panel
+    const size = Math.max(Aircraft.length(def), Aircraft.span(def)), target = [0, 0.4 + Math.max(0, size - 20) * 0.04, 0];
+    const distance = this.dist * Math.max(1, size / 17) * (1 + Math.max(0, size - 30) * 0.012);
     const p = [Math.sin(this.yaw) * Math.cos(this.pitch) * distance, target[1] + Math.sin(this.pitch) * distance, Math.cos(this.yaw) * Math.cos(this.pitch) * distance];
     p[1] = Math.max(p[1], floorY + 0.6);
     const b = basisLook(norm(sub(target, p)));
@@ -18579,25 +19167,59 @@ function registerCoreScreens(menu, app) {
   });
 
   // aircraft selection hangar; next(aircraftId, liveryId) continues the flow. allow(def): the aircraft this flight can
-  // use (air combat and missions need an armed aircraft); the list is grouped by category (fighters, trainers, transports).
+  // use (air combat needs a gun or air-to-air missiles; a combined-arms operation the categories it names). The list
+  // filters by who flies the type in Korea (ROK or U.S. forces) and by category, each with its count; the up and down
+  // arrows move through the list and Enter starts the flight. The filters are kept between visits.
+  const pickState = { side: 'all', cat: 'all' };
+  const tally = list => Object.entries((list || []).reduce((c, [w]) => (c[w] = (c[w] || 0) + 1, c), {})).map(([w, n]) => `${n} × ${w}`).join(', ');
   menu.register('select', (title, next, back, allow = () => true) => {
     const ok = AIRCRAFT_ORDER.filter(aid => allow(AIRCRAFT[aid]));
     let id = ok.includes(app.save.data.selected.aircraft) ? app.save.data.selected.aircraft : ok[0];
-    let cat = Aircraft.category(AIRCRAFT[id]);
     const liveryOf = aid => app.save.data.selected.livery[aid] || AIRCRAFT[aid].liveries[0].id;
+    const sideOk = (aid, side = pickState.side) => side === 'all' || Aircraft.sides(AIRCRAFT[aid]).includes(side);
+    const catOk = (aid, cat = pickState.cat) => cat === 'all' || Aircraft.category(AIRCRAFT[aid]) === cat;
+    const cats = Aircraft.categories().filter(k => ok.some(aid => Aircraft.category(AIRCRAFT[aid]) === k));
+    const sides = ['rok', 'us'].filter(s => ok.some(aid => sideOk(aid, s)));
+    if (!cats.includes(pickState.cat)) pickState.cat = 'all';
+    if (!sides.includes(pickState.side)) pickState.side = 'all';
+    const visible = () => ok.filter(aid => sideOk(aid) && catOk(aid));
     const info = h('div', { class: 'panel scroll' });
-    const cards = h('div', { class: 'mlist', style: 'width:auto' });
-    const cats = Object.keys(AIRCRAFT_CATEGORIES).filter(k => ok.some(aid => Aircraft.category(AIRCRAFT[aid]) === k));
+    const filters = h('div', { class: 'sel-filters' });
+    const cards = h('div', { class: 'mlist scroll', role: 'group', 'aria-label': 'Aircraft' });
+    const choose = aid => { id = aid; app.save.data.selected.aircraft = aid; app.save.save(); draw(); };
+    const refilter = () => { const v = visible(); if (v.length && !v.includes(id)) choose(v[0]); else draw(); };
+    const gearBtn = h('button', { type: 'button', class: 'mbtn', onclick: () => { app.hangar.gear = app.hangar.gear > 0.5 ? 0 : 1; } }, 'GEAR UP / DOWN');
     const draw = () => {
-      const d = AIRCRAFT[id], lv = liveryOf(id);
+      const d = AIRCRAFT[id], lv = liveryOf(id), w = d.weapons;
       app.hangar.show(id, d.liveries.find(l => l.id === lv));
-      const tabs = cats.length > 1 ? h('div', { class: 'tabs sel-tabs', role: 'tablist', 'aria-label': 'Aircraft categories' }, cats.map(k => h('button', { type: 'button', class: 'tab' + (k === cat ? ' on' : ''), role: 'tab', 'aria-selected': String(k === cat),
-        onclick: () => { cat = k; if (Aircraft.category(AIRCRAFT[id]) !== k) { id = ok.find(aid => Aircraft.category(AIRCRAFT[aid]) === k); app.save.data.selected.aircraft = id; app.save.save(); } draw(); } }, AIRCRAFT_CATEGORIES[k].label))) : null;
-      cards.replaceChildren(...[tabs, ...ok.filter(aid => Aircraft.category(AIRCRAFT[aid]) === cat).map(aid => h('button', { type: 'button', class: 'mbtn' + (aid === id ? ' primary' : ''), onclick: () => { id = aid; app.save.data.selected.aircraft = aid; app.save.save(); draw(); } },
-        AIRCRAFT[aid].designation, h('span', { class: 'note' }, AIRCRAFT[aid].name.replace(AIRCRAFT[aid].designation + ' ', ''))))].filter(Boolean));
+      gearBtn.hidden = !!d.rotor;   // a helicopter's gear is fixed
+      // who flies it (all / ROK / US), then the categories; each with how many aircraft it holds
+      const sideRow = sides.length > 1 ? h('div', { class: 'sel-side', role: 'group', 'aria-label': 'Operator' }, [['all', 'ALL'], ['rok', 'ROK'], ['us', 'US']].map(([s, label]) =>
+        h('button', { type: 'button', class: 'chip' + (pickState.side === s ? ' on' : ''), 'aria-pressed': String(pickState.side === s), 'data-count': ok.filter(aid => sideOk(aid, s)).length,
+          onclick: () => { pickState.side = s; if (!ok.some(aid => sideOk(aid) && catOk(aid))) pickState.cat = 'all'; refilter(); } }, label))) : null;   // a category the side has none of opens up to all
+      const catRow = cats.length > 1 ? h('div', { class: 'tabs sel-tabs', role: 'tablist', 'aria-label': 'Aircraft categories' }, [['all', 'ALL TYPES'], ...cats.map(k => [k, AIRCRAFT_CATEGORIES[k].label])].map(([k, label]) => {
+        const n = ok.filter(aid => sideOk(aid) && catOk(aid, k)).length;
+        return h('button', { type: 'button', class: 'tab' + (k === pickState.cat ? ' on' : ''), role: 'tab', 'aria-selected': String(k === pickState.cat), 'data-cat': k, 'data-count': n, disabled: n === 0 && k !== pickState.cat,
+          title: k === 'all' ? 'Every aircraft' : AIRCRAFT_CATEGORIES[k].note, onclick: () => { pickState.cat = k; refilter(); } }, label);
+      })) : null;
+      filters.replaceChildren(...[sideRow, catRow].filter(Boolean));
+      const list = visible();
+      cards.replaceChildren(...(list.length ? list.map(aid => { const a = AIRCRAFT[aid], short = a.name.replace(a.designation + ' ', '');
+        return h('button', { type: 'button', class: 'mbtn sel-row' + (aid === id ? ' primary' : ''), 'aria-pressed': String(aid === id), 'aria-label': `${a.designation} ${short}, ${Aircraft.operators(a).join(', ')}`, 'data-id': aid, onclick: () => choose(aid) },
+          h('span', { class: 'sel-des' }, a.designation), h('span', { class: 'sel-badges' }, Aircraft.operators(a).map(o => h('span', { class: 'badge ' + (OPERATORS[o]?.side || 'rok') }, o))),
+          h('span', { class: 'note' }, short));
+      }) : [h('p', { class: 'sel-empty' }, 'No aircraft for this filter.')]));
+      cards.querySelector('.primary')?.scrollIntoView?.({ block: 'nearest' });
+      // stores: the gun, the air-to-air load and the strike load (one line when they are the same, as on a helicopter)
+      const air = tally(d.loadouts?.air), strike = tally(d.loadouts?.strike);
+      const arms = [['Gun', w.cannon ? `${w.gun} · ${w.cannon.toLocaleString('en-US')} rds${w.turret ? ' · turret' : ''}` : 'None'],
+        ...(air && air === strike ? [['Stores', air]] : [['Air-to-air', air || '—'], ['Strike', strike || '—']]),
+        ['Bay', w.internal ? 'Internal weapons bay' : (air || strike) ? 'Pylons' : '—'], ['Decoys', w.flares ? `${w.flares} flares · ${w.chaff ?? w.flares} chaff` : 'None']];
       info.replaceChildren(
         h('p', { class: 'mlabel' }, d.designation), h('h2', { class: 'mh' }, d.name), h('p', { class: 'hint' }, d.role),
+        h('div', { class: 'sel-head' }, h('span', { class: 'badge' }, AIRCRAFT_CATEGORIES[Aircraft.category(d)]?.label || ''), Aircraft.operators(d).map(o => h('span', { class: 'badge ' + (OPERATORS[o]?.side || 'rok') }, o))),
         h('p', { class: 'mlabel', style: 'margin-top:12px' }, 'Engines'), h('div', { class: 'kv' }, d.engines),
+        h('p', { class: 'mlabel', style: 'margin-top:12px' }, 'Armament'), h('div', { class: 'arm' }, arms.flatMap(([k, v]) => [h('span', {}, k), h('span', {}, v)])),
         h('p', { class: 'mlabel', style: 'margin-top:12px' }, 'Published specifications'),
         h('table', { class: 'specs' }, d.specs.map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', {}, v)))),
         h('p', { class: 'mlabel', style: 'margin-top:12px' }, 'Handling in this game'),
@@ -18611,17 +19233,27 @@ function registerCoreScreens(menu, app) {
     };
     draw();
     app.enterHangar();
-    return h('div', { class: 'scr' },
-      h('div', { class: 'row' }, h('h1', { class: 'mtitle', style: 'font-size:clamp(22px,3vw,34px)' }, title)),
-      h('div', { class: 'sel-grid' }, cards, h('div', { class: 'sel-stage' }), info),
+    const root = h('div', { class: 'scr' },
+      h('div', { class: 'row' }, h('h1', { class: 'mtitle', style: 'font-size:clamp(22px,3vw,34px)' }, title), h('span', { class: 'sel-count' }, `${ok.length} aircraft · ↑ ↓ to browse${next ? ' · Enter to fly' : ''}`)),
+      h('div', { class: 'sel-grid' }, h('div', { class: 'sel-col' }, filters, cards), h('div', { class: 'sel-stage' }), info),
       h('div', { class: 'menu-footer hangar-footer' },
         h('button', { type: 'button', class: 'mbtn', onclick: back }, 'BACK'),
-        h('button', { type: 'button', class: 'mbtn', onclick: () => { app.hangar.gear = app.hangar.gear > 0.5 ? 0 : 1; } }, 'GEAR UP / DOWN'),
+        gearBtn,
         h('button', { type: 'button', class: 'mbtn', onclick: () => app.previewCockpit(id) }, 'COCKPIT PREVIEW'),
         h('button', {type:'button',class:'mbtn',onclick:()=>app.hangar.dist=clamp(app.hangar.dist-3,9,46)}, 'ZOOM +'),
         h('button', {type:'button',class:'mbtn',onclick:()=>app.hangar.dist=clamp(app.hangar.dist+3,9,46)}, 'ZOOM -'),
         h('div', { class: 'grow' }),
         next ? h('button', { type: 'button', class: 'mbtn primary', onclick: () => next(id, liveryOf(id)) }, 'START FLIGHT') : null));
+    // keyboard: up and down through the visible list, Enter to fly (the listener leaves with the screen)
+    const onKey = e => {
+      if (!root.isConnected) { document.removeEventListener('keydown', onKey); return; }
+      if (e.target.closest?.('input,select,textarea')) return;
+      const v = visible(), i = v.indexOf(id);
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && v.length) { e.preventDefault(); choose(v[(i + (e.key === 'ArrowDown' ? 1 : -1) + v.length) % v.length]); }
+      else if (e.key === 'Enter' && next && (!e.target.closest?.('button') || e.target.classList?.contains('sel-row'))) { e.preventDefault(); document.removeEventListener('keydown', onKey); next(id, liveryOf(id)); }
+    };
+    document.addEventListener('keydown', onKey);
+    return root;
   });
 
   menu.register('settings', back => {
@@ -18680,7 +19312,8 @@ function registerCoreScreens(menu, app) {
 function registerModeScreens(menu,app) {
   // air combat and missions need an armed aircraft; free flight and formation flight take any (trainers and transports too)
   // the aircraft a flight can take: air combat and missions an armed one; a combined-arms operation the categories it names
-  const allowFor=(options)=>{const roles=MISSIONS.find(m=>m.id===options.mission)?.roles;return roles?(def=>roles.includes(Aircraft.category(def))&&(Aircraft.category(def)==='transport'||Aircraft.armed(def))):['combat','mission'].includes(options.mode)?Aircraft.armed:options.mode==='formation'?(def=>Aircraft.category(def)!=='helicopter'):undefined;};   // formation flight: fixed-wing four-ships only
+  // air combat and the intercept missions an aircraft that can fight aircraft (a gun or air-to-air missiles: no bomber); the range strike any armed one
+  const allowFor=(options)=>{const m=MISSIONS.find(m=>m.id===options.mission),roles=m?.roles;return roles?(def=>roles.includes(Aircraft.category(def))&&(Aircraft.category(def)==='transport'||Aircraft.armed(def))):options.mode==='combat'||options.mode==='mission'&&!m?.range?Aircraft.airCombat:options.mode==='mission'?Aircraft.armed:options.mode==='formation'?(def=>Aircraft.category(def)!=='helicopter'):undefined;};   // formation flight: fixed-wing four-ships only
   const back=()=>app.quitToMenu(), select=(options)=>menu.show('select',options.title||'SELECT AIRCRAFT',(aircraft,livery)=>app.launch({...options,aircraft,livery}),back,allowFor(options));
   const button=(label,fn,note='',disabled=false)=>h('button',{type:'button',class:'mbtn'+(['SELECT AIRCRAFT','NEXT OPERATION','RETRY SORTIE'].includes(label)?' primary':''),onclick:fn,disabled},label,note?h('span',{class:'note'},note):null);
   const screen=(title,...kids)=>h('div',{class:'scr'},h('h1',{class:'mtitle',style:'font-size:clamp(24px,4vw,46px)'},title),...kids);
@@ -18724,7 +19357,7 @@ function registerModeScreens(menu,app) {
   const warSites=()=>{const L=app.game.battlefield.sites,down=Object.keys(L.data).filter(k=>L.down(k));return down.length?`; out of action: ${down.map(k=>`${k} (${SiteLedger.until(L.status(k).sorties)})`).join(', ')}`:'';};
   const opOrders=m=>{const o=m.orders,B=app.game.battlefield,d=B.data;return [
     h('h2',{class:'mh'},'OBJECTIVES'),h('ul',{class:'obj'},o.objectives.map(t=>h('li',{},t))),
-    h('div',{class:'kv'},[['Success',o.success],['Failure',o.failure],['Support',o.support],['Threats',o.threats],['Aircraft',m.roles.includes('transport')?'Transport (airdrop)':'Armed fighter, strike stores'],['Time available',minutes(m)+' minutes']].flatMap(([k,v])=>[h('span',{},k),h('b',{},v)])),
+    h('div',{class:'kv'},[['Success',o.success],['Failure',o.failure],['Support',o.support],['Threats',o.threats],['Aircraft',m.roles.includes('transport')?'Transport (airdrop)':m.roles.includes('bomber')?'Armed fighter, attack aircraft or bomber, strike stores':m.roles.includes('attack')?'Armed fighter or attack aircraft, strike stores':'Armed fighter, strike stores'],['Time available',minutes(m)+' minutes']].flatMap(([k,v])=>[h('span',{},k),h('b',{},v)])),
     h('h2',{class:'mh'},'BATTLEFIELD NOW'),m.theatre==='melbourne'?h('p',{class:'brief'},`Melbourne: ${melState(d)}${warSites()}. Below 60% Nillumbik can put up only one pair of fighters, below 25% none. The result of this operation moves these.`):h('p',{class:'brief'},`Front at ${B.frontName} (territory ${B.territory}%). Friendly ground forces ${d.friendly}%, OPFOR ${d.enemy}%, Seohan integrity ${d.airbase}%, alert aircraft ${d.aircraft}/4, support resources ${d.supplies}%. The result of this operation moves these.`)];};
   menu.register('briefing',(m,c)=>screen(c?.name||m.title,h('div',{class:'panel scroll',style:'max-width:850px'},
     h('p',{class:'mlabel'},m.area),h('p',{class:'brief'},m.brief),
@@ -18805,6 +19438,11 @@ function registerBattlefieldScreens(menu, app) {
     h('div', { class: 'sector-strip' }, B.sectors.map(s => h('div', { class: 'sector ' + s.owner }, h('b', {}, s.id), h('span', {}, s.note), h('span', {}, OWNER[s.owner])))),
     h('div', { class: 'bars' }, [['Territory control', B.territory], [BattlefieldState.LABELS.friendly, d.friendly], [BattlefieldState.LABELS.enemy, d.enemy], [BattlefieldState.LABELS.airbase, d.airbase], [BattlefieldState.LABELS.supplies, d.supplies]].flatMap(([k, v]) => [h('span', {}, `${k} ${v}%`), ratingBar(v / 100)]), h('span', {}, `Alert aircraft ${d.aircraft}/4`), ratingBar(d.aircraft / 4)),
     h('p', { class: 'hint' }, `The landing force rebuilds toward ${B.landingBase}% between sorties: Melbourne's army and fleet behind it. With its fleet below 25% it cannot land again.`),
+    h('h2',{class:'mh'},'SEOUL AIR DEFENCE'),
+    kv([['Early warning',app.game.seoulDefence.built?(app.game.seoulDefence.ewr?.alive?'ONLINE':'DOWN'):'STANDBY'],
+      ['Radar batteries','2 area / 3 medium / 1 point'],['Point defence','5 guns / 10 Chiron teams'],
+      ['Alert line',`${app.game.kalert.up.filter(a=>a.health>0&&!a.exit).length} airborne / ${app.game.kalert.capacity} available`]]),
+    app.game.seoulDefence.built ? kv(app.game.seoulDefence.batteries.map(b=>[b.label,`${b.state} · ${b.ammo}/${b.S.rounds} missiles`])) : null,
     live ? [h('h2', { class: 'mh' }, 'THIS SORTIE'), kv([['Battle', live.plan || 'WESTERN FRONT'], ['Friendly units in the fight', live.friendly], ['MAF units in the fight', live.enemy], ['Losses (friendly / MAF)', `${live.lost.friendly} / ${live.lost.enemy}`], ['Destroyed by you', live.byPlayer]])] : null];
   const melbourne = d => [
     h('p', { class: 'mlabel' }, `MELBOURNE · SORTIE ${d.sorties}`),
@@ -18942,7 +19580,7 @@ class Game {
     bus.on('region:ready', e => addLines(world.region(e.id)));
     this.setAircraft('f16');
     this.structures=new StructureSystem(this);this.craters=new CraterSystem(this);this.combat = new CombatSystem(this);this.ops = new FlightOperations(this);
-    this.ejection=new EjectionSystem(this);this.traffic=new TrafficSystem(this);this.sites=new MilitarySites(this);this.parked=new ParkedAircraft(this);this.director=new MissionDirector(this);this.ground=new GroundForceSystem(this);this.battlefield=new BattlefieldState();this.cargo=new CargoSystem(this);this.border=new BorderWatch(this);this.qra=new QuickReactionAlert(this);this.iads=new AirDefenceNetwork(this);this.rwr=new RadarWarning(this);this.cap=new CombatAirPatrol(this);this.kalert=new SeohanAlert(this);this.raids=new RaidPlanner(this);this.siteDamage=new SiteDamage(this);this.systems.unshift(this.combat,this.structures,this.craters);this.systems.push(this.ground,this.cargo,this.ops,this.sites,this.parked,this.traffic,this.ejection,this.director,this.border,this.qra,this.cap,this.raids,this.kalert,this.iads,this.siteDamage,this.rwr);
+    this.ejection=new EjectionSystem(this);this.traffic=new TrafficSystem(this);this.sites=new MilitarySites(this);this.parked=new ParkedAircraft(this);this.director=new MissionDirector(this);this.ground=new GroundForceSystem(this);this.battlefield=new BattlefieldState();this.cargo=new CargoSystem(this);this.border=new BorderWatch(this);this.qra=new QuickReactionAlert(this);this.iads=new AirDefenceNetwork(this);this.seoulDefence=new SeoulAirDefence(this);this.rwr=new RadarWarning(this);this.cap=new CombatAirPatrol(this);this.kalert=new SeohanAlert(this);this.raids=new RaidPlanner(this);this.siteDamage=new SiteDamage(this);this.systems.unshift(this.combat,this.structures,this.craters);this.systems.push(this.ground,this.cargo,this.ops,this.sites,this.parked,this.traffic,this.ejection,this.director,this.border,this.qra,this.cap,this.raids,this.kalert,this.iads,this.seoulDefence,this.siteDamage,this.rwr);
     this.scorchBuf = new Float32Array(32); this.foamBuf = new Float32Array(32);
     bus.on('cmd:center',()=>{this.controls.cursor=[this.W/2,this.centerY];this.keyStick={turn:0,climb:0};if(this.jet.assist&&!this.jet.grounded){this.jet.recover=5;this.combat.message('RECOVERY: WINGS LEVEL');}});
     bus.on('cmd:target', () => {if(this.state==='play')this.combat.cycle();});
@@ -19289,7 +19927,7 @@ class App {
     g.setAircraft(options.aircraft||this.save.data.selected.aircraft,options.livery);g.cargo.reset();
     g.particles.n=0;g.missiles.flying=[];g.missiles.next=0;
     g.impacts.reset();
-    g.ejection.reset();g.combat.reset();g.director.reset();g.sites.reset();g.structures.reset();g.craters.reset();g.border?.reset();g.qra?.reset();g.cap?.reset();g.raids?.reset();g.kalert?.reset();g.iads?.reset();g.siteDamage?.reset();g.rwr?.reset();g.flash=g.shake=g.gStress=0;g.shocks=[];g.waves.reset();g.keyStick=null;
+    g.ejection.reset();g.combat.reset();g.director.reset();g.sites.reset();g.structures.reset();g.craters.reset();g.border?.reset();g.qra?.reset();g.cap?.reset();g.raids?.reset();g.kalert?.reset();g.iads?.reset();g.seoulDefence?.reset();g.siteDamage?.reset();g.rwr?.reset();g.flash=g.shake=g.gStress=0;g.shocks=[];g.waves.reset();g.keyStick=null;
     this.session=g.session=new MissionSession(this,options);
     // the western front: free flight's battle is laid out from the saved battlefield; an operation starts its own in setup
     if(options.mode==='free'||this.session.def?.op)g.battlefield.newSortie();   // a sortie: the front settles, Melbourne repairs
@@ -19332,7 +19970,7 @@ class App {
   exposeTestApi() {
     const app = this, g = this.game;
     window.advanceTime = ms => { this.manualTime=true;for(let i=0;i<Math.max(1,Math.round(ms/(1000/60)));i++)this.tick(1/60); };
-    window.render_game_to_text = () => JSON.stringify({coordinates:'metres: x east, y altitude, z south; north is -z',screen:this.menu.current||g.state,mode:g.session?.mode,aircraft:g.aircraftId,view:g.rig.mode,ejection:{active:g.ejection.active,phase:g.ejection.phase,age:g.ejection.age,position:g.ejection.p,count:g.ejection.count},player:{assist:g.jet.assist,assistLevel:g.assistLevel,protect:g.jet.protect,hardTurn:+g.jet.hard.toFixed(2),autopilot:g.auto,position:g.jet.p,speed:g.jet.speed,health:g.jet.health,grounded:g.jet.grounded,engine:g.jet.engine,throttle:g.jet.throttle,gear:g.jet.gear},operations:{phase:g.ops.phase,guidance:g.ops.guide,recovered:g.ops.recovered},structures:{destroyed:g.structures.destroyed,collapsing:g.structures.active.size},cannon:{muzzle:g.jet.toWorld(g.jet.def.weapons.cannonPos),rounds:g.combat.bullets.slice(0,8).map(b=>({position:b.p,origin:b.origin,age:b.age}))},combat:{target:g.combat.target?.id,lock:g.combat.lock,kills:g.combat.kills,cannon:g.combat.ammo,flares:g.combat.flares,incoming:g.combat.incoming},contacts:g.combat.entities.filter(e=>e.health>0).map(e=>({id:e.id,team:e.team,state:e.state,position:e.jet.p,health:e.health})),objectives:g.session?.objectives(),result:g.session?.result,ground:g.ground.snapshot(),director:g.director.snapshot()});
+    window.render_game_to_text = () => JSON.stringify({coordinates:'metres: x east, y altitude, z south; north is -z',screen:this.menu.current||g.state,mode:g.session?.mode,aircraft:g.aircraftId,view:g.rig.mode,ejection:{active:g.ejection.active,phase:g.ejection.phase,age:g.ejection.age,position:g.ejection.p,count:g.ejection.count},player:{assist:g.jet.assist,assistLevel:g.assistLevel,protect:g.jet.protect,hardTurn:+g.jet.hard.toFixed(2),autopilot:g.auto,position:g.jet.p,speed:g.jet.speed,health:g.jet.health,grounded:g.jet.grounded,engine:g.jet.engine,throttle:g.jet.throttle,gear:g.jet.gear},operations:{phase:g.ops.phase,guidance:g.ops.guide,recovered:g.ops.recovered},structures:{destroyed:g.structures.destroyed,collapsing:g.structures.active.size},cannon:{muzzle:g.jet.toWorld(g.jet.def.weapons.cannonPos),rounds:g.combat.bullets.slice(0,8).map(b=>({position:b.p,origin:b.origin,age:b.age}))},combat:{target:g.combat.target?.id,lock:g.combat.lock,kills:g.combat.kills,cannon:g.combat.ammo,flares:g.combat.flares,incoming:g.combat.incoming},contacts:g.combat.entities.filter(e=>e.health>0).map(e=>({id:e.id,team:e.team,state:e.state,position:e.jet.p,health:e.health})),objectives:g.session?.objectives(),result:g.session?.result,ground:g.ground.snapshot(),airDefence:g.seoulDefence.snapshot(),director:g.director.snapshot()});
     window.__afsim = {
       ready: true,
       start: () => this.launch({mode:'free',start:'airborne'}),
