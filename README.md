@@ -2,7 +2,7 @@
 
 Pixel-art fighter jet flight and air combat over Seoul, in a single HTML file.
 
-**Play:** https://shawn01ee.github.io/korean-topgun-play/
+**Play:** https://shawn01ee.github.io/korean-topgun-play/ (follows your browser's language) · English: https://shawn01ee.github.io/korean-topgun-play/en/ · 한국어: https://shawn01ee.github.io/korean-topgun-play/ko/
 
 **Aircraft & weapons catalogue:** https://shawn01ee.github.io/korean-topgun-play/catalog/ — one page per aircraft and per weapon: published data and sources, and the values the game's physics uses.
 
