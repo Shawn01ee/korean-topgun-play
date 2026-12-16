@@ -7079,6 +7079,7 @@ I18N.add('ko', {
   'NO BOMBS RELEASED': '투하 저지',
   'Melbourne control, intruder bearing east over the water. Alert pair, scramble. Intercept and identify.': '멜버른 관제, 침입기 동쪽 해상. 비상 대기 2기 발진. 요격하고 식별하라.',
   'Alert pair airborne. Intruder in our airspace, weapons free once identified.': '비상 대기 2기 이륙. 침입기가 우리 공역에 있다. 식별되면 무기 사용 자유.',
+  '{call}, WATCHTOWER. Melbourne has no fighters left to send for now. The sky is yours.': '{call}, 워치타워. 멜버른은 당분간 띄울 전투기가 없다. 지금이 기회다.',
   '{call}, WATCHTOWER. They are launching fighters. Turn back, or be ready.': '{call}, 워치타워. 적이 전투기를 띄운다. 돌아서든지, 각오하든지.',
   'Alert flight, BASTION. Do not pursue past the line. Return to base.': '비상 대기 편대, BASTION. 선을 넘어 추격하지 마라. 기지로 복귀하라.',
   'Melbourne control. Intruder still in the zone. Next alert pair, scramble.': '멜버른 관제. 침입기 아직 구역 안. 다음 비상 대기 2기 발진.',
@@ -12361,13 +12362,51 @@ class RadarSignature {
   // how far a radar with REF range `base` sees this aircraft type clean (the hangar's figure)
   static rangeOf(id, base) { return base * Math.min(1, Math.pow(RadarSignature.of(id) / RadarSignature.REF, 0.25)); }
   static lowObservable(id) { return RadarSignature.of(id) < 0.2; }   // shaped for it: F-22, F-35, B-2
-  // a hostile nation's surveillance (its coastal radars and the early-warning radar's picture, abstracted) holds the
-  // aircraft: within SURVEY of its coast scaled by the signature, or seen by the early-warning radar itself
-  static surveilled(g, t) {
+  // whether a radar sees it: Sensors (sensors.js)
+
+}
+// =====================================================================
+// SENSORS — whether the enemy can see an aircraft: the one place that answers "is it seen?", so a detection rule is
+// changed here without touching who fires, how a missile flies or what a hit does.
+//   - A fighter's radar: out to its range scaled by the target's radar signature (RadarSignature), not through the
+//     ground, and not into the ground clutter: looking down on a target lower than CLUTTER_AGL above the ground it
+//     loses it beyond CLUTTER_RANGE (the rule Melbourne's early-warning radar keeps: iads.js). The KITE is a fictional
+//     fighter; its radar's look-down limit is a game assumption.
+//   - A pilot's eyes: inside RadarSignature.VISUAL (2 km), not through the ground, whatever the signature.
+//   - A hostile nation's surveillance (its coastal radars, abstracted, and its early-warning radar's picture): an
+//     aircraft is held out to RadarSignature.SURVEY off the coast scaled by its signature; one in the ground clutter
+//     only near the coast over the water (within CLUTTER_RANGE) or where the early-warning radar itself sees it.
+// =====================================================================
+class Sensors {
+  static CLUTTER_AGL = 60;      // m above the ground (as EarlyWarningRadar)
+  static CLUTTER_RANGE = 3000;  // m (as EarlyWarningRadar)
+  static STEP = 40;             // m between line-of-sight samples
+  static agl(g, p) { return p[1] - Math.max(0, g.world.surface(p[0], p[2])); }
+  // the ground between a and b? (sampled every STEP metres)
+  static clear(g, a, b) {
+    const w = g.world, n = Math.max(1, Math.ceil(vlen(sub(b, a)) / Sensors.STEP));
+    for (let i = 1; i < n; i++) { const t = i / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t; if (y <= w.surface(x, z)) return false; }
+    return true;
+  }
+  // a fighter's radar at `from` (REF range `base`) on target t (an aircraft, the player's jet or an entity)
+  static fighterRadar(g, from, t, base) {
+    const p = (t.jet || t).p, d = vlen(sub(p, from));
+    if (d > RadarSignature.range(base, t)) return false;
+    if (d > Sensors.CLUTTER_RANGE && from[1] > p[1] && Sensors.agl(g, p) < Sensors.CLUTTER_AGL) return false;   // looking down into the clutter
+    return Sensors.clear(g, from, p);
+  }
+  // a pilot's eyes
+  static eyes(g, from, t) { const p = (t.jet || t).p; return vlen(sub(p, from)) < RadarSignature.VISUAL && Sensors.clear(g, from, p); }
+  // the nation's surveillance picture of the player (or another aircraft)
+  static surveillance(g, t) {
     const j = t?.jet || t, p = j?.p; if (!p) return false;
     if (g.iads?.picture && t === g.jet) return true;
-    const k = RadarSignature.factor(t);
-    return (g.world.regions || []).some(r => r.hostile && r.distance(p[0], p[2]) < RadarSignature.SURVEY * k);
+    const k = RadarSignature.factor(t), low = Sensors.agl(g, p) < Sensors.CLUTTER_AGL;
+    return (g.world.regions || []).some(r => {
+      if (!r.hostile) return false;
+      const d = r.distance(p[0], p[2]);
+      return low ? d > 0 && d < Sensors.CLUTTER_RANGE * k : d < RadarSignature.SURVEY * k;   // low: only off the coast over the water
+    });
   }
 }
 // =====================================================================
@@ -13450,9 +13489,8 @@ class CombatSystem extends GameSystem {
   // a fixed load, a lone aircraft deep in Melbourne's defences runs dry and has no answer left.
   static RESTOCK = { free: { idle: 3, every: 0.4 }, easy: { idle: 3, every: 0.4 }, normal: { idle: 4, every: 0.8 }, hard: { idle: 6, every: 1.5 } };
   static restockFor(g) { return CombatSystem.RESTOCK[g.session?.def ? (g.session.difficulty || 'normal') : 'free'] || CombatSystem.RESTOCK.normal; }
-  // free flight and air combat: the flares and chaff refill like the gun and the missiles — once the dispenser has
-  // been quiet for 3 s, a flare and a chaff cartridge every 0.4 s (a full load of 30 in 12 s). Missions keep the
-  // finite load; the ground crew refills it after landing (operations.js).
+  // once the dispenser has been quiet for RESTOCK.idle seconds, a flare and a chaff cartridge every RESTOCK.every
+  // (free flight: a full load of 30 in 12 s); landing at the base refills them at once (operations.js)
   _restock(dt, j, g) {
     const W = j.def.weapons, F = W.flares || 0, C = W.chaff ?? F;
     const R = CombatSystem.restockFor(g);
@@ -13544,6 +13582,10 @@ class CombatSystem extends GameSystem {
   // free flight on SAFE assist: enemy fire does the player no harm — except over Melbourne (its ADIZ and airspace),
   // where its air force fights for real
   get shielded() { const g = this.g; return g.session?.mode === 'free' && g.assistLevel === 'safe' && !(g.border?.level >= 1); }
+  // may the enemy engage t at all? Not the player flying a trainer (unarmed: no one shoots at it, over Melbourne or
+  // Seoul): its fighters leave it alone, its air defence does not pick it, no alert is scrambled at it. The one rule
+  // every enemy fire decision asks (fighters, air defence, alert, CAP).
+  static engageable(g, t) { return !(t === g.jet && Aircraft.category(g.jet.def) === 'trainer'); }
   // What the hits have done, seen from outside: an aircraft under 60% trails grey smoke, under 30% black smoke with
   // flames licking out of it; a damaged vehicle smokes from its hull, black and burning near the end (within 4 km of
   // the camera). Also counts down the hit flash of the target box (hitT).
@@ -13625,9 +13667,9 @@ class CombatSystem extends GameSystem {
         else { const i=this.entities.filter(e=>e.team==='friendly'&&!e.ground).indexOf(a); dest=CombatSystem.slotAim(a,j,(i%2?1:-1)*(70+35*i),-100-40*i);turnLimit=Math.max(turnLimit,1);slotted=true; }
         if(!slotted)n.cfg.cruise=clamp(j.speed+(vlen(sub(dest,n.p))-120)*0.2,75,n.cfg.maxSpeed);
       } else if(!a.exit&&!a.route) {
-        const candidates=[j,...this.entities.filter(e=>e.team==='friendly'&&e.health>0&&!e.ground)];
-        const victim=candidates.reduce((best,e)=>vlen(sub((e.jet||e).p,n.p))<vlen(sub((best.jet||best).p,n.p))?e:best,j),v=victim.jet||victim;
-        const d=sub(v.p,n.p),dist=vlen(d),threat=g.missiles.flying.some(m=>m.track===a&&vlen(sub(m.p,n.p))<1300);
+        const candidates=[...(CombatSystem.engageable(g,j)?[j]:[]),...this.entities.filter(e=>e.team==='friendly'&&e.health>0&&!e.ground)];   // never a trainer the player flies
+        const victim=candidates.length?candidates.reduce((best,e)=>vlen(sub((e.jet||e).p,n.p))<vlen(sub((best.jet||best).p,n.p))?e:best):null,v=victim?victim.jet||victim:j;
+        const d=sub(v.p,n.p),dist=victim?vlen(d):Infinity,threat=g.missiles.flying.some(m=>m.track===a&&vlen(sub(m.p,n.p))<1300);
         // radar warning: the player's radar lock (an infrared seeker is passive and gives none) spikes the bandit's
         // receiver; after its reaction time it goes defensive: beams the radar, descends to put the ground behind it
         // (the notch) and dispenses chaff
@@ -13642,7 +13684,9 @@ class CombatSystem extends GameSystem {
           const los=norm(sub(n.p,j.p)),beam=norm([los[2],0,-los[0]]),side=dot(beam,n.F)>=0?1:-1;
           dest=madd(n.p,beam,1200*side);dest[1]=Math.max(g.world.surface(dest[0],dest[2])+150,n.p[1]-300);
           turnLimit=Math.max(turnLimit,1);
-        } else if(dist<Math.max(RadarSignature.range(S.detect,v),Math.min(S.detect,RadarSignature.VISUAL))) {   // its radar (by the target's radar signature: RadarSignature) or the crew's eyes
+        } else if(victim&&(()=>{   // what its radar or the crew's eyes see of the victim (Sensors: signature, terrain, clutter), four times a second
+            if(a.seenOf!==victim||(a.sensT=(a.sensT??0)-dt)<=0){a.seenOf=victim;a.sensT=0.25;a.seesRadar=Sensors.fighterRadar(g,n.p,victim,S.detect);a.seesEye=!a.seesRadar&&Sensors.eyes(g,n.p,victim);}
+            return a.seesRadar||a.seesEye;})()) {
           if(a.state==='PATROL'){a.state='DETECT';a.detectUntil=a.age+1;}
           if(a.state==='DETECT'&&a.age<a.detectUntil)dest=v.p;
           else if(dist<380) {a.state='DISENGAGE';dest=madd(n.p,basisYPR(n.yaw+0.8,0.1,0).F,1300);}
@@ -13654,7 +13698,7 @@ class CombatSystem extends GameSystem {
           }
           if(a.state==='ENGAGE'&&a.pursuit!=='LAG'&&dot(norm(d),n.F)>0.85&&a.cooldown<0&&!v.grounded) { this.launchNpc(a,victim); a.cooldown=S.fire; }
           // beyond visual range (a.bvr: the farthest launch, metres): a radar missile once the nose is on the target
-          else if(a.bvr&&a.state==='PURSUE'&&dist<Math.min(a.bvr,RadarSignature.range(S.detect,v))&&dot(norm(d),n.F)>0.92&&a.cooldown<0&&!v.grounded&&(a.rounds??1)>0) { this.launchNpc(a,victim); a.cooldown=S.fire*1.4; }
+          else if(a.bvr&&a.state==='PURSUE'&&a.seesRadar&&dist<a.bvr&&dot(norm(d),n.F)>0.92&&a.cooldown<0&&!v.grounded&&(a.rounds??1)>0) { this.launchNpc(a,victim); a.cooldown=S.fire*1.4; }
         } else { a.state='PATROL';dest=[a.home[0]+Math.sin(a.age*0.06)*800,a.home[1],a.home[2]+Math.cos(a.age*0.06)*800]; }
       }
       const d=sub(dest,n.p),yaw=Math.atan2(d[0],-d[2]);
@@ -16040,13 +16084,15 @@ class BorderWatch extends GameSystem {
 // follows when the player enters Melbourne's airspace. Ground control (GCI) keeps vectoring them: their "home" is the
 // player's position, so they fly to the intruder and fight with the normal combat AI. They fight to kill: radar up to
 // 9 km (with the GCI picture), radar missiles fired from beyond visual range (two, four or six each by difficulty: AirWar.rounds), the burner on the way in;
-// and while the intruder stays in the ADIZ, every pair lost is replaced by the next one off the alert line. When the
+// and while the intruder stays in the ADIZ, every pair lost is replaced by the next one off the alert line while it has one. When the
 // player has been back in the KADIZ for a while the survivors fly home to their base.
 // How many can go up depends on the state of Nillumbik Air Base in the saved battlefield (melAir: the Far Shore
 // operations, melbourne_ops.js): four from a whole base, two from a damaged one, none from a wrecked one; and none
 // while a strike has its runway cut (closed).
+// They come out of the fighters Melbourne has ready for the sortie, shared with the CAP (ReadyForce, air_force.js): once
+// those are up, down or rearming at home, no more are sent until one is ready again.
 // The fighters appear airborne over the runway, climbing out: aircraft on the ground cannot take off yet.
-// Melbourne has to see the intruder first (RadarSignature.surveilled): a fighter-sized aircraft is seen as it crosses the
+// Melbourne has to see the intruder first (Sensors.surveillance): a fighter-sized aircraft is seen as it crosses the
 // median line; a stealthy one only close to the coast (an F-22 within about 2 km of it), so the alert waits until then,
 // and the controller vectors the fighters to where the intruder was last seen.
 // =====================================================================
@@ -16066,14 +16112,14 @@ class QuickReactionAlert extends GameSystem {
   // fighters Melbourne can put up now: by the air base's state, none while its runway is cut
   get cap() {
     if (this.closed) return 0;
-    const air = this.g.battlefield?.data?.melAir ?? 100;
-    return air >= 60 ? QuickReactionAlert.MAX_UP : air >= 25 ? 2 : 0;
+    const air = this.g.battlefield?.data?.melAir ?? 100, base = air >= 60 ? QuickReactionAlert.MAX_UP : air >= 25 ? 2 : 0;
+    return Math.min(base, this.up.length + this.pending.length * 2 + this.g.readyForce.alertFree);   // those up, and what is ready (ReadyForce)
   }
   // a line crossed: the alert answers once Melbourne sees the intruder (update)
   _crossed(e) { this.want = e.to; }
   _scramble(level) {
     const g = this.g, P = RADIO_CAST.player.call, radio = g.director?.radio, e = { to: level };
-    if (e.to === 0) return;
+    if (e.to === 0 || !CombatSystem.engageable(g, g.jet)) return;   // not at a trainer
     if (this.cool[e.to] > 0 || this.up.filter(a => a.health > 0).length + this.pending.length * 2 + 2 > this.cap) return;
     this.cool[e.to] = QuickReactionAlert.COOLDOWN;
     const delay = QuickReactionAlert.DELAY[e.to - 1] * (g.siteDamage?.slow ?? 1);   // twice as long with the command post down (war_damage.js)
@@ -16098,13 +16144,14 @@ class QuickReactionAlert extends GameSystem {
     const j = g.jet; if (!j) return;
     for (let i = 0; i < 3; i++) if (this.cool[i] > 0) this.cool[i] -= dt;
     // what Melbourne sees of the intruder: its surveillance, or one of the alert fighters' own radars
-    const seen = RadarSignature.surveilled(g, j) || this.up.some(a => a.health > 0 && vlen(sub(a.jet.p, j.p)) < RadarSignature.range(a.skill?.detect || 9000, j));
+    const seen = Sensors.surveillance(g, j) || this.up.some(a => a.health > 0 && Sensors.fighterRadar(g, a.jet.p, j, a.skill?.detect || 9000));
     if (seen) { this.seen = j.p.slice(); this.seenAgo = 0; } else this.seenAgo += dt;
     if (this.want && seen) { const L = this.want; this.want = 0; this._scramble(L); }   // the line it was last seen crossing
     for (const q of this.pending) q.t -= dt;
     const due = this.pending.filter(q => q.t <= 0); this.pending = this.pending.filter(q => q.t > 0);
     for (const q of due) if (!this.closed) this._launch(q.level);
-    this.up = this.up.filter(a => a.health > 0 && g.combat.entities.includes(a));
+    const gone = this.up.filter(a => a.health <= 0 || !g.combat.entities.includes(a)); this.up = this.up.filter(a => !gone.includes(a));
+    for (const a of gone) g.readyForce.leave(a);
     this.gci -= dt; this.clock += dt;
     if (this.gci <= 0 && this.seen) { this.gci = 1.5; for (const a of this.up) if (!a.exit) a.home = this.seen.slice(); }   // vector them to where the intruder was last seen
     // no farther than the pursuit limit past the median line (AirWar.PURSUIT): then home
@@ -16112,10 +16159,10 @@ class QuickReactionAlert extends GameSystem {
     if (deep.length) { for (const a of deep) g.director?.retire(a, a.base); g.director?.radio.say('bastion', 'Alert flight, BASTION. Do not pursue past the line. Return to base.'); }
     const level = this.g.border?.level ?? 0;
     // the intruder went home: no new scrambles are pending, and the fighters fly back to their base after a while
-    if (level === 0) { this.clear += dt; this.gap = 0; this.pending = []; this.want = 0; if (this.clear > 40) { for (const a of this.up) g.director?.retire(a, a.base); this.up = []; } return; }
+    if (level === 0) { this.clear += dt; this.gap = 0; this.pending = []; this.want = 0; if (this.clear > 40) { for (const a of this.up) { g.director?.retire(a, a.base); g.readyForce.leave(a); } this.up = []; } return; }
     this.clear = 0;
     // still in the ADIZ with room on the line: the next pair goes up (a lost pair is replaced)
-    if (!this.pending.length && this.up.length + 2 <= this.cap && this.seenAgo < 30) {   // only for an intruder they still know is there
+    if (!this.pending.length && this.up.length + 2 <= this.cap && this.seenAgo < 30 && CombatSystem.engageable(g, j)) {   // only for an intruder they still know is there
       const slow = g.siteDamage?.slow ?? 1;
       if ((this.gap += dt) > QuickReactionAlert.NEXT[0] * slow) {
         this.gap = 0; this.pending.push({ t: QuickReactionAlert.NEXT[1] * slow, level });
@@ -16207,20 +16254,54 @@ class Departures {
   clear() { this.list = []; }
 }
 
+// The fighters Melbourne has ready for one sortie (one air base's force): the CAP's pair on station and the rest on the
+// alert line (QuickReactionAlert; all of them where there is no CAP). One that goes home is not replaced by a fresh one
+// the moment it leaves: it comes back to its own place, CAP or alert, after TURNAROUND. One shot down is gone for the
+// rest of an operation; in free flight, which has no end, a reserve aircraft takes its place after the same time.
+// Game values: easy 2, normal 4, hard 6 aircraft.
+class ReadyForce extends GameSystem {
+  static SIZE = { easy: 2, normal: 4, hard: 6 };
+  static TURNAROUND = 300;   // s from turning for home to being ready again (the flight back, fuel and missiles)
+  constructor(g) { super(); this.g = g; this.reset(); }
+  reset() { this.turn = []; this.lost = { cap: 0, alert: 0 }; this.told = false; }   // turn: { t: s until ready, role }
+  get size() { return ReadyForce.SIZE[this.g.session?.difficulty || 'normal'] ?? ReadyForce.SIZE.normal; }
+  // a role's aircraft that cannot fly now: at home getting ready, or shot down
+  away(role) { return this.turn.filter(q => q.role === role).length + this.lost[role]; }
+  get capSize() { const c = this.g.cap; return c?.active ? c.size : 0; }
+  get alertUp() { const q = this.g.qra; return q ? q.up.length + q.pending.length * 2 : 0; }   // flying, and called but not yet off the ground
+  // aircraft ready to go now: for the station, and on the alert line
+  get capFree() { return Math.max(0, this.capSize - (this.g.cap?.out ?? 0) - this.away('cap')); }
+  get alertFree() { return Math.max(0, this.size - this.capSize - this.alertUp - this.away('alert')); }
+  // an aircraft is done: shot down, or on its way home
+  leave(a) { const role = a.cap ? 'cap' : 'alert'; if (a.health <= 0 && this.g.session?.def) this.lost[role]++; else this.turn.push({ t: ReadyForce.TURNAROUND, role }); }
+  update(dt, g) {
+    if (g.state !== 'play') return;
+    for (const q of this.turn) q.t -= dt;
+    this.turn = this.turn.filter(q => q.t > 0);
+    // nothing of Melbourne's in the air and no one to send: WATCHTOWER says so, once each time (the moment to strike)
+    const up = (g.cap?.out ?? 0) + this.alertUp;
+    if (up) { this.told = false; return; }
+    if (!this.told && !this.capFree && this.alertFree < 2 && this.away('cap') + this.away('alert') > 0 && (g.border?.level ?? 0) >= 1) {
+      this.told = true;
+      g.director?.radio?.say('watch', `${RADIO_CAST.player.call}, WATCHTOWER. Melbourne has no fighters left to send for now. The sky is yours.`, true);
+    }
+  }
+}
+
 class CombatAirPatrol extends GameSystem {
   static SIZE = 2;          // fighters on station
   static WAKE = 30000;      // m: the station is flown while the player is this close to it
   static SLEEP = 42000;     // m: farther, with the pair holding station, it is kept as a count
-  static RELIEF = 300;      // s before a lost or empty fighter is replaced from Nillumbik
   static HOME = 40;         // s with the intruder back in the KADIZ before the pair returns to station
   static ALT = 6100;        // m (20,000 ft)
   static OWN = 15000;       // m: what the pair's own radars pick up, without the ground controller
   constructor(g) { super(); this.g = g; this.reset(); }
-  reset() { this.off = false; this.flight = []; this.held = null; this.relief = []; this.awake = false; this.committed = false; this.quiet = 0; this.gci = 0; this.serial = 0; this.seen = null; this.home = new Departures(this.g); }
+  reset() { this.off = false; this.flight = []; this.held = null; this.awake = false; this.committed = false; this.quiet = 0; this.gci = 0; this.serial = 0; this.seen = null; this.home = new Departures(this.g); }
   // flown in free flight and in Melbourne's operations, while Nillumbik can still put fighters up
   get active() { const s = this.g.session; return !this.off && !!s && (s.mode === 'free' || s.def?.theatre === 'melbourne'); }
   get size() { return AirWar.melAir(this.g) >= 25 ? CombatAirPatrol.SIZE : 0; }
   get alive() { return this.flight.filter(a => a.health > 0); }
+  get out() { return this.active ? (this.held ?? this.size) + this.flight.length : 0; }   // on station (flown or kept as a count): ReadyForce
   // the racetrack: two 10 km legs north-south, 3 km apart, 3.5 km outside Melbourne's territorial sea (in its ADIZ)
   get station() {
     if (this._station) return this._station;
@@ -16266,15 +16347,14 @@ class CombatAirPatrol extends GameSystem {
     if (!j || !S || g.state !== 'play' || !this.active) return;
     if (this.held === null) this.held = this.size;   // a new sortie: the pair is on station
     this.home.update();
-    // losses and empty fighters (missiles gone: home) are relieved from Nillumbik after a while
+    // losses and empty fighters (missiles gone: home) leave the station; Nillumbik fills it again once it has one ready
     for (const a of this.flight) {
-      if (a.health <= 0 || (!g.combat.entities.includes(a) && !this.home.list.includes(a))) { a.lost = true; this.relief.push(CombatAirPatrol.RELIEF); }
-      else if (!a.exit && (a.rounds ?? 1) <= 0) { const b = AirWar.nearestBase(g.world, a.jet.p); this.home.send(a, [b.x, 1500, b.z]); a.lost = true; this.relief.push(CombatAirPatrol.RELIEF); }
+      if (a.health <= 0 || (!g.combat.entities.includes(a) && !this.home.list.includes(a))) a.lost = true;
+      else if (!a.exit && (a.rounds ?? 1) <= 0) { const b = AirWar.nearestBase(g.world, a.jet.p); this.home.send(a, [b.x, 1500, b.z]); a.lost = true; }
     }
-    this.flight = this.flight.filter(a => !a.lost);
-    this.relief = this.relief.map(t => t - dt);
-    for (const t of this.relief) if (t <= 0 && this.size > 0 && !g.qra?.closed) { if (this.awake) this._relieve(); else this.held++; }
-    this.relief = this.relief.filter(t => t > 0);
+    const gone = this.flight.filter(a => a.lost); this.flight = this.flight.filter(a => !a.lost);
+    for (const a of gone) g.readyForce.leave(a);
+    for (let n = g.readyForce.capFree; n > 0 && !g.qra?.closed; n--) { if (this.awake) this._relieve(); else this.held++; }
     const far = flatDist(j.p, S.centre);
     if (!this.awake && far < CombatAirPatrol.WAKE && this.held > 0) this._wake();
     else if (this.awake && !this.committed && far > CombatAirPatrol.SLEEP && this.flight.every(a => a.standby)) this._sleep();
@@ -16282,13 +16362,13 @@ class CombatAirPatrol extends GameSystem {
     this.alive.forEach((a, i) => { a.mapTag = i === 0 && a.standby ? 'CAP' : null; });
     // BASTION commits the pair on an intruder in the ADIZ; any of them locked up by a radar or shot at defends itself.
     // With the command post down (war_damage.js) nobody vectors them: they commit on what their own radar sees.
-    // Melbourne has to see the intruder: its surveillance (RadarSignature.surveilled: a stealthy aircraft only near the
-    // coast) or the pair's own radars at the range they see this aircraft at
-    const own = this.alive.some(a => vlen(sub(a.jet.p, j.p)) < RadarSignature.range(a.skill?.detect || 9000, j)), seen = own || RadarSignature.surveilled(g, j);
+    // Melbourne has to see the intruder: its surveillance (Sensors.surveillance: a stealthy aircraft only near the
+    // coast, a low one only off the coast or under the early-warning radar) or the pair's own radars (Sensors.fighterRadar)
+    const own = this.alive.some(a => Sensors.fighterRadar(g, a.jet.p, j, a.skill?.detect || 9000)), seen = own || Sensors.surveillance(g, j);
     if (seen) this.seen = j.p.slice();
     const level = g.border?.level ?? 0, c = g.combat, told = seen && (!g.siteDamage?.commandDown || this.alive.some(a => vlen(sub(a.jet.p, j.p)) < CombatAirPatrol.OWN));
     const targeted = this.alive.some(a => a.health < (a.hp0 ?? 100) || g.missiles.flying.some(m => m.track === a && m.owner !== 'enemy') || (c.target === a && c.lock >= 1 && g.missiles.spec.guidance !== 'ir'));
-    if (!this.committed && ((level >= 1 && told) || targeted)) this._commit(level < 1);
+    if (!this.committed && CombatSystem.engageable(g, j) && ((level >= 1 && told) || targeted)) this._commit(level < 1);   // not on a trainer
     if (!this.committed) return;
     if ((this.gci -= dt) <= 0 && this.seen) { this.gci = 1.5; for (const a of this.alive) if (!a.exit && !a.standby) a.home = this.seen.slice(); }   // the controller vectors them to where it was last seen
     for (const a of this.alive) if (!a.exit && !a.standby && AirWar.past(g, a.jet.p) > AirWar.PURSUIT) this._hold(a, this._nearestLeg(a));   // no farther than the pursuit limit
@@ -16760,7 +16840,7 @@ class AirDefenceNetwork extends GameSystem {
     const g = this.g, w = g.world, list = [g.jet, ...g.combat.entities.filter(e => e.team === 'friendly' && !e.ground && e.health > 0)];
     let best = null, bd = Infinity;
     for (const t of list) {
-      if (!this.alive(t)) continue;
+      if (!this.alive(t) || !CombatSystem.engageable(g, t)) continue;   // never a trainer the player flies
       const p = this.pos(t), d = Math.hypot(p[0] - from[0], p[2] - from[2]), agl = p[1] - Math.max(0, w.surface(p[0], p[2]));
       if (d > S.mez * (radar ? RadarSignature.factor(t) : 1) || d >= bd || agl < S.floor || p[1] - from[1] > S.ceiling || !this.clear(from, p)) continue;
       best = t; bd = d;
@@ -16977,7 +17057,7 @@ class RadarWarning extends GameSystem {
     for (const a of g.combat.entities) {   // enemy fighters: the radar on the attack (lock), or searching (a patrol, a raid's escort)
       if (a.team !== 'enemy' || a.ground || a.health <= 0 || a.exit) continue;
       const d = vlen(sub(a.jet.p, j.p));
-      if (d <= RadarSignature.range(a.skill?.detect || 9000, j) && ['PURSUE', 'ENGAGE', 'DETECT'].includes(a.state)) out.push({ p: a.jet.p, sym: 'K', level: 1, unit: a });
+      if ((a.seenOf === j ? a.seesRadar : d <= RadarSignature.range(a.skill?.detect || 9000, j)) && ['PURSUE', 'ENGAGE', 'DETECT'].includes(a.state)) out.push({ p: a.jet.p, sym: 'K', level: 1, unit: a });
       else if (d < RadarWarning.RANGE && !a.striker) out.push({ p: a.jet.p, sym: 'K', level: 0, unit: a });
     }
     for (const m of g.missiles.flying) if (m.owner === 'enemy' && m.track === j && ['radar', 'sarh'].includes((m.w || weaponSpec(m.id)).guidance)) out.push({ p: m.p, sym: 'M', level: 2, unit: m });
@@ -21468,7 +21548,7 @@ class Game {
     bus.on('region:ready', e => addLines(world.region(e.id)));
     this.setAircraft('f16');
     this.structures=new StructureSystem(this);this.craters=new CraterSystem(this);this.combat = new CombatSystem(this);this.ops = new FlightOperations(this);
-    this.ejection=new EjectionSystem(this);this.traffic=new TrafficSystem(this);this.sites=new MilitarySites(this);this.parked=new ParkedAircraft(this);this.director=new MissionDirector(this);this.ground=new GroundForceSystem(this);this.battlefield=new BattlefieldState();this.cargo=new CargoSystem(this);this.border=new BorderWatch(this);this.qra=new QuickReactionAlert(this);this.iads=new AirDefenceNetwork(this);this.seoulDefence=new SeoulAirDefence(this);this.rwr=new RadarWarning(this);this.cap=new CombatAirPatrol(this);this.kalert=new SeohanAlert(this);this.raids=new RaidPlanner(this);this.siteDamage=new SiteDamage(this);this.systems.unshift(this.combat,this.structures,this.craters);this.systems.push(this.ground,this.cargo,this.ops,this.sites,this.parked,this.traffic,this.ejection,this.director,this.border,this.qra,this.cap,this.raids,this.kalert,this.iads,this.seoulDefence,this.siteDamage,this.rwr);
+    this.ejection=new EjectionSystem(this);this.traffic=new TrafficSystem(this);this.sites=new MilitarySites(this);this.parked=new ParkedAircraft(this);this.director=new MissionDirector(this);this.ground=new GroundForceSystem(this);this.battlefield=new BattlefieldState();this.cargo=new CargoSystem(this);this.border=new BorderWatch(this);this.readyForce=new ReadyForce(this);this.qra=new QuickReactionAlert(this);this.iads=new AirDefenceNetwork(this);this.seoulDefence=new SeoulAirDefence(this);this.rwr=new RadarWarning(this);this.cap=new CombatAirPatrol(this);this.kalert=new SeohanAlert(this);this.raids=new RaidPlanner(this);this.siteDamage=new SiteDamage(this);this.systems.unshift(this.combat,this.structures,this.craters);this.systems.push(this.ground,this.cargo,this.ops,this.sites,this.parked,this.traffic,this.ejection,this.director,this.border,this.readyForce,this.qra,this.cap,this.raids,this.kalert,this.iads,this.seoulDefence,this.siteDamage,this.rwr);
     this.scorchBuf = new Float32Array(32); this.foamBuf = new Float32Array(32);
     bus.on('cmd:center',()=>{this.controls.cursor=[this.W/2,this.centerY];this.keyStick={turn:0,climb:0};if(this.jet.assist&&!this.jet.grounded){this.jet.recover=5;this.combat.message('RECOVERY: WINGS LEVEL');}});
     bus.on('cmd:target', () => {if(this.state==='play')this.combat.cycle();});
@@ -21823,7 +21903,7 @@ class App {
     g.setAircraft(options.aircraft||this.save.data.selected.aircraft,options.livery);g.cargo.reset();
     g.particles.n=0;g.missiles.flying=[];g.missiles.next=0;
     g.impacts.reset();
-    g.ejection.reset();g.combat.reset();g.director.reset();g.sites.reset();g.structures.reset();g.craters.reset();g.border?.reset();g.qra?.reset();g.cap?.reset();g.raids?.reset();g.kalert?.reset();g.iads?.reset();g.seoulDefence?.reset();g.siteDamage?.reset();g.rwr?.reset();g.flash=g.shake=g.gStress=0;g.shocks=[];g.waves.reset();g.keyStick=null;
+    g.ejection.reset();g.combat.reset();g.director.reset();g.sites.reset();g.structures.reset();g.craters.reset();g.border?.reset();g.readyForce?.reset();g.qra?.reset();g.cap?.reset();g.raids?.reset();g.kalert?.reset();g.iads?.reset();g.seoulDefence?.reset();g.siteDamage?.reset();g.rwr?.reset();g.flash=g.shake=g.gStress=0;g.shocks=[];g.waves.reset();g.keyStick=null;
     this.session=g.session=new MissionSession(this,options);
     // the western front: free flight's battle is laid out from the saved battlefield; an operation starts its own in setup
     if(options.mode==='free'||this.session.def?.op)g.battlefield.newSortie();   // a sortie: the front settles, Melbourne repairs
@@ -21878,7 +21958,7 @@ class App {
       ready: true,
       start: () => this.launch({mode:'free',start:'airborne'}),
       launch: options => this.launch(options),
-      defs: { AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS },   // read-only data for tests
+      defs: { AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors },   // read-only data for tests
       i18n: I18N,   // the language: lang, set(), t(), missing (the English text that had no translation)
       app: app,
       sim: g,
