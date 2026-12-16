@@ -6280,6 +6280,7 @@ I18N.add('ko', {
   'Flight assist: {level}': '비행 보조: {level}',
   'SAFE': '안전', 'STANDARD': '표준', 'OFF': '꺼짐',
   'NO STORES': '무장 없음',
+  '+{n} in {s} s': '{s}초 뒤 +{n}',
   'SOUND ON': '소리 켬',
   'SOUND OFF': '소리 끔',
   'USE THE BROWSER FULLSCREEN MENU': '브라우저 메뉴에서 전체 화면을 켜세요',
@@ -7042,6 +7043,8 @@ I18N.add('ko', {
   'SABLE flight, BASTION. You are being targeted. Engage, weapons free.': 'SABLE 편대, BASTION. 귀기가 조준당하고 있다. 교전하라, 무기 사용 자유.',
   'SABLE flight, BASTION. Commit. Intruder bearing {brg}, {km} kilometres, angels {angels}. Weapons free.': 'SABLE 편대, BASTION. 공격 개시. 침입기 방위 {brg}, {km}킬로미터, 고도 {angels}. 무기 사용 자유.',
   'SABLE flight, BASTION. Intruder has left the zone. Resume CAP.': 'SABLE 편대, BASTION. 침입기가 구역을 벗어났다. 초계 재개.',
+  'SABLE flight, BASTION. Copy, winchester. Return to base.': 'SABLE 편대, BASTION. 탄약 소진 확인. 기지로 복귀하라.',
+  'KITE flight, BASTION. Copy, winchester. Return to base.': 'KITE 편대, BASTION. 탄약 소진 확인. 기지로 복귀하라.',
   'SEOHAN CONTROL. HANUL flight, scramble, scramble. Raid inbound from the west.': '서한 관제. HANUL 편대, 긴급 발진, 긴급 발진. 서쪽에서 공습 접근.',
   'SEOHAN CONTROL. No alert aircraft available.': '서한 관제. 가용 비상 대기기 없음.',
   'HANUL flight, airborne with two. Committing on the bandits.': 'HANUL 편대, 2기 이륙. 적기로 향한다.',
@@ -12164,9 +12167,14 @@ class Loadout {
   // carry them); aircraft list them in def.loadouts (a role an aircraft lacks falls back to 'air').
   // spares: reloads left for the whole load (Infinity in free flight and air combat; set by difficulty in
   // missions). An empty station is reloaded RELOAD seconds after it fires while spares remain.
+  // recharge: with the spares gone, seconds until the next weapons come back on their own (0: never). A game
+  // concession like the flares' (CombatSystem.RESTOCK): a lone aircraft is never left with nothing to fire. It is
+  // slower than a spare, and one type at a time: the selected one first, a quarter of its stations at once (at least
+  // one: an AGM-88 at a time, nine of an Apache's 38 rockets).
   static get RELOAD() { return CFG.missile.reload; }
-  constructor(def, role = 'air', spares = 0) {
-    this.role = role; this.spares = this.spares0 = spares;
+  static RECHARGE = { easy: 8, normal: 15, hard: 30 };   // s, by difficulty
+  constructor(def, role = 'air', spares = 0, recharge = 0) {
+    this.role = role; this.spares = this.spares0 = spares; this.recharge = this.charge = recharge;
     const pick = r => def.loadouts?.[r]?.length ? def.loadouts[r] : null;   // a role the aircraft has no load for: its air load, else its strike load (a helicopter)
     const list = pick(role) || pick('air') || pick('strike') || def.points.rails.map(p => [WEAPON_DEFAULT, p]);
     this.stations = list.map(([w, p]) => ({ w, p, ready: true, slide: 1, reload: 0 }));
@@ -12186,7 +12194,14 @@ class Loadout {
     st.ready = false; st.slide = 0; st.reload = Loadout.RELOAD; this.lastX = st.p[0];
     return st;
   }
-  rearm() { for (const s of this.stations) { s.ready = true; s.slide = 1; s.reload = 0; } this.spares = this.spares0; }   // the ground crew reloads everything
+  rearm() { for (const s of this.stations) { s.ready = true; s.slide = 1; s.reload = 0; } this.spares = this.spares0; this.charge = this.recharge; }   // the ground crew reloads everything
+  empty(w) { return this.stations.filter(s => s.w === w && !s.ready); }
+  step(w) { return Math.max(1, Math.floor(this.stations.filter(s => s.w === w).length / 4)); }   // how many of a type one recharge brings back
+  // the selected weapon's next recharge { n weapons, s seconds }, or null (spares left, or nothing to recharge)
+  get charging() {
+    const n = this.spares > 0 || !this.recharge ? 0 : Math.min(this.empty(this.selected).length, this.step(this.selected));
+    return n ? { n, s: Math.max(1, Math.ceil(this.charge)) } : null;
+  }
   // count down the empty stations; returns true when one was reloaded
   tick(dt) {
     let done = false;
@@ -12195,7 +12210,16 @@ class Loadout {
       s.reload -= dt;
       if (s.reload <= 0) { s.ready = true; s.slide = 0; this.spares--; done = true; }
     }
-    return done;
+    return this._recharge(dt) || done;
+  }
+  _recharge(dt) {
+    if (this.spares > 0 || !this.recharge) return false;
+    const w = [this.selected, ...this.types].find(t => this.empty(t).length);
+    if (!w) { this.charge = this.recharge; return false; }
+    if ((this.charge -= dt) > 0) return false;
+    this.charge = this.recharge;
+    for (const s of this.empty(w).slice(0, this.step(w))) { s.ready = true; s.slide = 0; }
+    return true;
   }
 }
 // =====================================================================
@@ -12637,12 +12661,13 @@ class MissileSystem extends GameSystem {
     this.loadout = null; this.flying = []; this.internal = false;
   }
   mesh(id) { return this.meshes[id] || this.meshes[WEAPON_DEFAULT] || Object.values(this.meshes)[0]; }
-  configure(def, role = this.loadout?.role || 'air', spares = this.loadout?.spares ?? Infinity) {
+  configure(def, role = this.loadout?.role || 'air', spares = this.loadout?.spares ?? Infinity, recharge = this.loadout?.recharge ?? 0) {
     this.internal = def.weapons.internal;
     this.nose = def.points.nose;
-    this.loadout = new Loadout(def, role, spares);
+    this.loadout = new Loadout(def, role, spares, recharge);
   }
   get spares() { return this.loadout?.spares ?? 0; }
+  get charging() { return this.loadout?.charging ?? null; }   // the selected weapon's recharge (Loadout)
   get selected() { return this.loadout?.selected; }
   get spec() { return this.loadout?.spec || weaponSpec(); }
   get ready() { return this.loadout ? this.loadout.stations.filter(s => s.w === this.loadout.selected).map(s => s.ready) : []; }
@@ -12791,6 +12816,8 @@ class MissileSystem extends GameSystem {
   update(dt, g) {
     for (const st of this.loadout?.stations || []) if (st.slide < 1) st.slide = Math.min(1, st.slide + dt / 0.4);
     if (this.loadout?.tick(dt)) this.bus.emit('missile:armed', { spares: this.spares, ready: this.ready });
+    const c = this.charging, key = c ? c.n + '/' + c.s : '';
+    if (key !== this.chargeKey) { this.chargeKey = key; this.bus.emit('missile:charging', { spares: this.spares, ready: this.ready, charge: c }); }   // once a second: the count on the missile label
     this.flying = this.flying.filter(m => {
       const np = this._fly(m, dt, g), w = m.w, S = w.sim;
       if (!(m.owner === 'sam' && m.age < CFG.missile.drop + 1.2) && g.combat?.missileHit(m, m.p, np)) return false;   // a SAM climbing out clears its own launcher first
@@ -13715,7 +13742,7 @@ class CombatSystem extends GameSystem {
       n.update(dt,cmd,a.team!=='enemy'?n.cfg.cruise>n.speed+25:!!a.dash&&a.state!=='ENGAGE'&&!a.exit,g.world);
       if(a.close&&a.follow&&!a.route&&!a.exit)CombatSystem.holdStation(a,dt);
       if(a.salvo?.left>0)this._salvo(n,a,a.salvo,dt);
-      if(a.team==='enemy'){a.gunCool=(a.gunCool||0)-dt;a.burst=Math.max(0,(a.burst||0)-dt);g.guns.trigger(n,'enemy',a.burst>0&&n.health>0&&!a.exit,dt,Infinity,S.spread);}
+      if(a.team==='enemy'){a.gunCool=(a.gunCool||0)-dt;a.burst=Math.max(0,(a.burst||0)-dt);const spent=g.guns.trigger(n,'enemy',a.burst>0&&n.health>0&&!a.exit,dt,a.shells??Infinity,S.spread);if(a.shells!==undefined)a.shells-=spent;}   // a counted drum (a.shells: AirWar.load) runs out
       DamageSmoke.emit(g,n,dt);ExhaustSmoke.emit(g,n,dt);
     }
     const fired=g.guns.trigger(j,'player',g.controls.cannon&&j.engine&&j.health>0,dt,this.ammo);
@@ -14482,11 +14509,13 @@ class MissionSession {
     const count=m?(m.enemies||0)+(this.extra||0):(this.enemies||0);
     const p=m?.point||m?.route?.[0]||[7000,800,6000];
     for(let i=0;i<count;i++)b.spawn('enemy',[p[0]+i*180,p[1]+i*60,p[2]+i*260]);
-    // free flight and air combat reload forever; a mission's spare loads depend on the difficulty
+    // free flight and air combat reload forever; a mission's spare loads, and how fast weapons come back once those
+    // are gone (Loadout.RECHARGE), depend on the difficulty
     const role=this.op?this.op.stores:m?.range?'strike':(this.stores||'air');
     const stations=(g.jet.def.loadouts?.[role]||g.jet.def.points.rails).length;
     const spares=m?Math.round(stations*({easy:2,normal:1,hard:0.5}[this.difficulty||'normal']??1)):Infinity;
-    g.missiles.configure(g.jet.def,role,spares);g.ui.missiles(g.missiles.ready,g.missiles.selected,g.missiles.spares);   // the ground crew loads for the sortie
+    const recharge=m?Loadout.RECHARGE[this.difficulty||'normal']??Loadout.RECHARGE.normal:0;
+    g.missiles.configure(g.jet.def,role,spares,recharge);g.ui.missiles(g.missiles.ready,g.missiles.selected,g.missiles.spares);   // the ground crew loads for the sortie
     if(m?.range)for(let i=0;i<3;i++){const x=4850+i*420,z=2850+i*100;b.spawnRange([x,g.world.surface(x,z),z]);}
     if(m?.identify){this.unknown=b.spawn('neutral',m.point||[11000,900,7200],'f35','unknown');this.unknown.id='UNKNOWN-1';}
     if(m?.escort){this.escort=b.spawn('friendly',[8800,550,12500],'f35','escort');this.escort.id='COAST-1';}
@@ -16135,7 +16164,7 @@ class QuickReactionAlert extends GameSystem {
       const u = [Math.sin(b.hdg), 0, -Math.cos(b.hdg)], side = k ? 1 : -1;
       const p = [b.x + u[0] * (200 + k * 150) + -u[2] * 45 * side, 0, b.z + u[2] * (200 + k * 150) + u[0] * 45 * side];
       p[1] = g.world.surface(p[0], p[2]) + 260 + k * 40;
-      const a = Object.assign(g.combat.spawn('enemy', p), { id: 'KITE ' + ++this.serial, skill, home: j.p.slice(), cooldown: 6 + k * 2, bvr: QuickReactionAlert.BVR, rounds: AirWar.rounds(g), dash: true });
+      const a = Object.assign(g.combat.spawn('enemy', p), { id: 'KITE ' + ++this.serial, skill, home: j.p.slice(), cooldown: 6 + k * 2, bvr: QuickReactionAlert.BVR, ...AirWar.load(g), dash: true });
       a.jet.yaw = b.hdg; a.jet.cfg.cruise = Math.max(a.jet.cfg.cruise || 0, 230);
       a.qra = true; a.maf = true; a.base = [b.x, g.world.surface(b.x, b.z) + 600, b.z]; this.up.push(a);
     }
@@ -16157,6 +16186,13 @@ class QuickReactionAlert extends GameSystem {
     // no farther than the pursuit limit past the median line (AirWar.PURSUIT): then home
     const deep = this.up.filter(a => !a.exit && AirWar.past(g, a.jet.p) > AirWar.PURSUIT);
     if (deep.length) { for (const a of deep) g.director?.retire(a, a.base); g.director?.radio.say('bastion', 'Alert flight, BASTION. Do not pursue past the line. Return to base.'); }
+    // out of weapons (missiles gone, the cannon all but empty): home
+    const dry = this.up.filter(a => !a.exit && AirWar.winchester(a));
+    if (dry.length) {
+      for (const a of dry) { g.director?.retire(a, a.base); g.readyForce.leave(a); }
+      this.up = this.up.filter(a => !dry.includes(a));
+      g.director?.radio.say('bastion', 'KITE flight, BASTION. Copy, winchester. Return to base.');
+    }
     const level = this.g.border?.level ?? 0;
     // the intruder went home: no new scrambles are pending, and the fighters fly back to their base after a while
     if (level === 0) { this.clear += dt; this.gap = 0; this.pending = []; this.want = 0; if (this.clear > 40) { for (const a of this.up) { g.director?.retire(a, a.base); g.readyForce.leave(a); } this.up = []; } return; }
@@ -16214,9 +16250,14 @@ class AirWar {
   // a Melbourne fighter (KITE) at p heading yaw: its radar sees 9 km with the ground controller's picture
   // radar missiles a Melbourne fighter carries, by difficulty (easy 2, normal 4, hard 6: a lone intruder has a chance)
   static rounds(g) { return { easy: 2, normal: 4, hard: 6 }[g.session?.difficulty || 'normal'] ?? 4; }
+  static WINCHESTER = 0.1;   // the share of the drum left at which a fighter without missiles calls it empty
+  // what a Melbourne fighter carries: missiles (rounds) and its cannon's full drum (shells), both counted
+  static load(g) { return { rounds: AirWar.rounds(g), shells: FICTIONAL_BANDIT.weapons.cannon }; }
+  // out of weapons: every missile fired and the cannon all but empty. Only then does a fighter go home for it.
+  static winchester(a) { return (a.rounds ?? 1) <= 0 && (a.shells ?? Infinity) <= a.jet.def.weapons.cannon * AirWar.WINCHESTER; }
   static fighter(g, p, yaw, id, props = {}) {
     const diff = g.session?.difficulty || 'normal';
-    const a = Object.assign(g.combat.spawn('enemy', p), { id, maf: true, skill: { ...(SKILLS[diff] || SKILLS.normal), detect: 9000 }, cooldown: 6, ...props });
+    const a = Object.assign(g.combat.spawn('enemy', p), { id, maf: true, skill: { ...(SKILLS[diff] || SKILLS.normal), detect: 9000 }, cooldown: 6, ...AirWar.load(g), ...props });
     a.jet.yaw = yaw; a.home = p.slice();
     return a;
   }
@@ -16263,7 +16304,7 @@ class ReadyForce extends GameSystem {
   static SIZE = { easy: 2, normal: 4, hard: 6 };
   static TURNAROUND = 300;   // s from turning for home to being ready again (the flight back, fuel and missiles)
   constructor(g) { super(); this.g = g; this.reset(); }
-  reset() { this.turn = []; this.lost = { cap: 0, alert: 0 }; this.told = false; }   // turn: { t: s until ready, role }
+  reset() { this.turn = []; this.lost = { cap: 0, alert: 0 }; this.told = false; }   // turn: { t: s until ready, role, a: the aircraft }
   get size() { return ReadyForce.SIZE[this.g.session?.difficulty || 'normal'] ?? ReadyForce.SIZE.normal; }
   // a role's aircraft that cannot fly now: at home getting ready, or shot down
   away(role) { return this.turn.filter(q => q.role === role).length + this.lost[role]; }
@@ -16273,10 +16314,12 @@ class ReadyForce extends GameSystem {
   get capFree() { return Math.max(0, this.capSize - (this.g.cap?.out ?? 0) - this.away('cap')); }
   get alertFree() { return Math.max(0, this.size - this.capSize - this.alertUp - this.away('alert')); }
   // an aircraft is done: shot down, or on its way home
-  leave(a) { const role = a.cap ? 'cap' : 'alert'; if (a.health <= 0 && this.g.session?.def) this.lost[role]++; else this.turn.push({ t: ReadyForce.TURNAROUND, role }); }
+  leave(a) { const role = a.cap ? 'cap' : 'alert'; if (a.health <= 0 && this.g.session?.def) this.lost[role]++; else this.turn.push({ t: ReadyForce.TURNAROUND, role, a }); }
   update(dt, g) {
     if (g.state !== 'play') return;
     for (const q of this.turn) q.t -= dt;
+    // shot down on the way home: in an operation it does not come back
+    if (g.session?.def) for (const q of this.turn) if (q.a?.health <= 0) { this.lost[q.role]++; q.t = 0; }
     this.turn = this.turn.filter(q => q.t > 0);
     // nothing of Melbourne's in the air and no one to send: WATCHTOWER says so, once each time (the moment to strike)
     const up = (g.cap?.out ?? 0) + this.alertUp;
@@ -16316,7 +16359,7 @@ class CombatAirPatrol extends GameSystem {
     const T = this.station.track, n = Math.min(this.held, this.size), yaw = AirWar.heading(T[0], T[1]);
     for (let k = 0; k < n; k++) {
       const p = vlerp(T[0], T[1], 0.5 - 0.12 * k); p[1] += k * 150;
-      const a = AirWar.fighter(this.g, p, yaw, `SABLE ${++this.serial}`, { cap: true, rounds: AirWar.rounds(this.g) });
+      const a = AirWar.fighter(this.g, p, yaw, `SABLE ${++this.serial}`, { cap: true });
       this._hold(a, 1); this.flight.push(a);
     }
     this.held = 0; this.awake = true;
@@ -16326,7 +16369,7 @@ class CombatAirPatrol extends GameSystem {
   // a fresh fighter from Nillumbik to the station
   _relieve() {
     const g = this.g, b = AirWar.nearestBase(g.world, this.station.centre); if (!b) return;
-    const a = AirWar.fighter(g, AirWar.climbOut(g, b, 0), b.hdg, `SABLE ${++this.serial}`, { cap: true, rounds: AirWar.rounds(this.g) });
+    const a = AirWar.fighter(g, AirWar.climbOut(g, b, 0), b.hdg, `SABLE ${++this.serial}`, { cap: true });
     this._hold(a, 0); this.flight.push(a);
     if (this.committed) AirWar.commit(a);
   }
@@ -16347,11 +16390,12 @@ class CombatAirPatrol extends GameSystem {
     if (!j || !S || g.state !== 'play' || !this.active) return;
     if (this.held === null) this.held = this.size;   // a new sortie: the pair is on station
     this.home.update();
-    // losses and empty fighters (missiles gone: home) leave the station; Nillumbik fills it again once it has one ready
+    // losses and empty fighters (AirWar.winchester: home) leave the station; Nillumbik fills it again once it has one ready
     for (const a of this.flight) {
       if (a.health <= 0 || (!g.combat.entities.includes(a) && !this.home.list.includes(a))) a.lost = true;
-      else if (!a.exit && (a.rounds ?? 1) <= 0) { const b = AirWar.nearestBase(g.world, a.jet.p); this.home.send(a, [b.x, 1500, b.z]); a.lost = true; }
+      else if (!a.exit && AirWar.winchester(a)) { const b = AirWar.nearestBase(g.world, a.jet.p); this.home.send(a, [b.x, 1500, b.z]); a.lost = a.dry = true; }
     }
+    if (this.flight.some(a => a.dry)) g.director?.radio.say('bastion', 'SABLE flight, BASTION. Copy, winchester. Return to base.');
     const gone = this.flight.filter(a => a.lost); this.flight = this.flight.filter(a => !a.lost);
     for (const a of gone) g.readyForce.leave(a);
     for (let n = g.readyForce.capFree; n > 0 && !g.qra?.closed; n--) { if (this.awake) this._relieve(); else this.held++; }
@@ -16478,7 +16522,7 @@ class StrikeRaid {
     const g = this.g, b = this.base, hdg = this.from ? AirWar.heading([this.from[0], 0, this.from[1]], this.route[0]) : b?.hdg ?? Math.PI / 2;
     const at = k => this.from ? [this.from[0] - k * 160, StrikeRaid.ALT + k * 40, this.from[1] + (k % 2 ? 60 : -60)] : AirWar.climbOut(g, b, k);
     for (let k = 0; k < 4; k++) {
-      const striker = k < 2, a = AirWar.fighter(g, at(k), hdg, striker ? `GRAVEL ${k + 1}` : `TALON ${k - 1}`, { raid: this, rounds: striker ? 0 : AirWar.rounds(g) });
+      const striker = k < 2, a = AirWar.fighter(g, at(k), hdg, striker ? `GRAVEL ${k + 1}` : `TALON ${k - 1}`, { raid: this, ...(striker ? { rounds: 0 } : {}) });
       if (striker) { Object.assign(a, { route: this.route, leg: 0, legR: 900, cruise: StrikeRaid.CRUISE, striker: true, aims: this.aims.slice(k * 2, k * 2 + 2) }); this.strikers.push(a); }
       else { Object.assign(a, { escort: true, slot: [k === 2 ? -1500 : 1500, 300, 2500] }); this.escorts.push(a); }   // a sweep ahead of the strikers
     }
@@ -16519,7 +16563,8 @@ class StrikeRaid {
   _escorts(dt) {
     const g = this.g, lead = this.lead, esc = this.escorts.filter(a => a.health > 0 && !a.exit);
     if (!esc.length) return;
-    if (!lead) { for (const a of esc) this.home.send(a, [this.base?.x ?? a.jet.p[0] - 40000, StrikeRaid.ALT, this.base?.z ?? a.jet.p[2]]); return; }
+    for (const a of esc) if (!lead || AirWar.winchester(a)) this.home.send(a, [this.base?.x ?? a.jet.p[0] - 40000, StrikeRaid.ALT, this.base?.z ?? a.jet.p[2]]);
+    if (!lead) return;
     const K = AirWar.korean(g), near = r => K.filter(j => esc.some(a => vlen(sub(j.p, a.jet.p)) < r) || vlen(sub(j.p, lead.jet.p)) < r);
     if (!this.engaged && near(StrikeRaid.COMMIT).length) {
       this.engaged = true; this.quiet = 0; this.gci = 0;
@@ -20767,6 +20812,7 @@ class UiController {
     this.el.snd.addEventListener('mousedown', e => e.stopPropagation());
     this.el.snd.addEventListener('click', () => bus.emit('cmd:sound'));
     for (const ev of ['missile:fired', 'missile:armed', 'weapon:selected']) bus.on(ev, e => this.missiles(e.ready, e.weapon, e.spares));
+    bus.on('missile:charging', e => { this.charge = e.charge; this.missiles(e.ready, undefined, e.spares); });
     this.labels();
   }
   // the words outside the menu in the player's language: the title card, the pause button, the hint strip's prompt
@@ -20791,11 +20837,11 @@ class UiController {
   autopilot(on) { document.body.classList.toggle('auto', on); }
   error(msg) { this.el.bar.hidden = true; this.el.status.textContent = msg; this.el.status.style.color = '#ff9a8a'; }
   start() { this.el.title.classList.add('gone'); document.body.classList.add('play'); }
-  // the selected weapon and one pip per station loaded with it
+  // the selected weapon and one pip per station loaded with it, then the spares left or the seconds to the next recharge
   missiles(ready, weapon, spares = this.spares) {
     const el = document.getElementById('msl'); if (weapon || !ready.length) this.weapon = weapon; this.spares = spares;   // no stations: the label clears
     el.replaceChildren(document.createTextNode((this.weapon || (ready.length ? 'MSL' : tr('NO STORES'))) + ' '), ...ready.slice(0, 8).map(r => { const i = document.createElement('i'); if (!r) i.className = 'off'; return i; }),
-      document.createTextNode(spares === Infinity ? ' ∞' : spares > 0 ? ' +' + spares : ''));
+      document.createTextNode(spares === Infinity ? ' ∞' : spares > 0 ? ' +' + spares : this.charge ? ' ' + tr('+{n} in {s} s', this.charge) : ''));
   }
   sound(on) { this.el.snd.textContent = on ? tr('SOUND ON') : tr('SOUND OFF'); this.el.snd.classList.toggle('on', on); }
   view(name) { this.el.view.textContent = tr(name); document.body.dataset.view = name; }
