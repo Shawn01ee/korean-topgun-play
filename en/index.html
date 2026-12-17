@@ -7382,14 +7382,15 @@ I18N.add('ko', {
   'The war is over. Melbourne has won.': '전쟁이 끝났습니다. 멜버른의 승리입니다.',
   'The war has run {t}. It goes on in flight and between your sorties. Bring Melbourne\'s strength to 0.': '개전 후 {t}. 비행 중에도, 출격과 출격 사이에도 전쟁은 계속됩니다. 멜버른의 전력을 0으로 만드세요.',
   'Both sides attack at once. Aircraft, supplies and sites are limited: a site destroyed takes its worth off that side\'s strength for good. Bring Melbourne\'s strength to 0.': '양쪽이 동시에 공격합니다. 항공기도, 보급도, 시설도 한정돼 있습니다. 시설이 파괴되면 그 중요도만큼 전력이 영구히 깎입니다. 멜버른의 전력을 0으로 만드세요.',
-  'Ready: {f} fighters, {s} strikers, {t} transports · turning round: {r} · in reserve: {v} · supplies {n}%': '출격 가능: 전투기 {f}, 폭격기 {s}, 수송기 {t} · 정비 중 {r} · 예비 {v} · 보급 {n}%',
+  'Ready: {f} fighters, {s} strikers, {t} transports, {h} helicopters · turning round: {r} · in reserve: {v} · supplies {n}%': '출격 가능: 전투기 {f}, 폭격기 {s}, 수송기 {t}, 헬기 {h} · 정비 중 {r} · 예비 {v} · 보급 {n}%',
   'YOUR ROLE': '이번 출격의 역할', 'OUR OPERATIONS': '아군 작전', 'SEEN COMING': '접근 중인 적', 'MELBOURNE\'S SITES': '멜버른의 시설', 'OUR SITES': '우리 시설', 'WHAT HAS HAPPENED': '전황 기록',
   'Nothing planned right now. The staff orders the next operation within a minute.': '지금은 계획된 작전이 없습니다. 참모부가 1분 안에 다음 작전을 내립니다.',
   'The first strike and the first sweep lift off with you.': '첫 공습과 첫 제공 편대가 당신과 함께 나갑니다.',
   'The number is what each site takes off its side\'s strength when it is destroyed.': '앞의 숫자는 파괴됐을 때 그 나라의 전력에서 깎이는 값입니다.',
   'Strike on {target}': '{target} 공습', 'Fighter sweep over the sea': '바다 위 제공권 장악', 'Fighters over Seoul': '서울 상공 방어', 'Reconnaissance of {target}': '{target} 정찰', 'Transport with supplies': '보급 수송',
   'formation over the sea, target unknown': '바다 위 편대, 목표 미상', 'Paratroops for {target}': '{target} 공수 강습',
-  'in enemy hands: {what}': '적이 점령: {what}', 'held by our paratroops: {what}': '아군 공수부대가 점령: {what}', 'paratroops {a} against {d} squads': '교전 중: 공수부대 {a}개 분대 대 수비대 {d}개 분대',
+  'in enemy hands: {what}': '적이 점령: {what}', 'held by our troops: {what}': '아군 강습부대가 점령: {what}', 'landed troops {a} against {d} squads': '교전 중: 강습부대 {a}개 분대 대 수비대 {d}개 분대',
+  'Helicopter assault on {target}': '{target} 헬기 강습', 'low contacts over the sea, target unknown': '바다 위 저공 표적, 목표 미상',
   'on station': '임무 중', 'in the air, {n} min out': '비행 중, 도착까지 {n}분', 'held: {why}': '대기: {why}', 'lift-off in {n} min': '{n}분 뒤 이륙',
   'not seen lately': '최근 정보 없음', 'working': '가동 중', 'working, {n}% repaired': '가동 중, 복구 {n}%', 'destroyed: {what}': '파괴됨: {what}',
   // ---- the sites ----
@@ -7400,24 +7401,30 @@ I18N.add('ko', {
   'SEOUL': '서울', 'NATIONAL COMMAND': '국가지휘소', 'MND JCS': '국방부·합참', 'SEOHAN AB': '서한 기지', 'SEOUL AB': '서울 기지', 'HAN POWER': '한강 발전소', 'WEST PORT OIL': '서항 유류기지', 'ARMS WORKS': '군수공장', 'SEOUL EW': '서울 조기경보 레이더', 'ECHO DEPOT': 'ECHO 보급소', '56TH DIV': '56사단',
   'STATE COMMAND': '멜버른 국가지휘소', 'JOC': '합동작전사령부(JOC)', 'YARRA POWER': '야라 발전소', 'BAY OIL': '만 유류기지', 'MAF WORKS': '멜버른 항공공장', 'EW RADAR': '조기경보 레이더(EW RADAR)', 'DEPOT': '보급창(DEPOT)', '1ST DIV': '1사단(1ST DIV)', 'NAVAL BASE': '해군기지(NAVAL BASE)',
   // ---- why an operation waits, shrinks or turns back ----
-  'supplies too low': '보급 부족', 'not enough strikers ready': '출격할 폭격기 부족', 'not enough escorts ready': '호위기 부족', 'not enough fighters ready': '출격할 전투기 부족', 'no transport ready': '수송기 없음',
+  'supplies too low': '보급 부족', 'not enough strikers ready': '출격할 폭격기 부족', 'not enough escorts ready': '호위기 부족', 'not enough fighters ready': '출격할 전투기 부족', 'no transport ready': '수송기 없음', 'not enough helicopters ready': '출격할 헬기 부족',
   'target already destroyed': '목표가 이미 파괴됨', 'turned back: losses too high': '손실이 커서 회항', 'all aircraft lost': '전 기체 손실', 'cut down: not enough aircraft ready': '기체 부족으로 축소',
   // ---- the roles ----
   'Intercept': '요격', 'Air superiority': '제공', 'Escort': '호위', 'Suppress air defence': '방공 제압', 'Strike mission': '타격', 'Close air support': '근접지원',
-  'Stop Melbourne\'s strikers and paratroop transports before they reach our sites.': '멜버른의 폭격기와 공수부대 수송기가 우리 시설에 닿기 전에 막으세요.',
+  'Stop Melbourne\'s strikers, paratroop transports and low-flying helicopters before they reach our sites.': '멜버른의 폭격기, 공수부대 수송기, 저공 헬기가 우리 시설에 닿기 전에 막으세요.',
   'Shoot down Melbourne\'s fighters over the sea, so that our strikes get through and theirs do not.': '바다 위에서 멜버른 전투기를 격추해 아군 공습의 길을 열고 적의 길은 막으세요.',
   'Stay with our strikers and keep the fighters off them until they release.': '아군 폭격기 곁을 지키며 폭탄을 떨어뜨릴 때까지 적 전투기를 막으세요.',
   'Knock out the radars that cover a target before our strikers get there.': '아군 폭격기가 도착하기 전에 목표를 지키는 레이더를 부수세요.',
   'Bomb the target with the strike package. Escorts and a suppression pair fly with you.': '공습 편대와 함께 목표를 폭격하세요. 호위기와 방공 제압기가 함께 납니다.',
-  'Help our ground forces: the landing force on the west coast, and any paratroops that have come down at a site.': '아군 지상군을 도우세요. 서해안의 상륙군과, 시설에 내려온 적 공수부대가 목표입니다.',
+  'Help our ground forces: the landing force on the west coast, and any enemy troops that have come down at a site.': '아군 지상군을 도우세요. 서해안의 상륙군과, 시설에 내려온 적 강습부대가 목표입니다.',
+  'Helicopter assault': '헬기 강습', 'Cross the sea low with our helicopters. A KUH-1 carries a squad: land it beside the site. An armed helicopter clears the landing zone and helps the squads take the site.': '아군 헬기와 함께 바다를 낮게 건너세요. KUH-1 수리온은 1개 분대를 태우고 시설 옆에 착륙합니다. 공격헬기는 착륙장을 정리하고 분대의 점령을 돕습니다.',
+  'Your squad is down at {site}: lift off and come home': '분대 하차 완료: {site}. 이륙해서 귀환하라', 'No helicopters to go with: wait for the next assault': '함께 갈 헬기가 없음: 다음 강습을 기다려라',
+  'Land beside {site} and wait for the squad to get out': '{site} 옆에 착륙해 분대가 내릴 때까지 기다려라', 'Take your squad to {site}: {km} km, stay low': '분대를 {site}까지 수송: {km} km, 낮게 날아라',
+  'Hold {site}: our {a} squads are inside': '{site} 사수: 아군 {a}개 분대가 안에 있다', 'Help our squads take {site}: {a} against {d}': '{site} 점령 지원: 아군 {a}개 분대 대 적 {d}개 분대', 'Clear the landing zone at {site}: {km} km, stay low': '{site} 착륙장 확보: {km} km, 낮게 날아라',
+  'SQUAD OUT - LIFT OFF': '분대 하차 완료 - 이륙하라',
   'Shoot down fighters {n}: nearest {km} km': '적 전투기 격추 {n}: 가장 가까운 적 {km} km', 'Shoot down fighters {n}: hold over the sea': '적 전투기 격추 {n}: 바다 위에서 대기',
   'Stop the strikers for {target} ({n}): {km} km out': '폭격기 저지 {n}: 목표 {target}, 남은 거리 {km} km', 'Stop strikers {n}: none seen yet, wait off the coast': '폭격기 저지 {n}: 아직 안 보임, 해안 앞에서 대기',
   'No strike to escort: wait for the next one': '호위할 공습이 없음: 다음 편대를 기다려라', 'Fighters on {op}: {km} km from the strikers': '{op}에 적 전투기 접근: 폭격기까지 {km} km', 'Stay with {op} until it releases': '{op} 호위: 폭탄을 떨어뜨릴 때까지 곁을 지켜라',
   'Knock out {site} ahead of {op}: {km} km': '{op}보다 먼저 {site} 제압: {km} km', 'the strike': '공습 편대', 'No battery left: the way is open': '남은 포대 없음: 길이 열렸다',
   'Destroy {site}: {km} km': '{site} 파괴: {km} km', 'No target known: wait for reconnaissance': '알려진 목표 없음: 정찰을 기다려라',
-  'Destroy ground targets at the front {n}': '전선의 지상 표적 파괴 {n}', 'Paratroops at {site}: destroy ground targets {n}': '{site}에 적 공수부대: 지상 표적 파괴 {n}',
-  'Stop the paratroop transports for {target} ({n}): {km} km out': '공수부대 수송기 저지 {n}: 목표 {target}, 남은 거리 {km} km', 'Come home: land at Seohan and park': '귀환: 서한에 착륙해 주기',
+  'Destroy ground targets at the front {n}': '전선의 지상 표적 파괴 {n}', 'Enemy troops at {site}: destroy ground targets {n}': '{site}에 적 강습부대: 지상 표적 파괴 {n}',
+  'Stop the paratroop transports for {target} ({n}): {km} km out': '공수부대 수송기 저지 {n}: 목표 {target}, 남은 거리 {km} km', 'Stop the helicopters for {target} ({n}): {km} km out': '적 헬기 저지 {n}: 목표 {target}, 남은 거리 {km} km', 'Helicopters low over the sea ({n}): go down and look for them': '바다 위 저공 헬기 {n}: 내려가서 눈으로 찾아라', 'Come home: land at Seohan and park': '귀환: 서한에 착륙해 주기',
   '{op} to {target}: lift-off in {n} s': '{op} → {target}: {n}초 뒤 이륙', '{op} to {target}: held, {why}': '{op} → {target}: 대기, {why}', '{op} to {target}: {s} strikers, {f} escorts, {n} s out': '{op} → {target}: 폭격기 {s}, 호위 {f}, 도착까지 {n}초',
+  '{op} to {target}: {s} helicopters, {f} armed, {n} s out': '{op} → {target}: 병력 헬기 {s}, 공격헬기 {f}, 도착까지 {n}초', '{op}: the squads are down at {target}': '{op}: 분대 하차 완료, {target}',
   'TIME LEFT {t}': '남은 시간 {t}',
   // ---- the radio ----
   'ALL STATIONS, WATCHTOWER. This is not a drill. Melbourne is coming across the sea in strength. All flights, weapons free.': '전 무전국, 워치타워. 실제 상황이다. 멜버른이 대규모로 바다를 건너오고 있다. 전 편대, 무기 사용 자유.',
@@ -7435,10 +7442,15 @@ I18N.add('ko', {
   'ALL STATIONS, WATCHTOWER. Slow aircraft forming over the sea, probably transports.': '전 무전국, 워치타워. 바다 위에 느린 항적이 모이고 있다. 수송기로 보인다.',
   'ALL STATIONS, WATCHTOWER. Melbourne paratroops are down at {site}. Ground forces, hold them.': '전 무전국, 워치타워. 멜버른 공수부대가 {site}에 강하했다. 지상군은 막아라.',
   'ALL STATIONS, WATCHTOWER. Our paratroops are down at {site}.': '전 무전국, 워치타워. 아군 공수부대, {site} 강하 완료.',
-  'SEOHAN CONTROL. {site} is in enemy hands. Take it back.': '서한 관제. {site} 함락. 되찾아라.', 'ALL STATIONS, WATCHTOWER. Our paratroops hold {site}.': '전 무전국, 워치타워. 아군 공수부대가 {site} 점령.',
-  'ALL STATIONS, WATCHTOWER. {site} is ours again.': '전 무전국, 워치타워. {site} 탈환.', 'ALL STATIONS, WATCHTOWER. The landing at {site} is beaten.': '전 무전국, 워치타워. {site}에 강하한 적을 물리쳤다.',
-  'ALL STATIONS, WATCHTOWER. We have lost our paratroops at {site}.': '전 무전국, 워치타워. {site}의 아군 공수부대를 잃었다.', 'ALL STATIONS, WATCHTOWER. {op} is on its way to {target} with paratroops.': '전 무전국, 워치타워. 공수부대를 태운 {op} 편대 출격. 목표는 {target}.',
-  'Our paratroops landing at {site}': '아군 공수부대, {site} 강하', 'Melbourne paratroops landing at {site}': '멜버른 공수부대, {site} 강하', '{site} retaken': '{site} 탈환', 'The landing at {site} is beaten': '{site} 강하 부대 격퇴', '{site} taken by Melbourne paratroops': '멜버른 공수부대, {site} 점령', '{site} taken by our paratroops': '아군 공수부대, {site} 점령',
+  'SEOHAN CONTROL. {site} is in enemy hands. Take it back.': '서한 관제. {site} 함락. 되찾아라.', 'ALL STATIONS, WATCHTOWER. Our troops hold {site}.': '전 무전국, 워치타워. 아군 강습부대가 {site} 점령.',
+  'ALL STATIONS, WATCHTOWER. Melbourne helicopters, {op}, coming in low for {target}. Shoot them down before they land.': '전 무전국, 워치타워. 멜버른 헬기 {op}, 저공으로 접근 중. 목표는 {target}. 착륙 전에 격추하라.',
+  'ALL STATIONS, WATCHTOWER. Low contacts over the sea, probably helicopters. Look for them by eye.': '전 무전국, 워치타워. 바다 위 저공 표적, 헬기로 보인다. 눈으로 찾아라.',
+  'ALL STATIONS, WATCHTOWER. {op} is on its way to {target}: helicopters, low over the sea.': '전 무전국, 워치타워. 헬기 강습대 {op} 출격. 저공으로 바다를 건넌다. 목표는 {target}.',
+  'ALL STATIONS, WATCHTOWER. Melbourne helicopter troops are down at {site}. Ground forces, hold them.': '전 무전국, 워치타워. 멜버른 헬기 강습대가 {site}에 착륙했다. 지상군은 막아라.', 'ALL STATIONS, WATCHTOWER. Our helicopter troops are down at {site}.': '전 무전국, 워치타워. 아군 헬기 강습대, {site} 착륙 완료.',
+  'ALL STATIONS, WATCHTOWER. {site} is ours again.': '전 무전국, 워치타워. {site} 탈환.', 'ALL STATIONS, WATCHTOWER. The landing at {site} is beaten.': '전 무전국, 워치타워. {site}에 내린 적을 물리쳤다.',
+  'ALL STATIONS, WATCHTOWER. We have lost our troops at {site}.': '전 무전국, 워치타워. {site}의 아군 강습부대를 잃었다.', 'ALL STATIONS, WATCHTOWER. {op} is on its way to {target} with paratroops.': '전 무전국, 워치타워. 공수부대를 태운 {op} 편대 출격. 목표는 {target}.',
+  'Our paratroops landing at {site}': '아군 공수부대, {site} 강하', 'Melbourne paratroops landing at {site}': '멜버른 공수부대, {site} 강하', '{site} retaken': '{site} 탈환', 'The landing at {site} is beaten': '{site} 침투 부대 격퇴', '{site} taken by Melbourne paratroops': '멜버른 공수부대, {site} 점령', '{site} taken by our paratroops': '아군 공수부대, {site} 점령',   // (the last two: in wars saved before the helicopters)
+  'Our helicopter troops landing at {site}': '아군 헬기 강습대, {site} 착륙', 'Melbourne helicopter troops landing at {site}': '멜버른 헬기 강습대, {site} 착륙', '{site} taken by Melbourne troops': '멜버른 강습부대, {site} 점령', '{site} taken by our troops': '아군 강습부대, {site} 점령',
   'SEOHAN CONTROL. Transport down with supplies and aircraft.': '서한 관제. 수송기 도착. 보급품과 항공기가 들어왔다.',
   'ALL STATIONS, WATCHTOWER. We have lost a transport. Supplies will be late.': '전 무전국, 워치타워. 수송기를 잃었다. 보급이 늦어진다.',
   'ALL STATIONS, WATCHTOWER. Melbourne is down to {n} percent. Keep pressing.': '전 무전국, 워치타워. 멜버른 전력이 {n}퍼센트까지 떨어졌다. 계속 밀어붙여라.',
@@ -7449,7 +7461,7 @@ I18N.add('ko', {
   '{call}, SEOHAN CONTROL. New aircraft, same war. Back in the fight.': '{call}, 서한 관제. 새 기체다. 전쟁은 아직 끝나지 않았다. 다시 싸워라.',
   // ---- the pilot's record and our own buildings ----
   'WHAT THIS AIRCRAFT DID': '이번 기체의 전과', 'THIS SORTIE SO FAR': '이번 출격 합계', 'YOUR RECORD IN THIS WAR': '이 전쟁에서 나의 전과', 'Nothing yet. The next one will do better.': '아직 없습니다. 다음 기체로 만회하세요.',
-  'Fighters': '전투기 격추', 'Strikers': '폭격기 격추', 'Transports': '수송기 격추', 'SAM radars': '방공 레이더 파괴', 'Ground targets': '지상 표적 파괴', 'Jobs done': '역할 완수', 'Sites destroyed': '파괴한 시설', 'Off Melbourne\'s strength': '멜버른 전력 피해',
+  'Fighters': '전투기 격추', 'Strikers': '폭격기 격추', 'Transports': '수송기 격추', 'Helicopters': '헬기 격추', 'SAM radars': '방공 레이더 파괴', 'Ground targets': '지상 표적 파괴', 'Jobs done': '역할 완수', 'Sites destroyed': '파괴한 시설', 'Off Melbourne\'s strength': '멜버른 전력 피해',
   'Seoul loses {n} strength with the aircraft.': '기체 손실로 서울 전력 -{n}', 'You: {what} {n}': '나의 전과 · {what}: {n}',
   'Our own buildings brought down: {a} by you, {b} by the rest of our side (strength -{n})': '아군 무기로 무너진 우리 건물: 내가 {a}채, 다른 아군이 {b}채 (전력 -{n})', 'Our own buildings brought down by you: {n} (-{m} points)': '내가 무너뜨린 우리 건물: {n}채 (-{m}점)',
   'YOU HIT OUR OWN BUILDINGS - {n} DOWN': '우리 건물을 맞혔다 - {n}채 붕괴', 'OVER THE CITY - MIND WHAT IS BEHIND YOUR TARGET': '도심 상공 - 표적 뒤의 건물을 조심하라',
@@ -7459,7 +7471,8 @@ I18N.add('ko', {
   'Weapons away. Coming off target.': '투하 완료. 목표에서 이탈한다.', 'Good hits on {target}. It is burning.': '{target} 명중. 불타고 있다.', 'Airborne. Heading west for {target}.': '이륙 완료. 서쪽으로 향한다, 목표는 {target}.', 'Losses too high. We are turning back.': '손실이 너무 크다. 회항한다.',
   'SEOHAN CONTROL. Air raid warning red. {op} is {km} km from {target}. Everyone take cover.': '서한 관제. 공습경보, 공습경보. {op} 편대, {target}까지 {km} km. 전원 대피하라.',
   'GRANITE 6. Heavy artillery along the whole front. We are holding.': 'GRANITE 6. 전선 전체에 포격이 심하다. 아직 버티고 있다.', 'GRANITE 6. We are losing vehicles at the front. Any aircraft, we need help here.': 'GRANITE 6. 전선에서 차량을 잃고 있다. 누구든 항공 지원을 바란다.',
-  // ---- the dispensers are empty
+  // ---- the dispensers: what is left (flight_text.js; every mode), and empty
+  'FLARES': '플레어', 'AWAY': '투하!', 'refilling': '다시 채우는 중', '{key} to drop': '{key} 키로 투하',
   'NO FLARES LEFT - TURN HARD, THEY REFILL': '플레어 소진 - 급선회로 버텨라, 곧 다시 찬다', 'THIS AIRCRAFT CARRIES NO FLARES': '이 기체에는 플레어가 없다', 'INCOMING MISSILE - NO FLARES, TURN HARD': '미사일 접근 — 플레어 없음, 급선회!', 'RADAR MISSILE - TURN SIDEWAYS TO IT, {key} CHAFF': '레이더 미사일 — 옆으로 꺾으며 {key} 채프!',
   // ---- why a weapon does not lock (flight_text.js; every mode) ----
   'NO LOCK: too far, {d} km (reaches {r} km)': '락온 안 됨: 너무 멀다, {d} km (사거리 {r} km)',
@@ -13238,19 +13251,22 @@ class Flare extends Effect {
   }
   update(dt, { g, P }) {
     this.age += dt;
-    const v = this.v, d = Math.max(0, 1 - 0.012 * vlen(v) * dt);   // quadratic drag: terminal speed about 29 m/s
+    const v = this.v, d = Math.max(0, 1 - 0.012 * ISA.rho(Math.max(0, this.p[1])) / 1.225 * vlen(v) * dt);   // quadratic drag: terminal speed about 29 m/s at sea level, less drag in the thinner air higher up
     v[0] *= d; v[1] = v[1] * d - 9.81 * dt; v[2] *= d;
     const from = this.p; this.p = madd(this.p, v, dt); const p = this.p;
     if (this.age < this.ign) return true;
     const cam = g.rig.cam?.p || g.jet.p, vis = Math.max(1, vlen(sub(p, cam)) / 220), I = this.intensity / 5;
     if (!this.lit) {                                   // ignition: a bright pop and a spray of sparks
       this.lit = true;
-      P.spawn(p[0], p[1], p[2], 0, 0, 0, 0.07, 3 * vis, 7 * vis, RAMP.FLASH, SHAPE.DISC);
+      P.spawn(p[0], p[1], p[2], 0, 0, 0, 0.07, 2.4 * vis, 4.2 * vis, RAMP.FLASH, SHAPE.DISC);
       for (let k = 0; k < 10; k++) P.spawn(p[0], p[1], p[2], v[0] * 0.3 + rnd(-14, 14), rnd(-6, 10), v[2] * 0.3 + rnd(-14, 14), rnd(0.3, 0.6), 0.5 * vis, 0.2, RAMP.SPARK, SHAPE.STREAK, 1, 9.8);
     }
     if (I > 0.01) {
       P.spawn(p[0], p[1], p[2], 0, 0, 0, 0.04, (0.9 + 1.4 * I) * vis, (0.7 + 1.1 * I) * vis, RAMP.FLASH, SHAPE.DISC);                       // white-hot core
-      P.spawn(p[0], p[1], p[2], 0, 0, 0, 0.04, (3 + 5 * I) * vis, (2.6 + 4 * I) * vis, RAMP.GLARE, SHAPE.DISC, 0, 0, 0.12 + 0.3 * I);       // glare
+      P.spawn(p[0], p[1], p[2], 0, 0, 0, 0.05, (1.3 + 1.7 * I) * vis, (1 + 1.3 * I) * vis, RAMP.BLAZE, SHAPE.DISC, 0, 0, 1);               // the flame round it, seen against a bright sky too
+      for (let k = 0; k < 2; k++) { const q = vlerp(from, p, Math.random()); P.spawn(q[0], q[1], q[2], v[0] * 0.5 + rnd(-2, 2), v[1] * 0.5 + rnd(-2, 2), v[2] * 0.5 + rnd(-2, 2), rnd(0.2, 0.45), (0.8 + 1 * I) * vis, 0.2, RAMP.BLAZE, SHAPE.DISC, 1.5, 0, 1); }   // and the fire it trails
+      for (let k = 0; k < 2; k++) if (Math.random() < dt * 50) { const d = randDir(), sp = rnd(8, 20); P.spawn(p[0], p[1], p[2], v[0] * 0.8 + d[0] * sp, v[1] * 0.8 + d[1] * sp, v[2] * 0.8 + d[2] * sp, rnd(0.2, 0.45), 0.5 * vis, 0.15, RAMP.SPARK, SHAPE.STREAK, 0.8, 6); }   // sparks all round
+      P.spawn(p[0], p[1], p[2], 0, 0, 0, 0.04, (1.6 + 1.9 * I) * vis, (1.3 + 1.5 * I) * vis, RAMP.GLARE, SHAPE.DISC, 0, 0, 0.1 + 0.2 * I);       // glare
       if (Math.random() < dt * 40 * I) P.spawn(p[0], p[1], p[2], v[0] * 0.5 + rnd(-5, 5), v[1] * 0.5 + rnd(-3, 2), v[2] * 0.5 + rnd(-5, 5), rnd(0.4, 0.9), 0.4 * vis, 0.15, RAMP.SPARK, SHAPE.STREAK, 0.8, 9.8);   // burning droplets
     }
     // dense white magnesium-oxide smoke laid about every metre, so the trail reads as one ribbon
@@ -13661,7 +13677,7 @@ class CombatSystem extends GameSystem {
   reset() { this.entities = []; this.target = null; this.shown.clear(); this.pickedAt = -99; this.lock = 0; this.kills = this.shots = this.hits = this.friendlyLost = 0; this.guns.reset(); this.salvo = null; this.cool = this.flareCool = this.muzzleFlash = 0; this.flares = this.g.jet.def.weapons.flares; this.chaff = this.g.jet.def.weapons.chaff ?? this.flares; this.ammo = this.g.jet.def.weapons.cannon; this.command = 'form'; this.noticeT = 0; }
   spawn(team, p, id = 'f16', role = '', own = false) {   // own: an enemy aircraft of type `id` instead of a KITE (a transport)
     const def = team === 'enemy' && !own ? FICTIONAL_BANDIT : AIRCRAFT[id];
-    const jet = new Jet(def,p,this.g.jet.yaw); jet.assist = true;
+    const jet = new (def.rotor ? Helicopter : Jet)(def,p,this.g.jet.yaw); jet.assist = true;
     const a = {id: team.toUpperCase() + '-' + (this.entities.length+1), team, jet, health:100, state:'PATROL', age:0, cooldown:6+Math.min(8,this.entities.length), flare:0, role, own, home:p.slice()};
     this.entities.push(a); return a;
   }
@@ -13670,7 +13686,7 @@ class CombatSystem extends GameSystem {
   // radars, launchers, guns: iads.js) and a fighter holding its patrol station (standby: air_force.js) are targets
   // too but never one of these
   get enemies() { return this.entities.filter(e=>e.team === 'enemy' && e.health > 0 && !e.scenery && !e.standby); }
-  get hostiles() { return this.entities.filter(e=>e.team === 'enemy' && e.health > 0); }
+  get hostiles() { return this.entities.filter(e=>e.team === 'enemy' && e.health > 0 && !e.jet.unseen); }   // (unseen: helicopters under the radar, until someone finds them: war_helicopters.js)
   // targets for the selected weapon (aircraft for air-to-air missiles, ground targets otherwise, emitting radars for an
   // anti-radiation missile), nearest first
   // an operation's own target first, then the one the nose points at, then what the weapon could lock from here, then the
@@ -13742,9 +13758,10 @@ class CombatSystem extends GameSystem {
   }
   // one flare out of the aft dispensers: down and to the side; missiles chasing `tracked` may take it
   _dispense(jet, tracked, side, flare = true, chaff = true) {
-    // dispensers on the aft fuselage: the cartridge kicks the flare down and outward at about 25 m/s
+    // dispensers on the aft fuselage: the cartridge kicks the flare outward and down at about 27 m/s, so the two rows
+    // fan out on either side of the aircraft, where the pilot sees them from behind it
     const g = this.g, nz = jet.def.points.nozzles?.[0]?.p[2] ?? -6, p = jet.toWorld([side * 0.75, -0.85, nz + 2.5]);
-    const v = add(add(mul(jet.vel, 0.92), mul(jet.U, -rnd(18, 26))), add(mul(jet.R, side * rnd(10, 18)), [rnd(-3, 3), 0, rnd(-3, 3)]));
+    const v = add(add(mul(jet.vel, 0.92), mul(jet.U, -rnd(5, 12))), add(mul(jet.R, side * rnd(20, 30)), [rnd(-3, 3), 0, rnd(-3, 3)]));
     if (flare) g.impacts.add(new Flare(p, v));
     if (chaff) g.impacts.add(new Chaff(jet.toWorld([-side * 0.75, -0.85, nz + 2.5]), add(mul(jet.vel, 0.9), mul(jet.U, -12))));
     // chaff: a radar missile is most easily fooled while the aircraft is beaming (flying across its line of
@@ -13886,8 +13903,8 @@ class CombatSystem extends GameSystem {
       else if(a.team==='neutral') { a.state='CIVIL';dest=[a.home[0]+Math.sin(a.age*0.035)*350,a.home[1],a.home[2]+Math.cos(a.age*0.035)*350]; } else if(a.team==='friendly') {
         a.state=this.command==='break'?'DISENGAGE':'FORMATION';let slotted=false;
         if(a.role==='escort') { const route=[[8600,550,12200],[11000,550,13200],[7200,550,13300]]; dest=route[Math.floor(a.age/45)%route.length]; }
-        else if((this.command==='engage'||a.engage) && this.enemies.some(e=>!e.ground)) {   // wingmen fight aircraft, not the ground battle
-          const foe=this.enemies.filter(e=>!e.ground).reduce((b,e)=>vlen(sub(e.jet.p,n.p))<vlen(sub(b.jet.p,n.p))?e:b); dest=foe.jet.p; a.state='ENGAGE';
+        else if((this.command==='engage'||a.engage) && this.enemies.some(e=>!e.ground&&!e.jet.unseen)) {   // wingmen fight aircraft, not the ground battle
+          const foe=this.enemies.filter(e=>!e.ground&&!e.jet.unseen).reduce((b,e)=>vlen(sub(e.jet.p,n.p))<vlen(sub(b.jet.p,n.p))?e:b); dest=foe.jet.p; a.state='ENGAGE';
           const d=sub(dest,n.p),r=vlen(d);
           // inside 2.2 km with the nose on; an alert fighter with a radar missile (a.bvr) from farther, pointed at the
           // target's bearing (the missile lofts to an aircraft above or below), while its load lasts
@@ -13899,7 +13916,7 @@ class CombatSystem extends GameSystem {
         else { const i=this.entities.filter(e=>e.team==='friendly'&&!e.ground).indexOf(a); dest=CombatSystem.slotAim(a,j,(i%2?1:-1)*(70+35*i),-100-40*i);turnLimit=Math.max(turnLimit,1);slotted=true; }
         if(!slotted)n.cfg.cruise=clamp(j.speed+(vlen(sub(dest,n.p))-120)*0.2,75,n.cfg.maxSpeed);
       } else if(!a.exit&&!a.route) {
-        const candidates=[...(CombatSystem.engageable(g,j)?[j]:[]),...this.entities.filter(e=>e.team==='friendly'&&e.health>0&&!e.ground)];   // never a trainer the player flies
+        const candidates=[...(CombatSystem.engageable(g,j)?[j]:[]),...this.entities.filter(e=>e.team==='friendly'&&e.health>0&&!e.ground&&!e.jet.unseen)];   // never a trainer the player flies
         const victim=candidates.length?candidates.reduce((best,e)=>vlen(sub((e.jet||e).p,n.p))<vlen(sub((best.jet||best).p,n.p))?e:best):null,v=victim?victim.jet||victim:j;
         const d=sub(v.p,n.p),dist=victim?vlen(d):Infinity,threat=g.missiles.flying.some(m=>m.track===a&&vlen(sub(m.p,n.p))<1300);
         // radar warning: the player's radar lock (an infrared seeker is passive and gives none) spikes the bandit's
@@ -19155,8 +19172,8 @@ const CAMPAIGN_WAR = [
 // the whole war (saved with it). Shot down, a card shows what that aircraft achieved while the next one is made ready.
 // =====================================================================
 class PilotRecord {
-  static KINDS = { fighter: 'Fighters', striker: 'Strikers', transport: 'Transports', battery: 'SAM radars', ground: 'Ground targets', job: 'Jobs done' };
-  static fresh() { return { fighter: 0, striker: 0, transport: 0, battery: 0, ground: 0, job: 0, sites: [], worth: 0 }; }
+  static KINDS = { fighter: 'Fighters', striker: 'Strikers', transport: 'Transports', helo: 'Helicopters', battery: 'SAM radars', ground: 'Ground targets', job: 'Jobs done' };
+  static fresh() { return { fighter: 0, striker: 0, transport: 0, helo: 0, battery: 0, ground: 0, job: 0, sites: [], worth: 0 }; }
   static valid(d) {
     const f = PilotRecord.fresh(); if (!d || typeof d !== 'object') return f;
     for (const k of [...Object.keys(PilotRecord.KINDS), 'worth']) if (Number.isFinite(d[k])) f[k] = clamp(d[k], 0, 1e5);
@@ -19240,17 +19257,19 @@ const SITE_KINDS = {
 };
 
 class NationState {
-  static START = { fighter: 64, striker: 30, transport: 8 };
+  static START = { fighter: 64, striker: 30, transport: 8, helo: 20 };
   static RESERVE = { fighter: 24, striker: 12 };   // aircraft in the rear: they come forward with the transports
   static TURNAROUND = 240;    // s on the ground before a returned aircraft can go again
   static WORKING = 40;        // a site works while it is at least this whole (%)
   static REPAIR = 2.2;        // % a minute, while there are supplies
   static INCOME = 2;        // supplies a minute by road and rail: half without the oil terminal, three quarters without the depot
-  static BUILD = { fighter: 75, striker: 170, transport: 900 };   // s of work in one new aircraft (it joins the reserve)
+  static BUILD = { fighter: 75, striker: 170, transport: 900, helo: 300 };   // s of work in one new aircraft (it joins the reserve, where there is one)
   static BATTERY = 1.5;       // war strength lost with a SAM battery
   static DELIVERY = { supply: 16, fighter: 4, striker: 2 };   // what one transport flight brings
+  // which of the nation's aircraft fly a job: the suppression pair comes out of the fighters, armed helicopters out of the helicopters
+  static stock(k) { return { sead: 'fighter', gunship: 'helo' }[k] || k; }
   static fresh(id) {
-    return { ready: { ...NationState.START }, turning: [], reserve: { ...NationState.RESERVE }, supply: 70, sites: Object.fromEntries(WAR_SITES[id].map(s => [s.id, 100])), sam: {}, intel: NationState.peacetime(id), lost: { fighter: 0, striker: 0, transport: 0, sites: 0, battery: 0, vehicle: 0 }, deck: 0, scars: 0, work: { fighter: 0, striker: 0, transport: 0 }, fights: {} };
+    return { ready: { ...NationState.START }, turning: [], reserve: { ...NationState.RESERVE }, supply: 70, sites: Object.fromEntries(WAR_SITES[id].map(s => [s.id, 100])), sam: {}, intel: NationState.peacetime(id), lost: { fighter: 0, striker: 0, transport: 0, helo: 0, sites: 0, battery: 0, vehicle: 0 }, deck: 0, scars: 0, work: { fighter: 0, striker: 0, transport: 0, helo: 0 }, fights: {} };
   }
   // what it knows before the war: the other side's air bases, its early-warning radar, its oil terminal
   static peacetime(id) { return Object.fromEntries(WAR_SITES[id === 'seoul' ? 'melbourne' : 'seoul'].filter(s => ['airbase', 'ewr', 'fuel'].includes(s.kind)).map(s => [s.id, 0])); }
@@ -19274,16 +19293,18 @@ class NationState {
   held(id) { return !!this.data.fights[id]?.held; }                                          // in enemy hands (WarState.siege)
   works(kind) { return this.sites.some(s => s.kind === kind && this.up(s.id)); }
   get standing() { return this.sites.filter(s => this.up(s.id)); }
-  ready(k) { return this.data.ready[k === 'sead' ? 'fighter' : k]; }   // the suppression pair comes out of the fighters
+  ready(k) { return this.data.ready[NationState.stock(k)]; }
+  // where the army's helicopters lift off: a field on the coast of its own, so no air base is needed
+  get pads() { return this.id === 'seoul' ? [2800, 10500] : melbourneAt(14184, 12000); }
   get mainBase() { return this.sites.find(s => s.kind === 'airbase'); }
   // where its flights leave from: the first air base still working, or fields far in the rear (no one can strike those)
   get field() { return this.sites.find(s => s.kind === 'airbase' && this.up(s.id)) || { id: 'REAR FIELDS', kind: 'rear', at: this.id === 'seoul' ? [17500, 9000] : melbourneAt(-1600, 6000) }; }
   // s the field needs between two flights: the main base is quick, the next one slower, the rear fields slowest
   get interval() { const f = this.field; return f.kind === 'rear' ? 75 : f === this.mainBase ? 18 : 40; }
-  take(craft, supply) { for (const c of craft) this.data.ready[c.k === 'sead' ? 'fighter' : c.k]--; this.data.supply = Math.max(0, this.data.supply - supply); this.data.deck = this.interval; }
+  take(craft, supply, runway = true) { for (const c of craft) this.data.ready[NationState.stock(c.k)]--; this.data.supply = Math.max(0, this.data.supply - supply); if (runway) this.data.deck = this.interval; }
   // an aircraft on its way home: ready again after the flight back (s) and its turnaround
-  back(key, k, flight = 0) { this.data.turning.push({ k: k === 'sead' ? 'fighter' : k, t: flight + NationState.TURNAROUND, key }); }
-  lose(key, k) { const kind = k === 'sead' ? 'fighter' : k; this.data.turning = this.data.turning.filter(q => q.key !== key); this.data.lost[kind]++; }
+  back(key, k, flight = 0) { this.data.turning.push({ k: NationState.stock(k), t: flight + NationState.TURNAROUND, key }); }
+  lose(key, k) { this.data.turning = this.data.turning.filter(q => q.key !== key); this.data.lost[NationState.stock(k)]++; }
   deliver() {
     const D = NationState.DELIVERY, d = this.data; d.supply = Math.min(100, d.supply + D.supply);
     for (const k of ['fighter', 'striker']) { const n = Math.min(D[k], d.reserve[k]); d.reserve[k] -= n; d.ready[k] += n; }
@@ -19296,7 +19317,7 @@ class NationState {
     const power = this.works('power');
     d.supply = Math.min(100, d.supply + NationState.INCOME * m * (this.works('fuel') ? 1 : 0.5) * (this.works('depot') ? 1 : 0.75));
     for (const s of this.sites) if (d.sites[s.id] < 100 && d.supply > 8) { d.sites[s.id] = Math.min(100, d.sites[s.id] + NationState.REPAIR * m * (power ? 1 : 1 / 3)); d.supply = Math.max(0, d.supply - 0.3 * m); }
-    if (this.works('factory')) for (const [k, s] of Object.entries(NationState.BUILD)) if ((d.work[k] += dt / s * (power ? 1 : 0.5)) >= 1) { d.work[k]--; if (k === 'transport') d.ready[k]++; else d.reserve[k]++; }
+    if (this.works('factory')) for (const [k, s] of Object.entries(NationState.BUILD)) if ((d.work[k] += dt / s * (power ? 1 : 0.5)) >= 1) { d.work[k]--; d[k in d.reserve ? 'reserve' : 'ready'][k]++; }
     for (const k of Object.keys(d.sam)) if ((d.sam[k] -= dt) <= 0) delete d.sam[k];
   }
   // its war strength, 100 to 0, how long it can keep its operations going: what it has now (aircraft, those in the rear
@@ -19311,18 +19332,20 @@ class NationState {
 
 class AirOperation {
   // craft: the aircraft it asks for (sead: a pair with anti-radiation missiles); least: what it may be cut down to;
-  // supply: what it uses; lead: s from the order to lift-off
+  // supply: what it uses; lead: s from the order to lift-off; squads: what each carrier puts on the ground; low: flown under
+  // the radar (StaffExecutor.notice); pads: by helicopters, from their own field (no runway, not among WarState.UP)
   static TYPES = {
     strike: { craft: { striker: 4, fighter: 4, sead: 2 }, least: { striker: 2, fighter: 2, sead: 0 }, supply: 12, lead: 90 },
     sweep: { craft: { fighter: 4 }, least: { fighter: 2 }, supply: 4, lead: 45 },
     guard: { craft: { fighter: 2 }, least: { fighter: 1 }, supply: 2, lead: 0 },
     recon: { craft: { fighter: 1 }, least: { fighter: 1 }, supply: 1, lead: 20 },
-    assault: { craft: { transport: 3, fighter: 4 }, least: { transport: 2, fighter: 2 }, supply: 14, lead: 90 },   // paratroops for a site
+    assault: { craft: { transport: 3, fighter: 4 }, least: { transport: 2, fighter: 2 }, supply: 14, lead: 90, squads: 3 },   // paratroops for a site
+    heliborne: { craft: { helo: 6, gunship: 2 }, least: { helo: 3, gunship: 0 }, supply: 8, lead: 60, squads: 1, low: true, pads: true },   // troops for a site, landed beside it by helicopters
     supply: { craft: { transport: 1 }, least: { transport: 1 }, supply: 0, lead: 60 },
   };
-  static NAME = { seoul: { strike: 'MACE', sweep: 'HANUL', guard: 'HANUL', recon: 'OWL', supply: 'PACK', assault: 'GRIFFIN' }, melbourne: { strike: 'GRAVEL', sweep: 'TALON', guard: 'TALON', recon: 'WRAITH', supply: 'BARGE', assault: 'CONDOR' } };
-  static CARRIER = { strike: 'striker', assault: 'transport' };   // the aircraft the others are there for
-  static MISSILES = { fighter: 4, sead: 2, striker: 0, transport: 0 };
+  static NAME = { seoul: { strike: 'MACE', sweep: 'HANUL', guard: 'HANUL', recon: 'OWL', supply: 'PACK', assault: 'GRIFFIN', heliborne: 'SWALLOW' }, melbourne: { strike: 'GRAVEL', sweep: 'TALON', guard: 'TALON', recon: 'WRAITH', supply: 'BARGE', assault: 'CONDOR', heliborne: 'MAGPIE' } };
+  static CARRIER = { strike: 'striker', assault: 'transport', heliborne: 'helo' };   // the aircraft the others are there for
+  static MISSILES = { fighter: 4, sead: 2, striker: 0, transport: 0, helo: 0, gunship: 5 };   // (an armed helicopter: pairs of rockets)
   // status: PLANNED, HELD, UP, then one of DONE, ABORTED, CANCELLED. leg: 'out' (progress 0 to 1 of the way), 'on', 'home'
   static order(id, side, type, target, t0) { return { id, side, type, target: target || null, status: 'PLANNED', t0, held: 0, reason: '', craft: [], leg: 'out', progress: 0, stay: 0, seen: 0, won: false, name: `${AirOperation.NAME[side][type]} ${id}` }; }
   static valid(o) {
@@ -19337,11 +19360,11 @@ class AirOperation {
   static open(o) { return ['PLANNED', 'HELD', 'UP'].includes(o.status); }
   static flying(o, k = null) { return o.craft.filter(c => c.state === 'up' && (!k || c.k === k)); }
   static carriers(o) { return o.craft.filter(c => c.k === AirOperation.CARRIER[o.type]); }
-  static loaded(o) { return AirOperation.carriers(o).filter(c => c.state === 'up' && !c.dropped); }   // strikers, or transports, still to release
+  static loaded(o) { return AirOperation.carriers(o).filter(c => c.state === 'up' && !c.dropped); }   // strikers, transports or helicopters still to release
 }
 
 class WarState {
-  static UP = 22;             // a nation's aircraft in the air at once
+  static UP = 22;             // a nation's aircraft in the air at once, helicopters apart
   static BETWEEN = 900;       // s of war between two sorties
   static BEATEN = 0;          // war strength at which a nation can no longer go on
   static LONGEST = 14400;     // s: after four hours both sides stop, and the stronger has won
@@ -19366,16 +19389,15 @@ class WarState {
   static REMEMBER = 900;   // events remembered as counted (an operation's are all within its own lifetime)
   constructor(data) { this.data = WarState.valid(data); this.nations = { seoul: new NationState('seoul', this.data.nations.seoul), melbourne: new NationState('melbourne', this.data.nations.melbourne) }; this.planners = Object.values(this.nations).map(n => new OperationPlanner(this, n)); this.listeners = []; this.pace = { seoul: 1, melbourne: 1 }; }
   // the difficulty: × the time between Melbourne's orders, and × its fighters' chances between sorties (in flight:
-  // SeoulField.SURE). Set so that without the player Seoul wins on easy, has about an even chance on normal and
-  // mostly loses on hard
-  static LEVEL = { easy: [1.2, 1], normal: [0.85, 1.35], hard: [0.75, 1.6] };
+  // SeoulField.SURE). Whole wars without the player, 8 on each: Seoul won 7 on easy, 6 on normal and 4 on hard
+  static LEVEL = { easy: [1.2, 1], normal: [0.95, 1.1], hard: [0.8, 1.4] };
   level(diff) { const [pace, skill] = WarState.LEVEL[diff] || WarState.LEVEL.normal; this.pace.melbourne = pace; this.skill = skill; }
   foe(id) { return this.nations[id === 'seoul' ? 'melbourne' : 'seoul']; }
   get clock() { return this.data.clock; }
   get ops() { return this.data.ops; }
   open(side, type = null) { return this.ops.filter(o => o.side === side && AirOperation.open(o) && (!type || o.type === type)); }
   flying(side) { return this.ops.filter(o => o.side === side && o.status === 'UP'); }
-  airborne(side) { const n = {}; for (const o of this.flying(side)) for (const c of AirOperation.flying(o)) { const k = c.k === 'sead' ? 'fighter' : c.k; n[k] = (n[k] || 0) + 1; } return n; }
+  airborne(side) { const n = {}; for (const o of this.flying(side)) for (const c of AirOperation.flying(o)) { const k = NationState.stock(c.k); n[k] = (n[k] || 0) + 1; } return n; }
   count(side) { return Object.values(this.airborne(side)).reduce((a, b) => a + b, 0); }
   endurance(side) { return this.nations[side].endurance(this.airborne(side), (side === 'seoul' ? -1 : 1) * (this.data.front - 2.5) * 4); }
   // ---- events: each counts once
@@ -19399,21 +19421,25 @@ class WarState {
   site(id) { return [...WAR_SITES.seoul, ...WAR_SITES.melbourne].find(s => s.id === id) || null; }
   knows(side, id) { const t = this.nations[side].data.intel[id]; return t !== undefined && this.clock - t < WarState.KNOWN; }
   close(o, status, reason = '') { if (!AirOperation.open(o)) return; o.status = status; if (reason) o.reason = reason; this.tell(status.toLowerCase(), o); }
-  // ---- a site fought over on the ground: `att` squads of the enemy's paratroops against `def` of its garrison, relieved
+  // ---- a site fought over on the ground: `att` squads the enemy has landed against `def` of its garrison, relieved
   // by a squad every SIEGE.relief seconds. With the garrison gone the site is in enemy hands (`held`): it stops working
   // and costs its worth again over SIEGE.drain seconds, until the last of them is beaten. Unlike a bombed site it works
   // again the moment it is retaken. Who beats whom is the executor's: by the odds, or squad against squad in flight
-  static SIEGE = { squads: 3, relief: 45, most: 8, drain: 600 };   // squads: from one transport
+  static SIEGE = { relief: 45, most: 8, drain: 600 };
   garrison(id) { return 3 + Math.round(this.site(id).value / 8); }
   fight(side, id) { return this.nations[side].data.fights[id] || null; }
   fights() { return Object.values(this.nations).flatMap(n => Object.entries(n.data.fights).map(([id, f]) => ({ side: n.id, id, f }))); }
-  // a transport's paratroops are out over the operation's target
+  // can side `side` land troops at a site of the other's: one that stands, or one its troops are already fighting for
+  landable(side, id) { const n = this.foe(side); return n.up(id) || !!n.data.fights[id]; }
+  // troops of side `side` on the ground at a site of the other's
+  landed(side, id, squads, how, o = null) {
+    const n = this.foe(side), f = n.data.fights[id] ||= { att: 0, def: this.garrison(id), held: false, relief: 0 };
+    if (!f.att) { this.note(`${side === 'seoul' ? 'Our' : 'Melbourne'} ${how} landing at ${id}`); this.tell('landing', o, { side: n.id, id, how }); }
+    f.att += squads;
+  }
+  // a transport's paratroops are out over the operation's target, or a helicopter's squad is out beside it
   dropped(o, c) {
-    return this.once(`drop:${c.key}`, () => {
-      const n = this.foe(o.side), f = n.data.fights[o.target] ||= { att: 0, def: this.garrison(o.target), held: false, relief: 0 };
-      if (!f.att) { this.note(`${o.side === 'seoul' ? 'Our' : 'Melbourne'} paratroops landing at ${o.target}`); this.tell('landing', o, { side: n.id, id: o.target }); }
-      f.att += WarState.SIEGE.squads; c.dropped = true; o.won = true;
-    });
+    return this.once(`drop:${c.key}`, () => { this.landed(o.side, o.target, AirOperation.TYPES[o.type].squads, o.type === 'assault' ? 'paratroops' : 'helicopter troops', o); c.dropped = true; o.won = true; });
   }
   siege(dt) {
     for (const { side, id, f } of this.fights()) {
@@ -19422,7 +19448,7 @@ class WarState {
         delete n.data.fights[id]; this.note(f.held ? `${id} retaken` : `The landing at ${id} is beaten`); this.tell(f.held ? 'retaken' : 'repelled', null, { side, id }); continue;
       }
       if ((f.relief += dt * (n.works('army') ? 1 : 0.6)) >= S.relief) { f.relief = 0; if (f.def < S.most) { f.def++; this.tell('relief', null, { side, id }); } }
-      if (!f.held && f.def <= 0) { f.held = true; n.data.lost.sites++; this.note(`${id} taken by ${side === 'seoul' ? 'Melbourne' : 'our'} paratroops`); this.tell('taken', null, { side, id }); }
+      if (!f.held && f.def <= 0) { f.held = true; n.data.lost.sites++; this.note(`${id} taken by ${side === 'seoul' ? 'Melbourne' : 'our'} troops`); this.tell('taken', null, { side, id }); }
       if (f.held) n.data.scars += this.site(id).value * dt / S.drain;
     }
   }
@@ -19435,20 +19461,21 @@ class WarState {
     if ((want.striker || 0) > n.ready('striker')) return 'not enough strikers ready';
     if (f > n.ready('fighter')) return AirOperation.CARRIER[o.type] ? 'not enough escorts ready' : 'not enough fighters ready';
     if ((want.transport || 0) > n.ready('transport')) return 'no transport ready';
+    if ((want.helo || 0) + (want.gunship || 0) > n.ready('helo')) return 'not enough helicopters ready';
     return '';
   }
   // lift-off: the aircraft leave the ready line with full weapons. Cut down to what is there when not all of it is
   launch(o) {
-    const n = this.nations[o.side], T = AirOperation.TYPES[o.type], small = !!this.short(o); let f = n.ready('fighter');
-    const take = k => { const want = T.craft[k] || 0; if (!small) return want; if (k === 'striker' || k === 'transport') return Math.min(want, n.ready(k)); const m = Math.min(want, f); f -= m; return m; };
-    for (const k of ['striker', 'fighter', 'sead', 'transport']) for (let i = take(k); i > 0; i--) o.craft.push({ key: `${o.id}:${o.craft.length}`, k, hp: 100, rounds: AirOperation.MISSILES[k], shells: 500, dropped: false, state: 'up' });
-    n.take(o.craft, T.supply); o.status = 'UP'; o.leg = 'out'; o.progress = 0; o.reason = small ? 'cut down: not enough aircraft ready' : ''; this.tell('launched', o);
+    const n = this.nations[o.side], T = AirOperation.TYPES[o.type], small = !!this.short(o), left = { ...n.data.ready };
+    const take = k => { const want = T.craft[k] || 0, s = NationState.stock(k), m = small ? Math.min(want, left[s]) : want; left[s] -= m; return m; };
+    for (const k of ['striker', 'fighter', 'sead', 'transport', 'helo', 'gunship']) for (let i = take(k); i > 0; i--) o.craft.push({ key: `${o.id}:${o.craft.length}`, k, hp: 100, rounds: AirOperation.MISSILES[k], shells: 500, dropped: false, state: 'up' });
+    n.take(o.craft, T.supply, !T.pads); o.status = 'UP'; o.leg = 'out'; o.progress = 0; o.reason = small ? 'cut down: not enough aircraft ready' : ''; this.tell('launched', o);
   }
   // an operation whose time has come: off, held for a while, cut down, or called off
   _due(o) {
-    const n = this.nations[o.side], size = Object.values(AirOperation.TYPES[o.type].craft).reduce((a, b) => a + b, 0);
-    if (n.data.deck > 0 || this.count(o.side) + size > WarState.UP) return false;   // the runway is busy, or enough are up: it waits its turn
-    if (o.target && AirOperation.CARRIER[o.type] && !this.foe(o.side).up(o.target)) { this.close(o, 'CANCELLED', 'target already destroyed'); return false; }
+    const n = this.nations[o.side], T = AirOperation.TYPES[o.type], size = Object.values(T.craft).reduce((a, b) => a + b, 0);
+    if (!T.pads && (n.data.deck > 0 || this.count(o.side) - (this.airborne(o.side).helo || 0) + size > WarState.UP)) return false;   // the runway is busy, or enough are up: it waits its turn
+    if (o.target && AirOperation.CARRIER[o.type] && !(T.pads ? this.landable(o.side, o.target) : this.foe(o.side).up(o.target))) { this.close(o, 'CANCELLED', 'target already destroyed'); return false; }
     const why = this.short(o);
     if (why && o.held < 2) { o.held++; o.status = 'HELD'; o.reason = why; o.t0 = this.clock + 45; this.tell('held', o); return false; }
     if (why && this.short(o, true)) { this.close(o, 'CANCELLED', this.short(o, true)); return false; }
@@ -19478,7 +19505,7 @@ class PlanRule {
   constructor(type) { this.type = type; }
   wants(war, n, open) { return null; }   // null, or { target } when it is time for one
 }
-// strikers or paratroops are on their way here and have been seen: fighters up over our own country
+// strikers, paratroops or helicopters are on their way here and have been seen: fighters up over our own country
 class GuardRule extends PlanRule {
   constructor() { super('guard'); }
   wants(war, n, open) { return war.flying(war.foe(n.id).id).some(o => AirOperation.CARRIER[o.type] && o.leg === 'out' && o.seen) && !open('guard') && n.ready('fighter') >= 1 ? {} : null; }
@@ -19517,16 +19544,26 @@ class AssaultRule extends PlanRule {
     return list.length ? { target: OperationPlanner.pick(list, n).id } : null;
   }
 }
+// helicopters to spare: more troops for a site ours are already fighting for, or a known site worth having
+class HeliborneRule extends PlanRule {
+  static FIRST = 60; static LEAST = 5;   // s into the war; helicopters ready
+  constructor() { super('heliborne'); }
+  wants(war, n, open) {
+    if (war.clock < HeliborneRule.FIRST || open('heliborne') || n.ready('helo') < HeliborneRule.LEAST || n.data.supply < 25) return null;
+    const foe = war.foe(n.id), ok = foe.sites.filter(s => s.kind !== 'naval'), list = ok.filter(s => war.fight(foe.id, s.id)), known = list.length ? list : ok.filter(s => foe.up(s.id) && war.knows(n.id, s.id));
+    return known.length ? { target: OperationPlanner.pick(known, n).id } : null;
+  }
+}
 // fighters to spare: hold the sky over the sea
 class SweepRule extends PlanRule {
   constructor() { super('sweep'); }
   wants(war, n, open) { return open('sweep') < 2 && n.ready('fighter') >= 8 && n.data.supply > 12 ? {} : null; }
 }
-const PLAN_RULES = [new GuardRule(), new SupplyRule(), new ReconRule(), new AssaultRule(), new StrikeRule(), new SweepRule()];
+const PLAN_RULES = [new GuardRule(), new SupplyRule(), new ReconRule(), new AssaultRule(), new HeliborneRule(), new StrikeRule(), new SweepRule()];
 
 class OperationPlanner {
   static THINK = 25;                                                     // s between two looks
-  static EVERY = { guard: 45, supply: 150, recon: 100, assault: 420, strike: 110, sweep: 70 };   // s at least between two orders of a kind
+  static EVERY = { guard: 45, supply: 150, recon: 100, assault: 420, heliborne: 480, strike: 110, sweep: 70 };   // s at least between two orders of a kind
   constructor(war, n) { this.war = war; this.n = n; this.t = 2 + Math.random() * 4; this.last = {}; }
   // worth, with the nearer ones a little ahead and some chance in it
   static pick(list, n) { const x = n.field.at[0], w = s => s.value * (0.6 + Math.random() * 0.8) / (1 + Math.abs(s.at[0] - x) / 60000); return list.map(s => [w(s), s]).sort((a, b) => b[0] - a[0])[0][1]; }
@@ -19541,10 +19578,11 @@ class OperationPlanner {
   }
   // an operation the player has asked to fly with: the next one planned, or one ordered now for it
   request(type) {
-    const w = this.war, n = this.n, next = w.open(n.id, type).filter(o => !o.target || w.foe(n.id).up(o.target)).filter(o => o.status !== 'UP' || (o.leg === 'out' && o.progress < 0.45)).sort((a, b) => (a.status === 'UP' ? 0 : a.t0) - (b.status === 'UP' ? 0 : b.t0))[0];
+    const w = this.war, n = this.n, far = AirOperation.TYPES[type].pads ? [0.35, 0.75] : [0, 0.45];   // how far on its way it may be (helicopters are slow: one with most of the sea behind it)
+    const next = w.open(n.id, type).filter(o => !o.target || w.foe(n.id).up(o.target)).filter(o => o.status !== 'UP' || (o.leg === 'out' && o.progress >= far[0] && o.progress < far[1])).sort((a, b) => (a.status === 'UP' ? 0 : a.t0) - (b.status === 'UP' ? 0 : b.t0))[0];
     if (next) return next;
-    const known = w.foe(n.id).standing.filter(s => w.knows(n.id, s.id)); if (type === 'strike' && !known.length) return null;   // nothing known to strike: reconnaissance first
-    return w.order(n.id, type, type === 'strike' ? OperationPlanner.pick(known, n).id : null, 30);
+    const known = w.foe(n.id).standing.filter(s => w.knows(n.id, s.id)); const aimed = !!AirOperation.CARRIER[type], list = type === 'strike' ? known : known.filter(s => s.kind !== 'naval'); if (aimed && !list.length) return null;   // nothing known to go for: reconnaissance first
+    return w.order(n.id, type, aimed ? OperationPlanner.pick(list, n).id : null, 30);
   }
 }
 // =====================================================================
@@ -19554,11 +19592,13 @@ class OperationPlanner {
 // can be half flown in one and finished in the other. The odds were set to give losses like the flown ones.
 // =====================================================================
 class StaffExecutor {
-  static SPEED = { supply: 150, assault: 150, other: 215 };   // m/s
+  static SPEED = { supply: 150, assault: 150, heliborne: 68, other: 215 };   // m/s
   static REACH = 9000;         // m between two flights that fight
   static KILL = 0.0045;        // a fighter's chance a second of bringing an aircraft down
   static SAM = 0.16;           // an aircraft's chance of being lost to the batteries round its target
   static HIT = [0.42, 0.02];    // a striker's chance of destroying the site it bombs, less for each point the site is worth
+  static LOW = { seen: 5000, known: 12500, blind: 15500 };   // m past the median line at which low-flying helicopters are noticed, worked out, and worked out without the early-warning radar
+  static NEAR = 0.35;          // a low flight's chance of being found by a fighter near it, against one that flies high
   static SQUAD = 0.008;         // a squad's chance a second of beating one of the other side's
   static STAY = { sweep: 260, guard: 200 };
   constructor(war, rand = Math.random) { this.war = war; this.rand = rand; this.frontT = 0; }
@@ -19568,14 +19608,15 @@ class StaffExecutor {
     if (o.type === 'supply') return war.nations[o.side].field.at;
     const dir = o.side === 'seoul' ? -1 : 1; return [CFG.world.median - dir * (o.type === 'guard' ? 13000 : 4500), 8000];
   }
-  static from(war, o) { return o.type === 'supply' ? [o.side === 'seoul' ? 18500 : melbourneAt(-2100, 0)[0], 9000] : war.nations[o.side].field.at; }
+  static from(war, o) { return AirOperation.TYPES[o.type].pads ? war.nations[o.side].pads : o.type === 'supply' ? [o.side === 'seoul' ? 18500 : melbourneAt(-2100, 0)[0], 9000] : war.nations[o.side].field.at; }
   static at(war, o) { const a = StaffExecutor.from(war, o), b = StaffExecutor.goal(war, o), k = clamp(o.progress, 0, 1); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; }
   static time(war, o) { const a = StaffExecutor.from(war, o), b = StaffExecutor.goal(war, o); return Math.max(30, Math.hypot(b[0] - a[0], b[1] - a[1]) / (StaffExecutor.SPEED[o.type] || StaffExecutor.SPEED.other)); }
   // the other side's picture: an operation is noticed (1) and its target worked out (2)
   static notice(war, o, x) {
     if (o.seen >= 2) return;
     const foe = war.foe(o.side), past = (x - CFG.world.median) * (o.side === 'seoul' ? -1 : 1);   // m over the median line
-    const seen = past > -2000 ? 2 : foe.works('ewr') && past > -14000 ? 1 : 0;   // without its early warning only once it is nearly over the line
+    const ew = foe.works('ewr'), L = StaffExecutor.LOW, seen = AirOperation.TYPES[o.type].low ? (past > (ew ? L.known : L.blind) ? 2 : ew && past > L.seen ? 1 : 0)
+      : past > -2000 ? 2 : ew && past > -14000 ? 1 : 0;   // without its early warning only once it is nearly over the line
     if (seen > o.seen) { o.seen = seen; war.tell('seen', o); }
   }
   launch(o) {}
@@ -19593,7 +19634,7 @@ class StaffExecutor {
       if (a.side === b.side || a.status !== 'UP' || b.status !== 'UP') continue;
       const p = StaffExecutor.at(w, a), q = StaffExecutor.at(w, b); if (Math.hypot(p[0] - q[0], p[1] - q[1]) > StaffExecutor.REACH) continue;
       for (const c of AirOperation.flying(a, 'fighter')) {
-        if (c.rounds <= 0 || this.rand() > StaffExecutor.KILL * dt * (a.side === 'melbourne' ? w.skill ?? 1 : 1)) continue;
+        if (c.rounds <= 0 || this.rand() > StaffExecutor.KILL * dt * (a.side === 'melbourne' ? w.skill ?? 1 : 1) * (AirOperation.TYPES[b.type].low && b.seen < 2 ? StaffExecutor.NEAR : 1)) continue;
         c.rounds--; const guard = AirOperation.flying(b, 'fighter'), rest = AirOperation.flying(b).filter(x => x.k !== 'fighter');
         this._loss(b, guard.length && (!rest.length || this.rand() < 0.6) ? guard : rest);
       }
@@ -19609,11 +19650,15 @@ class StaffExecutor {
     const w = this.war, foe = w.foe(o.side);
     if (o.type === 'supply') { w.delivered(o); this._home(o); return; }
     if (o.type === 'recon') { if (this.rand() < StaffExecutor.SAM) this._loss(o, AirOperation.flying(o)); else w.scouted(o); this._home(o); return; }
-    if (o.type !== 'strike' && o.type !== 'assault') { o.leg = 'on'; o.stay = StaffExecutor.STAY[o.type]; return; }
+    if (!AirOperation.CARRIER[o.type]) { o.leg = 'on'; o.stay = StaffExecutor.STAY[o.type]; return; }
     // the batteries round the target first (the suppression pair halves them), then the bombs
     const risk = StaffExecutor.SAM * (AirOperation.flying(o, 'sead').length ? 0.5 : 1) * (foe.works('ewr') ? 1 : 0.7);
     for (const c of AirOperation.flying(o)) if (this.rand() < risk) w.lost(o, c);
-    if (o.type === 'assault') { for (const c of AirOperation.loaded(o)) w.dropped(o, c); this._home(o); return; }
+    if (o.type !== 'strike') {
+      for (const c of AirOperation.loaded(o)) w.dropped(o, c);
+      const f = w.fight(foe.id, o.target); if (f && !f.held) f.def = Math.max(0, f.def - AirOperation.flying(o, 'gunship').length);   // the armed helicopters shoot at the garrison
+      this._home(o); return;
+    }
     for (const c of AirOperation.loaded(o)) { w.released(o, c); if (foe.up(o.target) && this.rand() < StaffExecutor.HIT[0] - StaffExecutor.HIT[1] * w.site(o.target).value) w.struck(foe.id, o.target, o.name); }
     this._home(o);
   }
@@ -19621,9 +19666,9 @@ class StaffExecutor {
   static pass(war, seconds = WarState.BETWEEN, rand = Math.random) { const x = new StaffExecutor(war, rand); for (let t = 0; t < seconds && !war.data.over; t += 2) war.step(2, x); }
 }
 // =====================================================================
-// PARATROOPS — an airborne assault as it is seen in flight: the sticks under their canopies (ParaDrop) and the fight for
-// the site on the ground (SiegeField), squad against squad in the game's own ground battle (GroundForceSystem), so the
-// player's gun, rockets and missiles count in it. The rules of the fight (relief, who holds the site, what that costs)
+// TROOPS — an airborne assault as it is seen in flight: the sticks under their canopies (ParaDrop) and the fight for the
+// site on the ground (SiegeField), squad against squad in the game's own ground battle (GroundForceSystem), so the
+// player's gun, rockets and missiles count in it. The squads that helicopters land (war_helicopters.js) fight in it too. The rules of the fight (relief, who holds the site, what that costs)
 // are WarState.siege's; this only puts its squads on the ground and counts them back, every second.
 // Troops under a canopy are not targets: the moment to stop them is before the transport drops them, or on the ground.
 // =====================================================================
@@ -19662,6 +19707,8 @@ class ParaDrop {
 }
 
 class SiegeField {
+  static ARMS = { range: 450, under: 90, hit: 0.3, damage: 1.5 };   // a squad's rifles and machine guns against a helicopter: m, m above the ground, its chance each second, and what it does
+  static WAIT = 150;        // s a garrison that has turned out waits for a landing
   static RING = { att: [130, 220], def: [25, 70], relief: [330, 380] };   // m from the site: where each comes into the fight
   constructor(field) { this.field = field; this.g = field.g; this.war = field.war; this.troops = {}; this.t = 0; for (const { side, id, f } of this.war.fights()) this.open(side, id, f); }
   team(side) { return side === 'seoul' ? 'friendly' : 'enemy'; }
@@ -19672,22 +19719,36 @@ class SiegeField {
     const [x, z] = this.at(id), u = this.g.ground.place(team, 'squad', xz, Math.atan2(x - xz[0], -(z - xz[1])), state, true);
     u.siege = id; u.storm = state === 'MOVE'; u.objective = [x + (Math.random() - 0.5) * 60, z + (Math.random() - 0.5) * 60]; return u;
   }
-  // a fight as the war has it: the garrison round the site, the paratroops already down outside it (inside, if they hold it)
-  open(side, id, f) {
+  // a fight as the war has it: the garrison round the site, the troops already down outside it (inside, if they hold it)
+  // (`coming`: squads the war has counted already that are only now getting out)
+  open(side, id, f, coming = 0) {
     const T = this.troops[`${side}:${id}`] = { side, id, att: [], def: [], over: 0 }, own = this.team(side), foe = own === 'friendly' ? 'enemy' : 'friendly', R = SiegeField.RING;
     for (let i = 0; i < f.def; i++) T.def.push(this.squad(own, this.ring(id, f.held ? R.att : R.def), id, f.held ? 'MOVE' : 'DEFEND'));
-    for (let i = 0; i < f.att - this.field.drops.falling(side, id); i++) T.att.push(this.squad(foe, this.ring(id, f.held ? R.def : R.att), id, f.held ? 'DEFEND' : 'MOVE'));
+    for (let i = 0; i < f.att - this.field.drops.falling(side, id) - coming; i++) T.att.push(this.squad(foe, this.ring(id, f.held ? R.def : R.att), id, f.held ? 'DEFEND' : 'MOVE'));
     return T;
   }
-  fight(side, id) { const f = this.war.fight(side, id), T = this.troops[`${side}:${id}`]; return T || (f ? this.open(side, id, f) : null); }
-  land(side, id, p) { const T = this.fight(side, id); if (T) T.att.push(this.squad(side === 'seoul' ? 'enemy' : 'friendly', [p[0], p[2]], id, 'MOVE')); }
+  // the garrison turns out: the landing is seen coming
+  stand(side, id) { const key = `${side}:${id}`; if (!this.troops[key] && !this.war.fight(side, id)) this.open(side, id, { att: 0, def: this.war.garrison(id), held: false }).wait = SiegeField.WAIT; }
+  // the squad nearest to p of those holding the site against a landing by the other side
+  garrison(side, id, p) { return (this.troops[`${side}:${id}`]?.def || []).filter(u => u.alive).sort((a, b) => flatDist(a.p, p) - flatDist(b.p, p))[0] || null; }
+  // every squad fires at the other side's helicopters low over the fight, the player's included
+  _arms(T) {
+    const g = this.g, A = SiegeField.ARMS, W = g.world, low = [g.jet.rotorcraft ? g.jet : null, ...g.combat.entities.filter(e => e.jet?.rotorcraft)].filter(e => e && e.health > 0).map(e => [e, (e.jet || e).p, e === g.jet ? 'friendly' : e.team]).filter(([, p]) => p[1] - Math.max(0, W.surface(p[0], p[2])) < A.under);
+    if (low.length) for (const u of [...T.att, ...T.def]) if (u.alive) for (const [e, p, team] of low) {
+      if (team === u.team || vlen(sub(p, u.p)) > A.range || Math.random() > 0.8) continue;
+      const hit = Math.random() < A.hit; g.ground.shots.push({ a: add(u.p, [0, 1.5, 0]), b: add(p, hit ? [0, 0, 0] : [rnd(-9, 9), rnd(-4, 7), rnd(-9, 9)]), t: 0.14, team: u.team, tracer: true }); if (hit) g.combat.damage(e, A.damage, false, 'gun'); break;
+    }
+  }
+  fight(side, id, coming = 0) { const f = this.war.fight(side, id), T = this.troops[`${side}:${id}`]; return T || (f ? this.open(side, id, f, coming) : null); }
+  land(side, id, p, coming = 0) { const T = this.fight(side, id, coming); if (T) T.att.push(this.squad(side === 'seoul' ? 'enemy' : 'friendly', [p[0], p[2]], id, 'MOVE')); }
   relief(side, id) { const T = this.fight(side, id); if (T) T.def.push(this.squad(this.team(side), this.ring(id, SiegeField.RING.relief), id, 'MOVE')); }
-  // the paratroops nearest to p still fighting for one of `side`'s sites
+  // the enemy troops nearest to p still fighting for one of `side`'s sites
   nearest(side, p) { return Object.values(this.troops).filter(T => T.side === side).flatMap(T => T.att).filter(u => u.alive).sort((a, b) => flatDist(a.p, p) - flatDist(b.p, p))[0] || null; }
   update(dt) {
     if ((this.t += dt) < 1) return; this.t = 0;
     for (const [key, T] of Object.entries(this.troops)) {
-      const f = this.war.fight(T.side, T.id), live = l => l.filter(u => u.alive).length;
+      const f = this.war.fight(T.side, T.id), live = l => l.filter(u => u.alive).length; this._arms(T);
+      if (!f && T.wait > 0) { T.wait--; continue; } T.wait = 0;
       if (f) { f.att = live(T.att) + this.field.drops.falling(T.side, T.id); f.def = live(T.def); T.def = T.def.filter(u => u.alive); T.att = T.att.filter(u => u.alive); continue; }
       // over: the garrison stands down once the player is not there to see it
       if ((T.over += 1) > 40 && flatDist([this.at(T.id)[0], 0, this.at(T.id)[1]], this.g.jet.p) > 3000) { const gone = new Set([...T.att, ...T.def]); this.g.ground.units = this.g.ground.units.filter(u => !gone.has(u)); this.g.combat.entities = this.g.combat.entities.filter(e => !gone.has(e)); delete this.troops[key]; }
@@ -19699,7 +19760,8 @@ class SiegeField {
 // is: every flight on both sides flies, fights, bombs and goes home in the world. What happens is reported to WarState,
 // where each event counts once (an aircraft lost, a site destroyed, a delivery made).
 //   WarFlight     one operation in the air, its aircraft made from the operation's records and written back to them.
-//                 StrikeFlight, StationFlight (sweeps and guards), ReconFlight, SupplyFlight: what each kind does.
+//                 StrikeFlight, StationFlight (sweeps and guards), ReconFlight, SupplyFlight: what each kind does
+//                 (HeliborneFlight, the helicopters: war_helicopters.js).
 //   FieldSide     how a nation's computer pilots are told to fight, to hold and to escort, and what they drop.
 //   WarSites      the sites as targets on the ground, and the SAM batteries: placed, watched, put back when repaired.
 //   FieldExecutor ties them to a war; close() hands the operations back as they are when the sortie ends.
@@ -19710,7 +19772,7 @@ class FieldSide {
   get foe() { return this.field.sides.find(s => s !== this); }
   past(p) { return (p[0] - this.g.world.median) * this.dir; }   // m over the median line, on the enemy's side when positive
   get airborne() { return this.field.flights.filter(f => f.side === this).flatMap(f => f.live.map(q => q.a)); }
-  nearest(p) { return this.jets.reduce((b, j) => !b || vlen(sub(j.p, p)) < vlen(sub(b.p, p)) ? j : b, null); }
+  nearest(p) { return this.jets.reduce((b, j) => !j.unseen && (!b || vlen(sub(j.p, p)) < vlen(sub(b.p, p))) ? j : b, null); }   // of those the other side can see
   // where flights come home to, and where one climbs out
   get homePoint() { const [x, z] = this.nation.field.at; return [x, AirWar.ground(this.g, x, z) + 900, z]; }
   get runway() { const f = this.nation.field; return f === this.nation.mainBase ? this.main : null; }
@@ -19723,12 +19785,12 @@ class FieldSide {
 class SeoulField extends FieldSide {
   // A KITE missile does a third of an AMRAAM's damage (so the player can take a hit). Between two computer-flown
   // fighters one hit decides it either way: the Korean ones take this many times the damage.
-  // (a striker or a transport less: it also has the KITEs' cannon to live through)
-  static FRAGILE = { fighter: 2.8, sead: 2.8, striker: 1.5, transport: 1.5 };
+  // (a transport less: it also has the KITEs' cannon to live through)
+  static FRAGILE = { fighter: 2.8, sead: 2.8, striker: 3, transport: 1.5 };
   // the share of their missile hits that bring the target down at once (the others only damage it). By difficulty:
   // the balance of the war without the player
   static SURE = { easy: 0.58, normal: 0.42, hard: 0.32 };
-  static TYPE = { fighter: 'kf21', sead: 'f16', striker: 'f15k', transport: 'c130j' };
+  static TYPE = { fighter: 'kf21', sead: 'f16', striker: 'f15k', transport: 'c130j', helo: 'kuh1', gunship: 'ah64e' };
   get dir() { return -1; } get owner() { return 'ally'; } get bomb() { return 'GBU-38'; } get arm() { return 'AGM-88'; }
   get main() { const r = AirWar.seohan(); return { x: r.x, z: r.z, hdg: -Math.PI / 2 }; }
   get jets() { return AirWar.korean(this.g); }
@@ -19741,12 +19803,16 @@ class SeoulField extends FieldSide {
 }
 
 class MelbourneField extends FieldSide {
+  // what stands in for its transports and helicopters: the same types in its own colours (a fictional air force)
+  static TYPE = { transport: 'c130j', helo: 'kuh1', gunship: 'ah1z' };
+  static HELO = { id: 'maf', name: 'MAF', paint: ['#7a6a48', '#57492f', '#e0473a'], pattern: 2 };
   get dir() { return 1; } get owner() { return 'enemy'; } get bomb() { return 'KITE-B'; } get arm() { return 'KITE-AR'; }
   get main() { return AirWar.bases(this.g.world)[0]; }
   get jets() { return this.airborne.map(a => a.jet); }
   get net() { return this.g.iads; }
   spawn(c, p, yaw) {
-    if (c.k === 'transport') { const a = this.g.combat.spawn('enemy', p, 'c130j', '', true); Object.assign(a, { maf: true, skill: SKILLS.normal, cruise: 150 }); a.jet.yaw = yaw; return a; }
+    const id = MelbourneField.TYPE[c.k];
+    if (id) { const a = this.g.combat.spawn('enemy', p, id, '', true); Object.assign(a, { maf: true, skill: SKILLS.normal, cruise: 150 }); a.jet.yaw = yaw; if (a.jet.rotorcraft) a.jet.livery = MelbourneField.HELO; return a; }
     return AirWar.fighter(this.g, p, yaw, '', { striker: c.k === 'striker', sure: 1 });
   }
   fight(a, foe) { if (a.route || a.follow) AirWar.commit(a); a.home = foe.p.slice(); }
@@ -19764,17 +19830,21 @@ class WarFlight {
   static TOUGH = { striker: 0.12, transport: 0.4 };
   constructor(side, o) {
     Object.assign(this, { side, o, g: side.g, war: side.war, look: 0, over: false });
-    const g = this.g, b = side.runway, fresh = o.progress <= 0 && b, [x, z] = StaffExecutor.at(side.war, o), goal = this.goal = this.aim(), yaw = fresh ? b.hdg : AirWar.heading([x, 0, z], goal);
+    const g = this.g, b = this.runway, fresh = o.progress <= 0 && b, [x, z] = StaffExecutor.at(side.war, o), goal = this.goal = this.aim(), yaw = fresh ? b.hdg : AirWar.heading([x, 0, z], goal);
     const u = [Math.sin(yaw), 0, -Math.cos(yaw)], alt = Math.max(this.level(flatDist([x, 0, z], goal)), AirWar.ground(g, x, z) + 400);
-    this.total = Math.max(1, flatDist([StaffExecutor.from(side.war, o)[0], 0, StaffExecutor.from(side.war, o)[1]], goal));
+    this.total = this.way();
     this.list = AirOperation.flying(o).map((c, k) => {
-      const p = fresh ? AirWar.climbOut(g, b, k) : [x - u[0] * k * 170 - u[2] * (k % 2 ? 90 : -90), o.progress <= 0 ? AirWar.ground(g, x, z) + 900 + k * 40 : alt + k * 50, z - u[2] * k * 170 + u[0] * (k % 2 ? 90 : -90)];
+      const p = fresh ? AirWar.climbOut(g, b, k) : this.start(k, { x, z, u, alt, c });
       const a = side.spawn(c, p, yaw); Object.assign(a, { id: `${o.name}-${k + 1}`, war: true, craft: c, health: c.hp, rounds: c.rounds, shells: c.shells, home: p.slice(), tough: WarFlight.TOUGH[c.k] ?? 1 }); a.jet.health = c.hp;
       return { c, a };
     });
     this.begin();
   }
   get alt() { return WarFlight.ALT; }
+  way() { const [x, z] = StaffExecutor.from(this.war, this.o); return Math.max(1, flatDist([x, 0, z], this.goal)); }   // m from where it lifts off to its goal
+  get runway() { return this.side.runway; }
+  // where the k-th aircraft is when the flight is taken over on its way: at (x, z) heading u, or over a field in the rear
+  start(k, { x, z, u, alt }) { return [x - u[0] * k * 170 - u[2] * (k % 2 ? 90 : -90), this.o.progress <= 0 ? AirWar.ground(this.g, x, z) + 900 + k * 40 : alt + k * 50, z - u[2] * k * 170 + u[0] * (k % 2 ? 90 : -90)]; }
   level(d) { return this.alt; }   // m: how high it is d metres short of its goal, for one taken over on the way
   aim() { const [x, z] = StaffExecutor.goal(this.war, this.o); return [x, this.alt, z]; }
   begin() {}
@@ -19837,7 +19907,7 @@ class StrikeFlight extends WarFlight {
     if (!foe.nation.up(o.target)) {   // already destroyed: the next one it knows of, or home
       const next = foe.nation.standing.filter(s => this.war.knows(this.side.id, s.id)).sort((a, b) => flatDist([a.at[0], 0, a.at[1]], T) - flatDist([b.at[0], 0, b.at[1]], T))[0];
       if (!next) return this.turnBack('target already destroyed');
-      o.target = next.id; this.route(); return;
+      o.target = next.id; this.route(); this.total = this.way(); return;
     }
     for (const q of this.loaded) this.release(q, T);
     this.loaded.forEach((q, i) => { q.a.mapTag = i ? null : this.tag; });
@@ -19881,7 +19951,7 @@ class AssaultFlight extends StrikeFlight {
   }
   release(q, T) {
     if (flatDist(q.a.jet.p, T) > 420) return;
-    const foe = this.side.foe.id; if (this.war.dropped(this.o, q.c)) this.side.field.drops.drop(q.a, foe, this.o.target, WarState.SIEGE.squads);
+    const foe = this.side.foe.id; if (this.war.dropped(this.o, q.c)) this.side.field.drops.drop(q.a, foe, this.o.target, AirOperation.TYPES.assault.squads);
     this.send(q);
   }
 }
@@ -19959,7 +20029,7 @@ class FieldExecutor {
   flight(o) { return this.flights.find(f => f.o === o) || null; }
   launch(o) { this.flights.push(new WAR_FLIGHTS[o.type](this.side(o.side), o)); }
   // what the player did in it, for the role being flown
-  down(f, q) { this.op.scene?.down(f, q); if (q.a.byPlayer && f.side.id === 'melbourne') this.op.credit(q.c.k === 'sead' ? 'fighter' : q.c.k); this.op.role?.event('down', { flight: f, craft: q.c, mine: !!q.a.byPlayer }); }
+  down(f, q) { this.op.scene?.down(f, q); if (q.a.byPlayer && f.side.id === 'melbourne') this.op.credit(NationState.stock(q.c.k)); this.op.role?.event('down', { flight: f, craft: q.c, mine: !!q.a.byPlayer }); }
   struck(n, s, mine) { if (mine && n.id === 'melbourne') this.op.credit('site', { site: s.id, worth: s.value }); this.op.role?.event('struck', { nation: n, site: s, mine }); }
   battery(n, b, mine) { if (mine && n.id === 'melbourne') this.op.credit('battery', { worth: NationState.BATTERY }); this.op.role?.event('battery', { nation: n, battery: b, mine }); }
   update(dt) {
@@ -19972,6 +20042,177 @@ class FieldExecutor {
   close() { for (const f of this.flights) f.write(); this.flights = []; }
 }
 // =====================================================================
+// HELICOPTER ASSAULT — troops landed beside a site by helicopters that cross the sea under the radar:
+//   HeliPilot        a computer pilot for a real helicopter (rotor.js): low over the water, over the roofs on land, down
+//                    the approach onto its landing spot, on the ground while the squad gets out, and home; or, in an
+//                    armed one, rocket runs at the squads round the landing zone
+//   LandingZone      where helicopters can set down beside a site: level, clear of buildings, apart from each other
+//   HeliborneFlight  the operation in the air: the troop helicopters with a squad each, the armed pair ahead of them
+// What a landing means for the war (squads on the ground, who holds the site) is WarState's and SiegeField's, the same
+// as for paratroops.
+// Sources: KUH-1 Surion 146-153 kt and 9 troops, one squad (Wikipedia, KAI KUH-1 Surion). The heights flown are game
+// values: under Sensors.CLUTTER_AGL over the sea, so a fighter's radar looking down loses them beyond 3 km.
+// =====================================================================
+class HeliPilot {
+  static CRUISE = 70;        // m/s (136 kt)
+  static SEA = 35; static LAND = 45; static OVER = 22;        // m above the water, the ground, and what stands on it
+  static LOOK = [0, 90, 180, 280, 400, 540, 700, 880];        // m ahead it looks for what it has to clear
+  static UNLOAD = 5;         // s on the ground for a squad to get out
+  static ROPE = 14;          // s hanging over a place where it cannot touch down before the squad goes down ropes
+  static RUN = { from: 950, fire: 850, off: 300, gap: 1.5, cone: 0.35, speed: 48 };   // a rocket run: m, m, m, s between two pairs, rad, m/s
+  static ROCKET = { damage: 20, spread: 12 };   // a computer pilot's rocket does less than the player's, or an armed pair would clear a site on its own; m about the aim point
+  constructor(g, a) { Object.assign(this, { g, a, path: [], pad: null, home: null, prey: null, hold: 0, wait: 0, low: 0, shot: 0, away: null }); a.scripted = true; a.flare = 0; }   // scripted: not CombatSystem's to steer
+  get j() { return this.a.jet; }
+  // a way to fly ([[x, z], ...]) and, at the end of it, where to land (null: it holds there)
+  fly(path, pad = null) { Object.assign(this, { path: path.slice(), pad, wait: 0, low: 0 }); }
+  attack(u) { this.prey = u; }
+  leave(home) { Object.assign(this, { path: [], pad: null, prey: null, home }); }
+  // the squad is out: it has sat on the ground long enough, or hung low over a place it cannot land
+  get unloaded() { return !!this.pad && (this.wait > HeliPilot.UNLOAD || this.low > HeliPilot.ROPE); }
+  // the height to fly here: over everything within `reach` metres ahead
+  height(u, reach = Infinity) {
+    const w = this.g.world, H = HeliPilot; let top = 0;
+    for (const d of H.LOOK) { if (d > reach) break; const x = this.j.p[0] + u[0] * d, z = this.j.p[2] + u[1] * d, s = w.surface(x, z), o = w.obstacle(x, z); top = Math.max(top, w.isWater(x, z) ? Math.max(0, s) + H.SEA : o > s + 2 ? Math.max(o + H.OVER, s + H.LAND) : s + H.LAND); }
+    return top;
+  }
+  // toward (x, z) at V m/s and at height `alt`
+  steer(dt, [x, z], V, alt, turn = true) {
+    const j = this.j, yaw = Math.atan2(x - j.p[0], -(z - j.p[2])), e = wrapA(yaw - (j.track ?? j.yaw)); j.yawWant = yaw;
+    if (Math.abs(e) > 0.9) V = Math.min(V, 28);   // round first, then on
+    if (alt - j.p[1] > 70) V = Math.min(V, 40);   // something high ahead: slower, so the climb comes in time
+    if (j.ralt < 9 && alt > j.p[1]) V = Math.min(V, 8);   // lifting off: up first
+    j.throttle = clamp(V / j.rotor.vmax, 0, 1);
+    j.update(dt, { turn: turn ? clamp(e * 1.6, -1, 1) : 0, climb: clamp((alt - j.p[1]) * 0.06, -0.7, 1) }, true, this.g.world);
+  }
+  _land(dt) {
+    const j = this.j, w = this.g.world, [x, z] = this.pad, d = Math.hypot(x - j.p[0], z - j.p[2]), u = d > 1 ? [(x - j.p[0]) / d, (z - j.p[2]) / d] : [0, 0], ground = Math.max(0, w.surface(x, z));
+    if (j.grounded) { this.wait += dt; j.throttle = 0; j.update(dt, { turn: 0, climb: 0 }, false, w); return; }
+    // close in, the nose round first in the hover and only then on: moving while it turns, it would circle the spot
+    const off = Math.abs(wrapA(Math.atan2(u[0], -u[1]) - j.yaw)), over = d < 14, V = d < 3 || d < 120 && off > 0.5 ? 0 : Math.min(HeliPilot.CRUISE, 1.6 * Math.sqrt(d), d * 0.22 + 0.4);
+    if (over && vlen(j.vel) < 1.2) this.low += dt;   // hanging there: it cannot touch down (a roof, a slope)
+    // down the approach (about 7 degrees), over whatever stands under it; then straight down
+    this.steer(dt, this.pad, V, over ? ground - 4 : Math.max(ground + 10 + d * 0.12, d < 260 ? this.height(u, d - 12) - HeliPilot.LAND + 12 : Math.min(this.height(u, d - 12), ground + 400)), d > 3);
+  }
+  // a rocket run: in from RUN.from, pairs of rockets once the target is ahead, off to the side before it, and round again
+  _strafe(dt) {
+    const j = this.j, a = this.a, T = this.prey.jet.p, R = HeliPilot.RUN, d = flatDist(T, j.p), u = [(T[0] - j.p[0]) / Math.max(d, 1), (T[2] - j.p[2]) / Math.max(d, 1)];
+    this.shot -= dt;
+    if (this.away) { if (Math.hypot(this.away[0] - j.p[0], this.away[1] - j.p[2]) < 160 || d > R.from * 1.3) this.away = null; }
+    else if (d < R.off) { const s = Math.sin(a.age) > 0 ? 1 : -1; this.away = [T[0] + (u[0] * 0.5 - u[1] * s) * R.from, T[2] + (u[1] * 0.5 + u[0] * s) * R.from]; }
+    const goal = this.away || [T[0], T[2]], v = [goal[0] - j.p[0], goal[1] - j.p[2]], n = Math.hypot(...v) || 1;
+    this.steer(dt, goal, this.away ? HeliPilot.CRUISE : R.speed, Math.max(this.height([v[0] / n, v[1] / n], 600), T[1] + 60));
+    const aim = norm(sub(T, j.p)); if (!this.away && d < R.fire && this.shot <= 0 && a.rounds > 0 && dot(norm([aim[0], 0, aim[2]]), norm([j.F[0], 0, j.F[2]])) > Math.cos(R.cone)) { this.shot = R.gap; a.rounds--; this._rockets(T, aim); }
+  }
+  _rockets(T, aim) {
+    const j = this.j, R = HeliPilot.ROCKET, W = weaponSpec('HYDRA-70'), w = { ...W, sim: { ...W.sim, damage: R.damage } }, drop = [0, 4.9 * (vlen(sub(T, j.p)) / 480) ** 2, 0];   // laid on above the target by its fall on the way
+    for (const s of [-1.3, 1.3]) { const p = j.toWorld([s, -0.5, 1]), u = norm(sub(add(add(T, drop), [rnd(-R.spread, R.spread), 0, rnd(-R.spread, R.spread)]), p)); this.g.missiles.flying.push({ id: 'HYDRA-70', w, p, v: madd(j.vel, u, 60), F: u, age: CFG.missile.drop, target: T.slice(), track: null, owner: this.a.team === 'enemy' ? 'enemy' : 'ally', smoke: 0, rocket: true, war: true }); }
+  }
+  update(dt) {
+    const g = this.g, a = this.a, j = this.j; a.age += dt; a.flare -= dt;
+    if (a.flare <= 0 && g.missiles.flying.some(m => m.track === a && vlen(sub(m.p, j.p)) < 1300)) { a.flare = 9; a.salvo = { left: 4, t: 0, side: 1 }; }
+    if (a.salvo?.left > 0) g.combat._salvo(j, a, a.salvo, dt);
+    if ((this.hold -= dt) > 0) { j.throttle = 0; j.update(dt, { turn: 0, climb: 0 }, false, g.world); return; }   // on the pad, rotor turning
+    const next = this.path[0];
+    if (next && Math.hypot(next[0] - j.p[0], next[1] - j.p[2]) < 260 && (this.path.length > 1 || this.pad)) this.path.shift();
+    if (this.prey?.health > 0 && a.rounds > 0) this._strafe(dt);
+    else if (!this.path.length && this.pad) this._land(dt);
+    else {
+      const [x, z] = this.home ? [this.home[0], this.home[2]] : this.path[0] || [j.p[0] + Math.sin(a.age * 0.15) * 400, j.p[2] + Math.cos(a.age * 0.15) * 400], d = Math.hypot(x - j.p[0], z - j.p[2]) || 1;
+      this.steer(dt, [x, z], this.home || this.path.length ? HeliPilot.CRUISE * (this.pace ?? 1) : 25, this.height([(x - j.p[0]) / d, (z - j.p[2]) / d]));
+    }
+    DamageSmoke.emit(g, j, dt); RotorWash.emit(g, j, dt);
+  }
+}
+
+const LandingZone = {
+  RING: [110, 420], APART: 40, CLEAR: 11,        // m from the site; between two helicopters; free of anything higher than a kerb round each
+  flat(w, x, z) {
+    const h = w.surface(x, z), R = LandingZone.CLEAR; if (w.isWater(x, z) || w.obstacle(x, z) - h > 1.5) return false;
+    for (let k = 0; k < 8; k++) { const a = k / 8 * TAU, qx = x + Math.cos(a) * R, qz = z + Math.sin(a) * R, s = w.surface(qx, qz); if (w.isWater(qx, qz) || w.obstacle(qx, qz) - s > 1.5 || Math.abs(s - h) > 1.8) return false; }
+    return true;
+  },
+  // the nearest free one beside the site at [x, z], on the side they come from first; `taken`: the others' spots
+  find(op, [x, z], from, taken = []) {
+    const w = op.g.world, [r0, r1] = LandingZone.RING, b = Math.atan2(from[1] - z, from[0] - x), free = (p) => taken.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > LandingZone.APART);
+    for (let r = r0; r < r1; r += 22) for (let k = 0; k < 24; k++) { const a = b + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12, p = [x + Math.cos(a) * r, z + Math.sin(a) * r]; if (free(p) && LandingZone.flat(w, ...p)) return p; }
+    return op.spot([x + Math.cos(b) * r0, z + Math.sin(b) * r0]);   // none: as near as it gets, and down the ropes
+  },
+};
+
+// six helicopters with a squad each and an armed pair ahead of them. They fly low all the way, so the other side finds
+// them late: off its coast, or when one of its aircraft comes near enough to see them (`unseen`: Sensors)
+class HeliborneFlight extends StrikeFlight {
+  static LANES = [-2500, 4000, 9500, 15000];   // z where they cross the median line
+  static FOUND = 12;         // s one that has been seen stays on the other side's picture
+  static ALERT = 3200;       // m: the garrison turns out when they are this close
+  static STAY = 150;         // s the armed pair stays over the fight
+  get alt() { return HeliPilot.SEA; }
+  get tag() { return 'HELOS'; }
+  get runway() { return null; }
+  get pads() { const [x, z] = this.side.nation.pads; return [x, AirWar.ground(this.g, x, z) + 30, z]; }
+  get gunships() { return this.of('gunship'); }
+  get foeId() { return this.side.foe.id; }
+  // on its pad, or on the way: two columns, the armed pair in front
+  start(k, { x, z, u, c }) {
+    if (this.o.progress <= 0) { const T = this.goal, s = LandingZone.find(this.field.op, [x, z], [T[0], T[2]], this.lifted ||= []); this.lifted.push(s); return [s[0], this.g.world.surface(...s) + 2, s[1]]; }
+    const armed = c.k === 'gunship', i = armed ? k - AirOperation.flying(this.o, 'helo').length : k, back = armed ? -420 : Math.floor(i / 2) * 110, side = (i % 2 ? 1 : -1) * (armed ? 110 : 60);
+    const px = x - u[0] * back - u[2] * side, pz = z - u[2] * back + u[0] * side, w = this.g.world; return [px, Math.max(0, w.surface(px, pz), w.obstacle(px, pz)) + HeliPilot.SEA, pz];
+  }
+  begin() {
+    this.sent = AirOperation.carriers(this.o).length; this.spots = []; this.stay = HeliborneFlight.STAY;
+    for (const q of this.list) { q.pilot = new HeliPilot(this.g, q.a); q.a.striker = true; q.found = 0; q.a.jet.unseen = this.o.seen < 2; q.a.jet.throttle = HeliPilot.CRUISE / q.a.jet.rotor.vmax; }   // striker: no fighter's radar for the warning receiver
+    if (this.lifted) this.list.forEach((q, i) => { const j = q.a.jet; j.grounded = j.landed = true; j.v = [0, 0, 0]; j.vel = [0, 0, 0]; j.speed = 0; q.pilot.hold = 1 + i * 1.5; });
+    this.route();
+  }
+  // the sea crossed on one of the lanes while most of it is still ahead, then straight in; a landing spot each
+  route() {
+    const T = this.goal = this.aim(), L = this.lead; if (!L) return;
+    const from = L.jet.p, ahead = -this.side.past(from), over = ahead > 6000 ? [this.g.world.median, (this.lane ??= HeliborneFlight.LANES[Math.floor(Math.random() * 4)])] : null, start = over || [from[0], from[2]]; this.spots = [];
+    const u = norm([T[0] - start[0], 0, T[2] - start[1]]);
+    this.loaded.forEach((q, i) => {
+      const s = (i % 2 ? 1 : -1) * 60, pad = LandingZone.find(this.field.op, [T[0], T[2]], start, this.spots); this.spots.push(pad);
+      q.pilot.fly([...(over ? [[over[0], over[1] + s]] : []), [T[0] - u[0] * 1800 - u[2] * s * 1.6, T[2] - u[2] * 1800 + u[0] * s * 1.6]], pad);
+    });
+    this.gunships.forEach((q, i) => { const s = (i ? 1 : -1) * 260; q.pilot.fly([...(over ? [[over[0], over[1] + s / 2]] : []), [T[0] - u[0] * 700 - u[2] * s, T[2] - u[2] * 700 + u[0] * s]]); q.pilot.pace = 1.04; });
+  }
+  get field() { return this.side.field; }
+  send(q) { const p = this.pads; this.war.homeward(this.o, q.c, flatDist(q.a.jet.p, p) / HeliPilot.CRUISE); this.side.home.send(q.a, p); q.a.mapTag = null; q.pilot.leave(p); }
+  fly(dt) {
+    const o = this.o, E = this.g.combat.entities;
+    for (const q of this.list) if (q.a.health > 0 && E.includes(q.a)) q.pilot.update(dt);
+    for (const q of this.loaded) if (q.pilot.unloaded) { const p = q.a.jet.toWorld([6, 0, 0]); if (this.war.dropped(o, q.c)) this.field.siege.land(this.foeId, o.target, p, 1); this.send(q); }
+    this.loaded.forEach((q, i) => { q.a.mapTag = i ? null : this.tag; });
+    if (!this.loaded.length) this.stay -= dt;
+  }
+  think() {
+    const o = this.o, L = this.striker, n = AirOperation.carriers(o).filter(c => c.state !== 'lost' || c.dropped).length; this._picture();
+    if (this.loaded.length) {
+      if (!o.won && n * 2 < this.sent) return this.turnBack('turned back: losses too high');
+      if (!this.war.landable(this.side.id, o.target)) {   // gone before they got there: the next one it knows of, or home
+        const foe = this.side.foe.nation, T = this.goal, next = foe.standing.filter(s => s.kind !== 'naval' && this.war.knows(this.side.id, s.id)).sort((a, b) => flatDist([a.at[0], 0, a.at[1]], T) - flatDist([b.at[0], 0, b.at[1]], T))[0];
+        if (!next) return this.turnBack('target already destroyed'); o.target = next.id; this.route(); this.total = this.way();
+      }
+      if (flatDist(L.jet.p, this.goal) < HeliborneFlight.ALERT) this.field.siege.stand(this.foeId, o.target);
+    }
+    // the armed pair: the nearest squad of the garrison, until it is out of rockets or the fight is over
+    for (const q of this.gunships) {
+      const near = flatDist(q.a.jet.p, this.goal) < 2600, prey = near ? this.field.siege.garrison(this.foeId, o.target, q.a.jet.p) : null; q.pilot.attack(prey);
+      if (q.a.rounds <= 0 || !this.loaded.length && (this.stay <= 0 || !this.war.fight(this.foeId, o.target))) this.send(q);
+    }
+  }
+  // who on the other side can see them: everyone once its radars have worked them out, until then a fighter near enough
+  _picture() {
+    const g = this.g, o = this.o, eyes = this.side.foe.jets.filter(j => !j.rotorcraft || j === g.jet);
+    for (const q of this.list) {
+      if (q.a.health <= 0) continue;
+      if (o.seen < 2) { if (eyes.some(j => Sensors.eyes(g, j.p, q.a) || Sensors.fighterRadar(g, j.p, q.a, 9000))) q.found = HeliborneFlight.FOUND; else q.found--; }
+      q.a.jet.unseen = o.seen < 2 && q.found <= 0;
+      if (!q.a.jet.unseen && o.seen < 1) { o.seen = 1; this.war.tell('seen', o); }
+    }
+  }
+}
+WAR_FLIGHTS.heliborne = HeliborneFlight;
+// =====================================================================
 // SORTIE ROLES — what the player flies in the total war: one clear job in one sortie, as part of an operation the staff
 // has planned; the other jobs are flown by the computer's flights. A role says which aircraft and weapons fit it, which
 // operation it joins, what there is to do now, and when the job is done; then it takes the next one until the time is
@@ -19979,6 +20220,7 @@ class FieldExecutor {
 // =====================================================================
 class SortieRole {
   static id = ''; static label = ''; static note = ''; static joins = null; static stores = 'air'; static need = 1;
+  static from = 0.16;   // how far on its way the operation it joins is when the sortie starts, if it had not left yet
   static fits(def) { return Aircraft.airCombat(def) && !['helicopter', 'bomber'].includes(Aircraft.category(def)); }
   static loadout(def) { return def.loadouts?.[this.stores] ? this.stores : this.stores === 'sead' ? 'strike' : 'air'; }
   constructor(op) { this.op = op; this.g = op.g; this.war = op.war; this.done = 0; this.failed = 0; this.n = 0; this.o = null; this.join(); }
@@ -19995,6 +20237,7 @@ class SortieRole {
     if (o.status === 'PLANNED') return `${o.name} to ${o.target}: lift-off in ${Math.max(0, Math.ceil(o.t0 - this.war.clock))} s`;
     if (o.status === 'HELD') return `${o.name} to ${o.target}: held, ${o.reason}`;
     const s = AirOperation.loaded(o).length, f = AirOperation.flying(o, 'fighter').length, eta = Math.round((1 - o.progress) * StaffExecutor.time(this.war, o));
+    if (o.type === 'heliborne') return s ? `${o.name} to ${o.target}: ${s} helicopters, ${AirOperation.flying(o, 'gunship').length} armed, ${eta} s out` : `${o.name}: the squads are down at ${o.target}`;
     return `${o.name} to ${o.target}: ${s} strikers, ${f} escorts, ${eta} s out`;
   }
   // put the weapons on the job's target, once for each target (the player may pick another)
@@ -20010,13 +20253,16 @@ class CapRole extends SortieRole {
 }
 
 class InterceptRole extends SortieRole {
-  static id = 'intercept'; static label = 'Intercept'; static note = 'Stop Melbourne\'s strikers and paratroop transports before they reach our sites.'; static need = 2;
+  static id = 'intercept'; static label = 'Intercept'; static note = 'Stop Melbourne\'s strikers, paratroop transports and low-flying helicopters before they reach our sites.'; static need = 2;
   get raid() {
     const m = this.op.field.side('melbourne'), S = this.op.field.flights.filter(f => f.side === m && AirOperation.CARRIER[f.o.type] && f.o.seen && f.loaded.length);
     return S.sort((a, b) => flatDist(a.lead.jet.p, a.goal) - flatDist(b.lead.jet.p, b.goal))[0] || null;
   }
   event(what, e) { if (what === 'down' && e.mine && e.flight.side.id === 'melbourne' && e.craft.k === AirOperation.CARRIER[e.flight.o.type] && ++this.n >= InterceptRole.need) this.finish(true); }
-  text() { const r = this.raid; return r ? `Stop the ${r.o.type === 'assault' ? 'paratroop transports' : 'strikers'} for ${r.o.target} (${this.n}/${InterceptRole.need}): ${Math.round(flatDist(r.lead.jet.p, r.goal) / 1000)} km out` : `Stop strikers ${this.n}/${InterceptRole.need}: none seen yet, wait off the coast`; }
+  text() {
+    const r = this.raid, n = `(${this.n}/${InterceptRole.need})`; if (r?.o.type === 'heliborne' && r.o.seen < 2) return `Helicopters low over the sea ${n}: go down and look for them`;
+    return r ? `Stop the ${{ assault: 'paratroop transports', heliborne: 'helicopters' }[r.o.type] || 'strikers'} for ${r.o.target} ${n}: ${Math.round(flatDist(r.lead.jet.p, r.goal) / 1000)} km out` : `Stop strikers ${this.n}/${InterceptRole.need}: none seen yet, wait off the coast`;
+  }
   at() { return this.raid?.lead.jet.p || [-9000, 4500, 8000]; }
 }
 
@@ -20064,16 +20310,54 @@ class StrikeRole extends SortieRole {
 }
 
 class CasRole extends SortieRole {
-  static id = 'cas'; static label = 'Close air support'; static note = 'Help our ground forces: the landing force on the west coast, and any paratroops that have come down at a site.'; static stores = 'strike'; static need = 4;
+  static id = 'cas'; static label = 'Close air support'; static note = 'Help our ground forces: the landing force on the west coast, and any enemy troops that have come down at a site.'; static stores = 'strike'; static need = 4;
   static fits(def) { return Aircraft.armed(def) && ['fighter', 'attack', 'helicopter'].includes(Aircraft.category(def)); }
   constructor(op) { super(op); this.base = 0; }
   update() { this.n = this.op.G.stats.byPlayer - this.base; if (this.n >= CasRole.need) { this.base += CasRole.need; this.finish(true); } }
   get vehicle() { return this.op.nearest(this.op.G.units.filter(u => u.alive && u.team === 'enemy' && u.mobile && !['ship', 'foot'].includes(u.T.kind) && u.p[0] > 0)); }
   get paras() { return this.op.field.siege.nearest('seoul', this.g.jet.p); }   // they come first
-  text() { const u = this.paras, k = `${Math.max(0, this.n)}/${CasRole.need}`; return u ? `Paratroops at ${u.siege}: destroy ground targets ${k}` : `Destroy ground targets at the front ${k}`; }
+  text() { const u = this.paras, k = `${Math.max(0, this.n)}/${CasRole.need}`; return u ? `Enemy troops at ${u.siege}: destroy ground targets ${k}` : `Destroy ground targets at the front ${k}`; }
   at() { return this.paras?.p || this.vehicle?.p || this.op.ground(Sectors.x(this.op.B.data.front), 3000, 150); }
 }
-const WAR_ROLES = [InterceptRole, CapRole, EscortRole, SeadRole, StrikeRole, CasRole];
+
+// with our own helicopters across the sea. An armed one clears the landing zone and then helps the squads take the site; a
+// KUH-1 carries a squad itself: the player lands beside the site and lets it out
+class AirAssaultRole extends SortieRole {
+  static id = 'airassault'; static label = 'Helicopter assault'; static note = 'Cross the sea low with our helicopters. A KUH-1 carries a squad: land it beside the site. An armed helicopter clears the landing zone and helps the squads take the site.'; static joins = 'heliborne'; static stores = 'strike'; static from = 0.66;
+  static NEAR = 420; static OUT = 4;   // m from the site the player's own squad has to be let out, and s on the ground for it
+  static fits(def) { return Aircraft.category(def) === 'helicopter'; }
+  constructor(op) { super(op); this.t = 0; }
+  get carries() { return !Aircraft.armed(this.g.jet.def); }
+  join() { if (this.over) return; super.join(); this.site = this.o?.target || null; this.landed = false; this.pad = null; }
+  get spot() { const [x, z] = this.op.field.siege.at(this.site); return this.pad ??= LandingZone.find(this.op, [x, z], [this.g.jet.p[0], this.g.jet.p[2]], this.flight?.spots || []); }
+  event(what, e) { if (what === 'taken' && e.id === this.site && !this.carries) this._job(); }
+  _job() { this.done++; this.op.jobDone(true, ''); }   // done, and it stays with the same squads
+  update(dt) {
+    const o = this.o, w = this.war, j = this.g.jet; if (this.over) return;
+    if (!o) { if (w.clock > (this.again || 0)) { this.again = w.clock + 5; this.join(); } return; }
+    if (AirOperation.open(o) && o.target !== this.site) { this.site = o.target; this.pad = null; }   // its flight goes for another site
+    if (this.carries) {
+      if (!w.landable('seoul', this.site)) return this.finish(false, 'target already destroyed');
+      const [x, z] = this.op.field.siege.at(this.site), near = flatDist([x, 0, z], j.p) < AirAssaultRole.NEAR;
+      this.t = near && j.grounded && j.speed < 2 ? this.t + dt : 0; if (this.t < AirAssaultRole.OUT) return;
+      w.landed('seoul', this.site, 1, 'helicopter troops', o); this.op.field.siege.land('melbourne', this.site, j.toWorld([6, 0, 0]), 1); this.g.combat.message('SQUAD OUT - LIFT OFF'); this.over = true; this.home = this.site; this.finish(true);
+    } else if (o.won && !this.landed) { this.landed = true; this._job(); }
+    else if (!o.won && !AirOperation.open(o)) this.finish(false, o.reason);
+    else if (this.landed && !w.fight('melbourne', this.site)) this.join();   // the fight is over: with the next one
+  }
+  text() {
+    const w = this.war, j = this.g.jet; if (this.over) return `Your squad is down at ${this.home}: lift off and come home`;
+    if (!this.o) return 'No helicopters to go with: wait for the next assault';
+    const [x, z] = this.op.field.siege.at(this.site), km = (flatDist([x, 0, z], j.p) / 1000).toFixed(1), f = w.fight('melbourne', this.site);
+    if (this.carries) return flatDist([x, 0, z], j.p) < 1500 ? `Land beside ${this.site} and wait for the squad to get out` : `Take your squad to ${this.site}: ${km} km, stay low`;
+    return f ? (f.held ? `Hold ${this.site}: our ${f.att} squads are inside` : `Help our squads take ${this.site}: ${f.att} against ${f.def}`) : `Clear the landing zone at ${this.site}: ${km} km, stay low`;
+  }
+  at() {
+    if (this.over) return this.op.ground(...this.war.nations.seoul.pads); if (!this.site) return null;
+    const u = this.carries ? null : this.op.field.siege.garrison('melbourne', this.site, this.g.jet.p); return u ? u.p : this.op.ground(...(this.carries ? this.spot : this.op.field.siege.at(this.site)));
+  }
+}
+const WAR_ROLES = [InterceptRole, CapRole, EscortRole, SeadRole, StrikeRole, CasRole, AirAssaultRole];
 // =====================================================================
 // THE WAR AROUND THE PLAYER — what a pilot sees and hears of a war that is not theirs alone. Nothing here decides
 // anything: aircraft, losses and strengths are WarState's and the flights'; this shows what is already happening.
@@ -20197,7 +20481,7 @@ class AirRaid extends WarEffect {
   constructor(scene) { super(scene); this.told = new Set(); this.sounding = null; this.wails = 0; }
   update(dt) {
     if ((this.t -= dt) > 0) return; this.t = 1;
-    const me = this.g.jet.p, raid = this.field.flights.filter(f => f.side.id === 'melbourne' && f.loaded?.length && f.lead && flatDist(f.lead.jet.p, f.goal) < AirRaid.NEAR).sort((a, b) => flatDist(a.goal, me) - flatDist(b.goal, me))[0];
+    const me = this.g.jet.p, raid = this.field.flights.filter(f => f.side.id === 'melbourne' && f.loaded?.length && f.o.seen > 1 && f.lead && flatDist(f.lead.jet.p, f.goal) < AirRaid.NEAR).sort((a, b) => flatDist(a.goal, me) - flatDist(b.goal, me))[0];
     if (raid && !this.told.has(raid.o.id)) {
       this.told.add(raid.o.id); this.wails = AirRaid.WAILS; this.sounding = raid.goal.slice(); this.next = 0;
       this.op.call('base', `SEOHAN CONTROL. Air raid warning red. ${raid.o.name} is ${Math.max(1, Math.round(flatDist(raid.lead.jet.p, raid.goal) / 1000))} km from ${raid.o.target}. Everyone take cover.`, true);
@@ -20217,7 +20501,7 @@ class Chatter extends WarEffect {
     this.quiet = rnd(...Chatter.GAP); this.calls++; R.say({ call, color: 'green', flight: true }, text); return true;
   }
   get ours() { return this.field.side('seoul').airborne; }
-  near(p, r = 15000) { const me = this.ours.filter(a => a.craft?.k !== 'transport' && vlen(sub(a.jet.p, p)) < r).sort((a, b) => vlen(sub(a.jet.p, p)) - vlen(sub(b.jet.p, p)))[0]; return me?.id || null; }
+  near(p, r = 15000) { const me = this.ours.filter(a => !['transport', 'helo', 'gunship'].includes(a.craft?.k) && vlen(sub(a.jet.p, p)) < r).sort((a, b) => vlen(sub(a.jet.p, p)) - vlen(sub(b.jet.p, p)))[0]; return me?.id || null; }
   hear({ what, op: o, side, id }) {
     if (what === 'launched' && o?.side === 'seoul' && o.target) this.say(`${o.name}-1`, `Airborne. Heading west for ${o.target}.`);
     else if (what === 'struck' && side === 'melbourne') { const s = this.war.site(id).at, who = this.near([s[0], 3000, s[1]], 25000); if (who) this.say(who, `Good hits on ${id}. It is burning.`); }
@@ -20264,6 +20548,7 @@ class TotalWarOp extends GroundOperation {
   static brief = 'Seoul and Melbourne fight with everything they have, in real time and between your sorties.';
   static orders = { objectives: ['Do the job of your role', 'Come home to Seohan, or stay until you are relieved'], success: 'The job done at least once.', failure: 'Relieved with the job undone.', support: 'The computer flies every other role.', threats: 'Melbourne\'s fighters, strikers and air defence.' };
   static get mission() { return { ...super.mission, theatre: this.theatre }; }
+  static FIRST = { seoul: 'DEPOT', melbourne: 'HAN POWER' };   // where the helicopters of the first minute go
   static HELI = [5300, 260, 5200]; static COAST = [-5000, 3200, 8000]; static FRONT = [8200, 1500, 3300];
   constructor(session) {
     super(session); this.saved = this.g.battlefield; this.g.battlefield = this.B = new BattlefieldState();
@@ -20282,29 +20567,32 @@ class TotalWarOp extends GroundOperation {
     this.field = new FieldExecutor(this, w); this.role = new this.Role(this);
     this.scene = new WarScene(this);
     // the package the player joins goes now, if it has not gone yet
-    const o = this.role.o; if (o && o.status !== 'UP' && !w.short(o, true)) { w.launch(o); o.progress = 0.16; this.field.launch(o); }
+    const o = this.role.o; if (o && o.status !== 'UP' && !w.short(o, true)) { w.launch(o); o.progress = this.Role.from; this.field.launch(o); }
     this.place();
   }
-  // the war's first minute: both sides already have two sweeps and a strike over the sea
+  // the war's first minute: both sides already have two sweeps, a strike and helicopters over the sea
   _opening() {
     const w = this.war; w.note('The war begins');
-    for (const [side, id] of [['seoul', 'NILLUMBIK AB'], ['melbourne', 'SEOHAN AB']]) for (const [type, at] of [['sweep', 0.55], ['sweep', 0.35], ['strike', 0.22]]) { const o = w.order(side, type, type === 'strike' ? id : null, 0); w.launch(o); o.progress = at; }
+    for (const [side, id] of [['seoul', 'NILLUMBIK AB'], ['melbourne', 'SEOHAN AB']]) for (const [type, at] of [['sweep', 0.55], ['sweep', 0.35], ['strike', 0.22], ['heliborne', 0.3]]) { const o = w.order(side, type, type === 'sweep' ? null : type === 'strike' ? id : TotalWarOp.FIRST[side], 0); w.launch(o); o.progress = at; }
   }
   // where the sortie starts: with its package, behind the front, or off the coast; heading west
   place() {
     const j = this.g.jet, heli = Aircraft.category(j.def) === 'helicopter', L = this.role.flight?.lead, cas = this.Role === CasRole;
-    const P = heli ? TotalWarOp.HELI : cas ? TotalWarOp.FRONT : L && L.jet.p[0] > this.g.world.median - 4000 ? [L.jet.p[0] - 2500, L.jet.p[1] + 300, L.jet.p[2] + 500] : TotalWarOp.COAST, yaw = -Math.PI / 2, b = basisYPR(yaw, 0, 0);
+    const P = heli ? (this.Role === AirAssaultRole && L ? this._behind(L.jet) : TotalWarOp.HELI) : cas ? TotalWarOp.FRONT : L && L.jet.p[0] > this.g.world.median - 4000 ? [L.jet.p[0] - 2500, L.jet.p[1] + 300, L.jet.p[2] + 500] : TotalWarOp.COAST, yaw = heli && L && P !== TotalWarOp.HELI ? L.jet.yaw : -Math.PI / 2, b = basisYPR(yaw, 0, 0);
     j.teleport([P[0], heli ? this.g.world.surface(P[0], P[2]) + P[1] : P[1], P[2]], yaw); Object.assign(j, { R: b.R, bR: b.R, U: b.U, bU: b.U, F: b.F, bF: b.F, speed: j.cfg.cruise }); j.vel = mul(b.F, j.speed); j.trim();
   }
+  _behind(L) { const F = [Math.sin(L.yaw), 0, -Math.cos(L.yaw)]; return [L.p[0] - F[0] * 420 - F[2] * 130, 45, L.p[2] - F[2] * 420 + F[0] * 130]; }   // beside and behind the helicopters it goes with
   // ---- the radio: what matters at once, the rest not more than one call every 12 s
   call(who, text, now = false) { if (!now && this.quiet > 0) return; this.quiet = 12; this.say(who, text); }
-  _radio({ what, op: o, side, id, craft }) {
+  _radio({ what, op: o, side, id, craft, how }) {
+    if (what === 'taken') this.role?.event('taken', { side, id });
     const ours = o?.side === 'seoul', mine = o && o === this.role?.o, W = 'ALL STATIONS, WATCHTOWER.';
     if (what === 'struck') { if (side === 'melbourne') this.call('watch', `${W} ${id} is destroyed. Melbourne is weaker for it.`, true); else this.call('base', `SEOHAN CONTROL. We have lost ${id}. Keep them off the rest.`, true); }
     else if (what === 'relief') this.field?.siege.relief(side, id);
-    else if (what === 'landing') this.call('watch', side === 'seoul' ? `${W} Melbourne paratroops are down at ${id}. Ground forces, hold them.` : `${W} Our paratroops are down at ${id}.`, true);
-    else if (what === 'taken') this.call(side === 'seoul' ? 'base' : 'watch', side === 'seoul' ? `SEOHAN CONTROL. ${id} is in enemy hands. Take it back.` : `${W} Our paratroops hold ${id}.`, true);
-    else if (what === 'retaken' || what === 'repelled') this.call('watch', side === 'seoul' ? (what === 'retaken' ? `${W} ${id} is ours again.` : `${W} The landing at ${id} is beaten.`) : `${W} We have lost our paratroops at ${id}.`, true);
+    else if (what === 'landing') this.call('watch', side === 'seoul' ? `${W} Melbourne ${how} are down at ${id}. Ground forces, hold them.` : `${W} Our ${how} are down at ${id}.`, true);
+    else if (what === 'taken') this.call(side === 'seoul' ? 'base' : 'watch', side === 'seoul' ? `SEOHAN CONTROL. ${id} is in enemy hands. Take it back.` : `${W} Our troops hold ${id}.`, true);
+    else if (what === 'retaken' || what === 'repelled') this.call('watch', side === 'seoul' ? (what === 'retaken' ? `${W} ${id} is ours again.` : `${W} The landing at ${id} is beaten.`) : `${W} We have lost our troops at ${id}.`, true);
+    else if (what === 'seen' && !ours && o.type === 'heliborne') this.call('watch', o.seen > 1 ? `${W} Melbourne helicopters, ${o.name}, coming in low for ${o.target}. Shoot them down before they land.` : `${W} Low contacts over the sea, probably helicopters. Look for them by eye.`, o.seen > 1);
     else if (what === 'seen' && !ours && o.type === 'assault') this.call('watch', o.seen > 1 ? `${W} Transports with paratroops, ${o.name}, heading for ${o.target}. Shoot them down before they drop.` : `${W} Slow aircraft forming over the sea, probably transports.`, o.seen > 1);
     else if (what === 'seen' && !ours && o.type === 'strike') this.call('watch', o.seen > 1 ? `${W} Melbourne strike package ${o.name}, target ${o.target}. Fighters, stop them.` : `${W} Melbourne strike package forming over the sea. Target unknown.`, o.seen > 1);
     else if (ours && o.type === 'strike') {
@@ -20313,6 +20601,8 @@ class TotalWarOp extends GroundOperation {
       else if (what === 'cancelled') this.call('watch', `${W} ${o.name} is cancelled: ${o.reason}.`, mine);
       else if (what === 'aborted') this.call('watch', `${W} ${o.name} is coming back: ${o.reason}.`, mine);
     } else if (ours && o.type === 'assault' && what === 'launched') this.call('watch', `${W} ${o.name} is on its way to ${o.target} with paratroops.`);
+    else if (ours && o.type === 'heliborne' && what === 'launched') this.call('watch', `${W} ${o.name} is on its way to ${o.target}: helicopters, low over the sea.`, mine);
+    else if (ours && o.type === 'heliborne' && what === 'aborted') this.call('watch', `${W} ${o.name} is coming back: ${o.reason}.`, mine);
     else if (ours && o.type === 'assault' && what === 'aborted') this.call('watch', `${W} ${o.name} is coming back: ${o.reason}.`);
     else if (ours && what === 'intel') this.call('watch', `${W} Photographs of ${o.target} are in. We can strike it.`);
     else if (ours && what === 'delivery') this.call('base', 'SEOHAN CONTROL. Transport down with supplies and aircraft.');
@@ -20345,7 +20635,7 @@ class TotalWarOp extends GroundOperation {
   timeUp(where = 'Relieved on station') { const n = this.role.done; return n ? { success: true, reason: `${where}: the job done ${n} ${n > 1 ? 'times' : 'time'}` } : { success: false, reason: `${where} with the job undone` }; }
   // shot down: a new aircraft, one fewer for Seoul, and the war goes on (false: none left to give)
   resortie() {
-    const g = this.g, old = g.jet, c = g.combat, n = this.war.nations.seoul, k = Aircraft.category(old.def) === 'fighter' ? 'fighter' : 'striker';
+    const g = this.g, old = g.jet, c = g.combat, n = this.war.nations.seoul, k = { fighter: 'fighter', helicopter: 'helo' }[Aircraft.category(old.def)] || 'striker';
     if (!this.war.once(`player:${this.war.data.sortie}:${this.resorties}`, () => { n.data.ready[k] = Math.max(0, n.data.ready[k] - 1); n.data.lost[k]++; n.data.scars += TotalWarOp.SHOT_DOWN; })) return false;
     this.resorties++; this.out = false; this.life = PilotRecord.fresh(); if (n.ready(k) <= 0) return false; this.card.back(g.time);
     g.ejection.reset(); g.setAircraft(g.aircraftId, old.livery?.id); g.ops.reset('airborne'); this.s.arm(); this.place();
@@ -21028,7 +21318,7 @@ class TacticalMap {
     }
     const tags = new LabelPlacer(pc);   // a raid's lead, a patrol on station (air_force.js): labels kept clear of each other
     for (const a of g.combat.entities) {
-      if (a.health <= 0) continue;
+      if (a.health <= 0 || a.team === 'enemy' && a.jet.unseen) continue;
       const [x, y] = P(a.jet.p[0], a.jet.p[2]), col = a.team === 'enemy' ? PAL.red : a.team === 'friendly' ? PAL.green : PAL.amber;
       if (a.groundUnit) { if (a.designated) pc.rect(Math.round(x) - 1, Math.round(y) - 1, 3, 3, PAL.amber); else pc.pset(Math.round(x), Math.round(y), col); }   // ground units: a dot each, an operation's targets a box
       else pc.rect(x - 1, y - 1, 3, 3, col);
@@ -21170,7 +21460,7 @@ class CombatHud {
 }
 // =====================================================================
 // FLIGHT TEXT — the words over the view in flight, as page text (so they can be in Korean as well as English): the
-// mission's next objective and clock, the running radio tasking, notices, the missile warning, the keys on the ground,
+// mission's next objective and clock, the running radio tasking, notices, the missile warning, the flares and chaff left, the keys on the ground,
 // the radio subtitle and a tasking's result. The HUD's own figures (airspace, health, stores, throttle) stay on the
 // pixel layer in their English abbreviations, as in a real cockpit. Each element is placed against the pixel layer's
 // coordinates (the same spots the pixel text used) and rewritten only when its text changes.
@@ -21179,17 +21469,17 @@ class FlightText {
   constructor() {
     const el = this.el = document.createElement('div'); el.id = 'flight-text'; el.setAttribute('aria-live', 'polite');
     const part = cls => { const p = document.createElement('div'); p.className = cls; p.hidden = true; el.appendChild(p); return p; };
-    this.parts = { task: part('ft-task'), notice: part('ft-notice'), warn: part('ft-warn'), keys: part('ft-keys'), sub: part('ft-sub'), lock: part('ft-lock'), toast: part('ft-toast') };
+    this.parts = { task: part('ft-task'), notice: part('ft-notice'), warn: part('ft-warn'), decoy: part('ft-decoy'), keys: part('ft-keys'), sub: part('ft-sub'), lock: part('ft-lock'), toast: part('ft-toast') };
     this.last = {};
     document.body.appendChild(el);
   }
   hide() { this.el.hidden = true; }
-  // html: [[text, class], ...] rows; null hides the part
+  // rows: [[text, class, colour], ...]; null hides the part
   _set(name, rows, style) {
     const p = this.parts[name], key = rows ? JSON.stringify(rows) + (style || '') : '';
     if (this.last[name] === key) return; this.last[name] = key;
     if (!rows) { p.hidden = true; return; }
-    p.replaceChildren(...rows.map(([t, cls]) => { const r = document.createElement('div'); if (cls) r.className = cls; r.textContent = t; return r; }));
+    p.replaceChildren(...rows.map(([t, cls, color]) => { const r = document.createElement('div'); if (cls) r.className = cls; if (color) r.style.color = color; r.textContent = t; return r; }));
     if (style) p.style.cssText = style;
     p.hidden = false;
   }
@@ -21216,6 +21506,18 @@ class FlightText {
     if (b.flares <= 0 && b.chaff <= 0) return tr('INCOMING MISSILE - NO FLARES, TURN HARD');
     return m && ['radar', 'sarh'].includes((m.w || weaponSpec(m.id)).guidance) ? tr('RADAR MISSILE - TURN SIDEWAYS TO IT, {key} CHAFF', { key }) : tr('INCOMING MISSILE - {key} FLARES', { key });
   }
+  // the flares and chaff left, a bar each: bright while they leave the aircraft, amber when few are left, red when none
+  static DECOY = { bars: 10, low: 0.34, flash: 0.9 };
+  _decoys(g, key) {
+    const c = g.combat, W = g.jet.def.weapons, D = FlightText.DECOY, F = W.flares || 0, C = W.chaff ?? F; if (!F && !C) return null;
+    if (c.flares + c.chaff < (this.decoys ?? 0)) this.decoyAt = g.time; this.decoys = c.flares + c.chaff;
+    const out = g.time - (this.decoyAt ?? -9) < D.flash, bar = (n, of) => { const k = Math.ceil(n / Math.max(of, 1) * D.bars); return '■'.repeat(k) + '□'.repeat(D.bars - k); };
+    const tone = (n, of) => out ? '#fff1c9' : n <= 0 ? '#ff7a6a' : n < of * D.low ? '#ffb56b' : '#a8ffb6';
+    const names = ['FLARES', 'CHAFF'].map(k => tr(k)), wide = Math.max(...names.map(q => q.length)), gap = /[가-힣]/.test(names[0]) ? '\u3000' : ' ';   // the bars under each other, in either script
+    const row = (i, n, of) => [`${names[i].padEnd(wide, gap)} ${bar(n, of)} ${n}`, '', tone(n, of)];
+    const state = out ? tr('AWAY') : c.flares < F || c.chaff < C ? tr('refilling') : tr('{key} to drop', { key });
+    return { rows: [row(0, c.flares, F), row(1, c.chaff, C), [state, '', '#c5b8c9']], color: tone(c.flares, F) };
+  }
   update(s) {
     const g = s.game;
     if (!g?.session || g.state !== 'play' && g.state !== 'paused') { this.hide(); return; }
@@ -21237,8 +21539,11 @@ class FlightText {
     this._set('task', task, `left:${px(10)};top:${px(top + 28)};color:${co}`);
     this._set('notice', b.noticeT > 0 && b.notice ? [[I18N.show(b.notice)]] : null, `top:${px(top + 52)}`);
     this._set('warn', b.incoming && Math.floor(g.time * 4) % 2 === 0 ? [[this._missile(g, K('flare'))]] : null, `top:${px(top + 72)}`);
+    const d = j.grounded ? null : this._decoys(g, K('flare'));
+    this._set('decoy', d && d.rows, d && `left:${px(10)};bottom:${px(cockpit ? g.PH + 6 : 14)};color:${d.color};padding:6px 12px;background:#0d182cc9;border-left:3px solid ${d.color};font-size:14px;line-height:1.45;white-space:pre`);
     const why = j.grounded ? null : this._lock(g);
-    this._set('lock', why ? [[why]] : null, `right:${px(10)};top:${px(top + 56)}`);
+    // (in the cockpit the radar and the warning receiver are up there: below them)
+    this._set('lock', why ? [[why]] : null, `right:${px(10)};top:${px(top + (cockpit ? 128 : 56))}`);
     // the keys that matter on the ground
     const keys = !j.grounded ? null : j.rotorcraft
       ? tr('{engine} ENGINE  {climb} / POINTER UP LIFT OFF  {up}/{down} {lever}  {brakes} BRAKE', { engine: K('engine'), climb: K('climb'), up: K('throttleUp'), down: K('throttleDown'), lever: tr(j.assist ? 'TAXI' : 'COLLECTIVE'), brakes: K('brakes') })
@@ -21291,7 +21596,7 @@ class TsdPage extends MfdPage {
     const nav = g?.session?.nav?.();
     if (nav) { const [x, y] = P(nav); pc.circle(Math.round(x), Math.round(y), 2, b.col); }
     for (const a of g?.combat.entities || []) {
-      if (a.health <= 0) continue;
+      if (a.health <= 0 || a.team === 'enemy' && a.jet.unseen) continue;
       const [x, y] = P(a.jet.p);
       if (x < b.x + 2 || x > b.x + b.w - 3 || y < b.y + 2 || y > b.y + b.h - 3) continue;
       const col = a.team === 'enemy' ? MFD.red : a.team === 'friendly' ? MFD.green : MFD.yellow, X = Math.round(x), Y = Math.round(y);
@@ -21315,7 +21620,7 @@ class FcrPage extends MfdPage {
     for (const f of [-0.5, 0, 0.5]) for (let y = 0; y < h; y += 3) pc.pset(Math.round(x0 + w * (0.5 + f / 2)), y0 + y, b.dim);
     pc.text(cb?.lock >= 1 ? 'STT' : 'RWS', b.x + 3, b.y + 2, b.col); pc.text('10', b.x + b.w - 3, b.y + 2, b.col, 2);
     for (const a of cb?.entities || []) {
-      if (a.health <= 0 || a.team === 'friendly' || a.ground) continue;   // the air-to-air radar does not show ground vehicles
+      if (a.health <= 0 || a.team === 'friendly' || a.ground || a.jet.unseen) continue;   // the air-to-air radar does not show ground vehicles
       const [r, f] = headingUp(j, a.jet.p), ang = Math.atan2(r, f), d = Math.hypot(r, f);
       if (Math.abs(ang) > az || d > this.range) continue;
       const X = Math.round(x0 + w * (0.5 + ang / (2 * az))), Y = Math.round(y0 + h * (1 - d / this.range));
@@ -23011,13 +23316,13 @@ function registerWarRoom(menu, app) {
   const strength = (w, id) => { const n = Math.ceil(w.endurance(id)); return [h('span', {}, `${tr(id === 'seoul' ? 'SEOUL' : 'MELBOURNE')} ${n}`), ratingBar(n / 100)]; };
   // one of our operations, in a line
   const opLine = (w, o) => {
-    const name = tr({ strike: 'Strike on {target}', sweep: 'Fighter sweep over the sea', guard: 'Fighters over Seoul', recon: 'Reconnaissance of {target}', supply: 'Transport with supplies', assault: 'Paratroops for {target}' }[o.type], { target: tr(o.target || '') });
+    const name = tr({ strike: 'Strike on {target}', sweep: 'Fighter sweep over the sea', guard: 'Fighters over Seoul', recon: 'Reconnaissance of {target}', supply: 'Transport with supplies', assault: 'Paratroops for {target}', heliborne: 'Helicopter assault on {target}' }[o.type], { target: tr(o.target || '') });
     const st = o.status === 'UP' ? (o.leg === 'on' ? tr('on station') : tr('in the air, {n} min out', { n: Math.max(1, Math.round((1 - o.progress) * StaffExecutor.time(w, o) / 60)) })) : o.status === 'HELD' ? tr('held: {why}', { why: tr(o.reason) }) : tr('lift-off in {n} min', { n: Math.max(0, Math.ceil((o.t0 - w.clock) / 60)) });
     return [h('b', {}, o.name), h('span', {}, `${name} — ${st}`)];
   };
   const siteRow = (w, side, s) => {
     const n = w.nations[side], known = side === 'seoul' || w.knows('seoul', s.id), up = n.up(s.id), hp = Math.round(n.data.sites[s.id]);
-    const f = w.fight(side, s.id), state = f ? (f.held ? tr(side === 'seoul' ? 'in enemy hands: {what}' : 'held by our paratroops: {what}', { what: tr(SITE_KINDS[s.kind].effect) }) : tr('paratroops {a} against {d} squads', { a: f.att, d: f.def })) : !known && up ? tr('not seen lately') : up ? (hp < 100 ? tr('working, {n}% repaired', { n: hp }) : tr('working')) : tr('destroyed: {what}', { what: tr(SITE_KINDS[s.kind].effect) });
+    const f = w.fight(side, s.id), state = f ? (f.held ? tr(side === 'seoul' ? 'in enemy hands: {what}' : 'held by our troops: {what}', { what: tr(SITE_KINDS[s.kind].effect) }) : tr('landed troops {a} against {d} squads', { a: f.att, d: f.def })) : !known && up ? tr('not seen lately') : up ? (hp < 100 ? tr('working, {n}% repaired', { n: hp }) : tr('working')) : tr('destroyed: {what}', { what: tr(SITE_KINDS[s.kind].effect) });
     return [h('b', { class: up ? 'active' : 'down' }, `-${s.value}`), h('span', {}, `${tr(s.id)} · ${tr(SITE_KINDS[s.kind].group)}`), h('span', { class: up ? '' : 'down' }, state)];
   };
   const sites = (w, side) => h('div', { class: 'war-sites' }, w.nations[side].sites.slice().sort((a, b) => b.value - a.value).flatMap(s => siteRow(w, side, s)));
@@ -23031,10 +23336,10 @@ function registerWarRoom(menu, app) {
         over ? h('p', { class: 'brief' }, tr(over.winner === 'seoul' ? 'The war is over. Seoul has won.' : 'The war is over. Melbourne has won.'))
           : h('p', { class: 'brief' }, app.war.begun ? tr('The war has run {t}. It goes on in flight and between your sorties. Bring Melbourne\'s strength to 0.', { t: clock(w.clock) }) : tr('Both sides attack at once. Aircraft, supplies and sites are limited: a site destroyed takes its worth off that side\'s strength for good. Bring Melbourne\'s strength to 0.')),
         h('div', { class: 'bars' }, strength(w, 'seoul'), strength(w, 'melbourne')),
-        h('p', { class: 'hint' }, tr('Ready: {f} fighters, {s} strikers, {t} transports · turning round: {r} · in reserve: {v} · supplies {n}%', { f: S.ready.fighter, s: S.ready.striker, t: S.ready.transport, r: S.turning.length, v: S.reserve.fighter + S.reserve.striker, n: Math.round(S.supply) })),
+        h('p', { class: 'hint' }, tr('Ready: {f} fighters, {s} strikers, {t} transports, {h} helicopters · turning round: {r} · in reserve: {v} · supplies {n}%', { f: S.ready.fighter, s: S.ready.striker, t: S.ready.transport, h: S.ready.helo, r: S.turning.length, v: S.reserve.fighter + S.reserve.striker, n: Math.round(S.supply) })),
         over ? null : [h('h2', { class: 'mh' }, tr('YOUR ROLE')), chipRow(WAR_ROLES.map(r => [r.id, tr(r.label)]), role, pick), h('p', { class: 'brief' }, tr(R.note))],
         over ? null : [h('h2', { class: 'mh' }, tr('OUR OPERATIONS')), ours.length ? h('div', { class: 'war-ops' }, ours.slice(0, 6).flatMap(o => opLine(w, o))) : h('p', { class: 'hint' }, tr(app.war.begun ? 'Nothing planned right now. The staff orders the next operation within a minute.' : 'The first strike and the first sweep lift off with you.'))],
-        raids.length && !over ? [h('h2', { class: 'mh' }, tr('SEEN COMING')), h('div', { class: 'war-ops' }, raids.flatMap(o => [h('b', { class: 'down' }, o.name), h('span', {}, o.seen > 1 ? tr(o.type === 'assault' ? 'Paratroops for {target}' : 'Strike on {target}', { target: tr(o.target) }) : tr('formation over the sea, target unknown'))]))] : null,
+        raids.length && !over ? [h('h2', { class: 'mh' }, tr('SEEN COMING')), h('div', { class: 'war-ops' }, raids.flatMap(o => [h('b', { class: 'down' }, o.name), h('span', {}, o.seen > 1 ? tr({ assault: 'Paratroops for {target}', heliborne: 'Helicopter assault on {target}' }[o.type] || 'Strike on {target}', { target: tr(o.target) }) : tr(o.type === 'heliborne' ? 'low contacts over the sea, target unknown' : 'formation over the sea, target unknown'))]))] : null,
         h('h2', { class: 'mh' }, tr('MELBOURNE\'S SITES')), h('p', { class: 'hint' }, tr('The number is what each site takes off its side\'s strength when it is destroyed.')), sites(w, 'melbourne'),
         h('h2', { class: 'mh' }, tr('OUR SITES')), sites(w, 'seoul'),
         PilotRecord.any(w.data.record) ? [h('h2', { class: 'mh' }, tr('YOUR RECORD IN THIS WAR')), h('div', { class: 'kv' }, PilotRecord.rows(w.data.record).flatMap(([k, v]) => [h('span', {}, k), h('b', {}, v)]))] : null,
