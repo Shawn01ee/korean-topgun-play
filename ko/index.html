@@ -7518,6 +7518,12 @@ I18N.add('ko', {
   'supplies too low': '보급 부족', 'not enough strikers ready': '출격할 폭격기 부족', 'not enough escorts ready': '호위기 부족', 'not enough fighters ready': '출격할 전투기 부족', 'no transport ready': '수송기 없음', 'not enough helicopters ready': '출격할 헬기 부족', 'not enough ships ready': '출항할 함정 부족', 'all ships sunk': '함대 전멸',
   'target already destroyed': '목표가 이미 파괴됨', 'turned back: losses too high': '손실이 커서 회항', 'all aircraft lost': '전 기체 손실', 'cut down: not enough aircraft ready': '기체 부족으로 축소',
   // ---- the roles ----
+  // air operations by doctrine (war_doctrine.js)
+  'Doctrine: {d}': '교리: {d}', 'Offensive counterair': '공세적 제공작전', 'Defensive counterair': '방어적 제공작전', 'Air interdiction': '항공 차단',
+  'Battlefield air interdiction': '전장 항공 차단', 'Strategic attack': '전략 공격', 'Countersea': '대함 작전', 'Airlift': '공수',
+  'Intelligence, surveillance and reconnaissance': '정보·감시·정찰', 'Amphibious assault (joint)': '상륙작전 (합동)', 'Surface attack': '지상 공격',
+  'Preplanned interdiction': '기계획 항공차단', 'Fighter sweep': '전투 소탕', 'Active air defence': '능동적 방공', 'Suppression of enemy air defences': '적 방공망 제압',
+  'Airborne assault': '공수 강습', 'Air assault': '공중 강습', 'Strike: offensive counterair, interdiction or strategic attack by its target': '타격: 표적에 따라 공세적 제공, 항공 차단 또는 전략 공격',
   'Intercept': '요격', 'Air superiority': '제공', 'Escort': '호위', 'Suppress air defence': '방공 제압', 'Strike mission': '타격', 'Close air support': '근접지원',
   'Stop Melbourne\'s strikers, paratroop transports and low-flying helicopters before they reach our sites.': '멜버른의 폭격기, 공수부대 수송기, 저공 헬기가 우리 시설에 닿기 전에 막으세요.',
   'Shoot down Melbourne\'s fighters over the sea, so that our strikes get through and theirs do not.': '바다 위에서 멜버른 전투기를 격추해 아군 공습의 길을 열고 적의 길은 막으세요.',
@@ -7677,7 +7683,7 @@ I18N.add('ko', {
   'ALL STATIONS, WATCHTOWER. {op} is airborne with paratroops for the {front}.': '전 무전국, 워치타워. {op}, 공수부대를 태우고 {front}(으)로 이동 중이다.',
   'TRIDENT 6. We have taken ground. Moving inland.': 'TRIDENT 6. 적 진지를 빼앗았다. 내륙으로 전진한다.', 'TRIDENT 6. They are pushing us back to the beach.': 'TRIDENT 6. 해안 쪽으로 밀리고 있다.',
   'TRIDENT 6. We are losing vehicles at the front. Any aircraft, we need help here.': 'TRIDENT 6. 전선에서 차량을 잃고 있다. 누구든 항공 지원을 바란다.', 'TRIDENT 6. Heavy artillery along the whole front. We are holding.': 'TRIDENT 6. 전선 전체에 포격이 심하다. 아직 버티고 있다.',
-  'Help our ground forces: against the landing force on our west coast, with our own troops ashore on Melbourne\'s east coast, and against any enemy troops that have come down at a site.': '아군 지상군을 도우세요. 우리 서해안의 적 상륙군, 멜버른 동해안에 상륙한 아군, 시설에 내려온 적 강습부대가 있는 곳입니다.',
+  'Help our ground forces: against the landing force on our west coast, with our own troops ashore on Melbourne\'s east coast, and against any enemy troops that have come down at a site. On each coast, between our troops and the fire support coordination line (FSCL, on the map) it is close air support; their guns and reserves beyond it are interdiction.': '아군 지상군을 도우세요. 우리 서해안의 적 상륙군, 멜버른 동해안에 상륙한 아군, 시설에 내려온 적 강습부대가 있는 곳입니다. 각 해안에서 아군과 화력지원협조선(FSCL, 지도에 표시) 사이는 근접 항공 지원, 그 너머의 적 포병과 예비대는 항공 차단입니다.',
   // ---- the alarm ----
   'ALARM GREEN': '경보 없음', 'ALARM YELLOW': '경계경보', 'ALARM RED': '공습경보', 'ALARM BLACK': '화생방경보',
   'mask carried, suit within reach': '방독면 휴대, 보호의 대기', 'suit on': '보호의 착용', 'suit and boots on': '보호의·덧신 착용', 'mask on': '방독면까지 착용', 'all of it on, gloves too': '장갑까지 전부 착용',
@@ -22729,7 +22735,7 @@ class NavalGunfire {
     const [x, z] = F.beach, u = F.u; return [x + u[0] * rnd(80, 400) + rnd(-150, 150), 0, z + u[1] * rnd(80, 400) + rnd(-150, 150)];
   }
   update(dt) {
-    const F = this.fleet, g = this.g, w = g.world, wave = this.wave, go = F.anchored && !F.over && F.loaded.length && wave > NavalGunfire.LIFT;
+    const F = this.fleet, g = this.g, w = g.world, wave = this.wave; this.lifted ||= wave < NavalGunfire.LIFT; const go = F.anchored && !F.over && F.loaded.length && !this.lifted;   // (lifted once for good: not again for the waves still further out)
     for (const s of this.shells) if ((s.t -= dt) <= 0) this._land(s); this.shells = this.shells.filter(s => s.t > 0);
     if (!this.smoked && F.anchored && wave < NavalGunfire.SMOKE.at) this._smoke();
     if (!go) return;
@@ -23170,6 +23176,66 @@ class AirdropFlight extends AssaultFlight {
 }
 AirdropFlight.sea = false; WAR_FLIGHTS.airdrop = AirdropFlight;
 // =====================================================================
+// AIR OPERATIONS BY DOCTRINE — what each of the war's operations and each of the player's roles is in the US Air Force's own
+// classification of air operations (AFDD 2-1 Air Warfare, 2000; AFDD 2-1.1 Counterair Operations; AFDD 2-1.3 Counterland), so
+// that one sortie is seen as part of the operation above it:
+//   counterair   offensive (OCA): attack on the enemy's air power at its source, on the ground (airfields, radars, air
+//                defences: "surface attack"), in the air (fighter sweep), with the bombers (escort), against its defences
+//                (SEAD); defensive (DCA): interceptors and missiles against what comes (active air defence)
+//   counterland  air interdiction (AI): the enemy's ground forces and what supplies them, before they can be used against ours,
+//                beyond the fire support coordination line, planned by the air force; battlefield air interdiction (BAI, a
+//                kind of flexible interdiction): forces about to engage, at the army's request; close air support (CAS):
+//                forces in contact with ours, inside the line, in step with our troops' fire and movement
+//   strategic attack  the sources of the enemy's power to make war: command, industry, energy. Not interdiction, which serves
+//                the fight on the ground, however far behind it
+//   countersea, airlift, intelligence, surveillance and reconnaissance (ISR); a landing is a joint operation, not an air one
+// The fire support coordination line (FSCL) on each coast: here halfway between the enemy's forward troops and its guns behind them.
+// In the real world a corps puts it some 12-20 km ahead of its troops; the game's fronts are a few kilometres deep, as its guns'
+// reach is a third of the real one (ground_equipment.js), so its distance is a game value.
+// =====================================================================
+const AIR_DOCTRINE = {
+  oca: { short: 'OCA', name: 'Offensive counterair' },
+  dca: { short: 'DCA', name: 'Defensive counterair' },
+  ai: { short: 'AI', name: 'Air interdiction' },
+  bai: { short: 'BAI', name: 'Battlefield air interdiction' },
+  cas: { short: 'CAS', name: 'Close air support' },
+  strategic: { short: 'SA', name: 'Strategic attack' },
+  countersea: { short: 'CS', name: 'Countersea' },
+  airlift: { short: 'AL', name: 'Airlift' },
+  isr: { short: 'ISR', name: 'Intelligence, surveillance and reconnaissance' },
+  joint: { short: 'JOINT', name: 'Amphibious assault (joint)' },
+};
+const AirDoctrine = {
+  // striking a site of each kind (WAR_SITES)
+  SITE: { airbase: 'oca', ewr: 'oca', rear: 'oca', hq: 'strategic', capital: 'strategic', power: 'strategic', fuel: 'strategic', factory: 'strategic', depot: 'ai', army: 'ai', naval: 'countersea' },
+  MISSION: { oca: 'Surface attack', ai: 'Preplanned interdiction' },
+  // one of the war's operations: { kind, mission }
+  op(w, o) {
+    if (o.type === 'strike') { const k = AirDoctrine.SITE[w.site(o.target)?.kind] || 'strategic'; return { kind: k, mission: AirDoctrine.MISSION[k] || null }; }
+    return { sweep: { kind: 'oca', mission: 'Fighter sweep' }, guard: { kind: 'dca', mission: 'Active air defence' }, recon: { kind: 'isr', mission: null }, supply: { kind: 'airlift', mission: null },
+      assault: { kind: 'airlift', mission: 'Airborne assault' }, airdrop: { kind: 'airlift', mission: 'Airborne assault' }, heliborne: { kind: 'airlift', mission: 'Air assault' },
+      landing: { kind: 'joint', mission: null }, shipstrike: { kind: 'countersea', mission: null } }[o.type] || { kind: 'oca', mission: null };
+  },
+  // one of the player's roles (war_roles.js); a strike is what its target makes it
+  ROLE: { cap: ['oca', 'Fighter sweep'], intercept: ['dca', 'Active air defence'], escort: ['oca', 'Escort'], sead: ['oca', 'Suppression of enemy air defences'], cas: ['cas', null], airassault: ['airlift', 'Air assault'], antiship: ['countersea', null] },
+  role(id, w = null, o = null) {
+    if (id === 'strike') return o && w ? AirDoctrine.op(w, o) : { kind: null, mission: 'Strike: offensive counterair, interdiction or strategic attack by its target' };
+    const [kind, mission] = AirDoctrine.ROLE[id] || ['oca', null]; return { kind, mission };
+  },
+  text({ kind, mission }) { const D = AIR_DOCTRINE[kind]; return [D ? `${tr(D.name)} (${D.short})` : null, mission ? tr(mission) : null].filter(Boolean).join(' · '); },
+  short({ kind }) { return AIR_DOCTRINE[kind]?.short || ''; },
+  // ---- the line on one coast front F (CoastFront) at its position f: [[x, z], [x, z]], and how deep in from that coast it is
+  ours(F) { return F.hold === 'friendly' ? 'hold' : 'land'; },
+  // halfway between the enemy's forward troops and its guns (CoastFront.support): the troops in contact on our side of it, the guns beyond
+  depth(F, f) { const s = F.stands(f), them = F.hold === 'friendly' ? s.land : s.hold, g = F.support('enemy', f).find(x => x.type === 'spg').at.map(q => F.depth(q[0])); return (them + g.reduce((a, b) => a + b, 0) / g.length) / 2; },
+  fscl(F, f) { const d = AirDoctrine.depth(F, f); return [F.at(d, 0), F.at(d, CoastFront.WIDTH)]; },
+  // a point on that front's ground: 'own' behind our forward troops, 'cas' from them to the line, 'ai' beyond it
+  zone(F, f, p) {
+    const s = F.stands(f), flot = s[AirDoctrine.ours(F)], line = AirDoctrine.depth(F, f), d = F.depth(p[0]), toward = F.hold === 'friendly' ? -1 : 1;   // (which way the enemy is, in depth)
+    return (d - flot) * toward <= 0 ? 'own' : (d - line) * toward <= 0 ? 'cas' : 'ai';
+  },
+};
+// =====================================================================
 // SORTIE ROLES — what the player flies in the total war: one clear job in one sortie, as part of an operation the staff
 // has planned; the other jobs are flown by the computer's flights. A role says which aircraft and weapons fit it, which
 // operation it joins, what there is to do now, and when the job is done; then it takes the next one until the time is
@@ -23267,7 +23333,7 @@ class StrikeRole extends SortieRole {
 }
 
 class CasRole extends SortieRole {
-  static id = 'cas'; static label = 'Close air support'; static note = 'Help our ground forces: against the landing force on our west coast, with our own troops ashore on Melbourne\'s east coast, and against any enemy troops that have come down at a site.'; static stores = 'strike'; static need = 4;
+  static id = 'cas'; static label = 'Close air support'; static note = 'Help our ground forces: against the landing force on our west coast, with our own troops ashore on Melbourne\'s east coast, and against any enemy troops that have come down at a site. On each coast, between our troops and the fire support coordination line (FSCL, on the map) it is close air support; their guns and reserves beyond it are interdiction.'; static stores = 'strike'; static need = 4;
   static fits(def) { return Aircraft.armed(def) && ['fighter', 'attack', 'helicopter'].includes(Aircraft.category(def)); }
   constructor(op) { super(op); this.base = 0; }
   update() { this.n = this.op.G.stats.byPlayer - this.base; if (this.n >= CasRole.need) { this.base += CasRole.need; this.finish(true); } }
@@ -23906,6 +23972,7 @@ class TotalWarOp extends GroundOperation {
   }
   get frontLine() { return this.B.data.front; }
   get frontLines() { return [WEST_COAST.line(this.war.data.front), EAST_COAST.line(this.war.data.beach)]; }   // for the map
+  get fscl() { return [AirDoctrine.fscl(WEST_COAST, this.war.data.front), AirDoctrine.fscl(EAST_COAST, this.war.data.beach)]; }   // the fire support coordination line on each (war_doctrine.js)
   effects() { return {}; }
   bonus() { return this.score; }
   debrief() {
@@ -24678,6 +24745,7 @@ const edgeArrow = (pen, v, p, g, name, col) => {
 };
 // a sortie's route, its gates, points, zones and contacts, and the front on the west coast
 class TaskLayer extends MapLayer {
+  static FSCL = '#ffb347';
   static COLOR = { green: MAP.friendly, red: MAP.enemy, amber: MAP.other };
   draw(pen, v, g) {
     (g.session.route || []).forEach((r, i, all) => {
@@ -24698,6 +24766,8 @@ class TaskLayer extends MapLayer {
       const a = v.at(...p), b = v.at(...q); pen.line(...a, ...b, MAP.halo, 5); pen.line(...a, ...b, MAP.other, 2.5, [6, 4]);
       if (v.close) pen.label(tr('FRONT LINE'), a[0], a[1], MAP.other, { r: 2, size: 11, bold: true, within: v });
     }
+    // the fire support coordination line on each coast (war_doctrine.js): close air support on our side of it, interdiction beyond
+    if (g.ground?.active) for (const [p, q] of op?.fscl || []) { const a = v.at(...p), b = v.at(...q); pen.line(...a, ...b, MAP.halo, 4); pen.line(...a, ...b, TaskLayer.FSCL, 2, [2, 4]); if (v.close) pen.label('FSCL', b[0], b[1], TaskLayer.FSCL, { r: 2, size: 11, bold: true, within: v }); }
   }
 }
 // aircraft (pointed the way they fly), helicopters (ringed), ships, ground units (dots) and missiles in flight. A site's own
@@ -27159,7 +27229,7 @@ function registerWarRoom(menu, app) {
   const opLine = (w, o) => {
     const name = tr({ strike: 'Strike on {target}', sweep: 'Fighter sweep over the sea', guard: 'Fighters over Seoul', recon: 'Reconnaissance of {target}', supply: 'Transport with supplies', assault: 'Paratroops for {target}', airdrop: 'Paratroops for the {target}', heliborne: 'Helicopter assault on {target}', landing: 'Landing ships for {target}', shipstrike: 'Anti-ship strike on the enemy fleet' }[o.type], { target: tr(o.target || '') });
     const st = o.status === 'UP' ? (o.leg === 'on' ? tr('on station') : tr('in the air, {n} min out', { n: Math.max(1, Math.round((1 - o.progress) * StaffExecutor.time(w, o) / 60)) })) : o.status === 'HELD' ? tr('held: {why}', { why: tr(o.reason) }) : tr('lift-off in {n} min', { n: Math.max(0, Math.ceil((o.t0 - w.clock) / 60)) });
-    return [h('b', {}, o.name), h('span', {}, `${name} — ${st}`)];
+    const D = AirDoctrine.op(w, o); return [h('b', {}, o.name), h('span', { title: AirDoctrine.text(D) }, `${name} · ${AirDoctrine.short(D)} — ${st}`)];   // (its kind of operation: war_doctrine.js)
   };
   const siteRow = (w, side, s) => {
     const n = w.nations[side], known = side === 'seoul' || w.knows('seoul', s.id), up = n.up(s.id), hp = Math.round(n.data.sites[s.id]);
@@ -27178,7 +27248,7 @@ function registerWarRoom(menu, app) {
           : h('p', { class: 'brief' }, app.war.begun ? tr('The war has run {t}. It goes on while you fly, and for {n} minutes after a sortie flown to its end; leave one in the middle and it waits for you. Bring Melbourne\'s strength to 0.', { t: clock(w.clock), n: WarState.BETWEEN / 60 }) : tr('Both sides attack at once. Aircraft, supplies and sites are limited: a site destroyed takes its worth off that side\'s strength for good. Bring Melbourne\'s strength to 0.')),
         h('div', { class: 'bars' }, strength(w, 'seoul'), strength(w, 'melbourne')),
         h('p', { class: 'hint' }, tr('Ready: {f} fighters, {s} strikers, {t} transports, {h} helicopters, {l} landing ships · turning round: {r} · in reserve: {v} · supplies {n}%', { f: S.ready.fighter, s: S.ready.striker, t: S.ready.transport, h: S.ready.helo, l: S.ready.lst, r: S.turning.length, v: S.reserve.fighter + S.reserve.striker, n: Math.round(S.supply) })),
-        over ? null : [h('h2', { class: 'mh' }, tr('YOUR ROLE')), chipRow(WAR_ROLES.map(r => [r.id, tr(r.label)]), role, pick), h('p', { class: 'brief' }, tr(R.note))],
+        over ? null : [h('h2', { class: 'mh' }, tr('YOUR ROLE')), chipRow(WAR_ROLES.map(r => [r.id, tr(r.label)]), role, pick), h('p', { class: 'brief' }, tr(R.note)), h('p', { class: 'hint' }, tr('Doctrine: {d}', { d: AirDoctrine.text(AirDoctrine.role(R.id)) }))],
         over ? null : [h('h2', { class: 'mh' }, tr('OUR OPERATIONS')), ours.length ? h('div', { class: 'war-ops' }, ours.slice(0, 6).flatMap(o => opLine(w, o))) : h('p', { class: 'hint' }, tr(app.war.begun ? 'Nothing planned right now. The staff orders the next operation within a minute.' : 'The first strike and the first sweep lift off with you.'))],
         raids.length && !over ? [h('h2', { class: 'mh' }, tr('SEEN COMING')), h('div', { class: 'war-ops' }, raids.flatMap(o => [h('b', { class: 'down' }, o.name), h('span', {}, o.seen > 1 ? tr({ assault: 'Paratroops for {target}', airdrop: 'Paratroops for the {target}', heliborne: 'Helicopter assault on {target}', landing: 'Landing ships for {target}', shipstrike: 'Anti-ship strike on our fleet' }[o.type] || 'Strike on {target}', { target: tr(o.target || '') }) : tr(o.type === 'landing' ? 'landing fleet at sea, {n} km off our coast' : o.type === 'heliborne' ? 'low contacts over the sea, target unknown' : 'formation over the sea, target unknown', { n: o.type === 'landing' ? Math.round((1 - o.progress) * StaffExecutor.time(w, o) * StaffExecutor.SPEED.landing / 1000) : 0 }))]))] : null,
         h('h2', { class: 'mh' }, tr('THE TWO FRONTS')), h('div', { class: 'war-ops' }, [['WEST COAST', S2 => tr('Melbourne holds {n} of 5 sectors on our coast', { n: S2 }), w.data.front], ['EAST COAST', S2 => tr('we hold {n} of 5 sectors on Melbourne\'s coast', { n: S2 }), w.data.beach]].flatMap(([id, say, n]) => [h('b', {}, tr(id)), h('span', {}, `${say(n)} · ${tr('our troops {a}%, theirs {b}%', { a: Math.round(w.data.force[id].seoul), b: Math.round(w.data.force[id].melbourne) })}`)])),
@@ -27762,7 +27832,7 @@ class App {
       ready: true,
       start: () => this.launch({mode:'free',start:'airborne'}),
       launch: options => this.launch(options),
-      defs: { AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
+      defs: { AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
       i18n: I18N,   // the language: lang, set(), t(), missing (the English text that had no translation)
       app: app,
       sim: g,
