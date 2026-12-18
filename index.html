@@ -18180,6 +18180,10 @@ const GROUND_TYPES = {
     sim: { speed: 12, health: 80, armor: 0.5, weapon: { range: 1600, damage: 14, reload: 1.6, accuracy: 0.7, vs: 'any', tracer: true } } },
   apc: { name: 'Armoured personnel carrier', short: 'APC', kind: 'wheeled', len: 7.6, w: 2.9, h: 2.5, radius: 4,
     sim: { speed: 14, health: 65, armor: 0.65, weapon: { range: 900, damage: 6, reload: 1.0, accuracy: 0.6, vs: 'soft', tracer: true } } },
+  // an amphibious assault vehicle: swims from a landing ship's well to the beach with a squad of marines (war_sea.js), then fights
+  // ashore like an armoured personnel carrier. swim: m/s in the water (its own published speed: ground_equipment.js)
+  aav: { name: 'Amphibious assault vehicle', short: 'AAV', kind: 'tracked', cls: 'medium', len: 7.94, w: 3.27, h: 3.26, radius: 5, swim: 3.7, draft: 1.8,
+    sim: { speed: 11, health: 70, armor: 0.6, weapon: { range: 1100, damage: 8, reload: 1.1, accuracy: 0.6, vs: 'any', tracer: true } } },
   truck: { name: 'Transport truck', short: 'TRUCK', kind: 'wheeled', len: 7.2, w: 2.5, h: 3.0, radius: 4,
     sim: { speed: 14, health: 40, armor: 1, weapon: null } },
   tanker: { name: 'Logistics tanker', short: 'TANKER', kind: 'wheeled', len: 7.6, w: 2.5, h: 2.9, radius: 4,
@@ -18356,6 +18360,13 @@ const GROUND_EQUIPMENT = {
   k808: { role: 'apc', side: 'friendly', name: 'K808 White Tiger', short: 'K808', len: 7.2, w: 2.7, h: 2.7,
     fig: { road: 100, gun: 12.7 }, sim: { health: 70 },
     specs: [['Crew', '2, and up to 10 soldiers'], ['Weight', '20 t'], ['Length', '7.2 m'], ['Height', '2.7 m'], ['Weapon', '12.7 mm K6 machine gun or 40 mm K4 grenade launcher'], ['Engine', '420 hp, 8×8'], ['Speed', '100 km/h on roads, 8 km/h in water'], ['Range', '700-800 km']], sources: [WIKI('K808 White Tiger')] },
+  // the Republic of Korea Marine Corps' amphibious assault vehicle, the AAV7A1 built in Korea: the published figures of the AAV7
+  kaav: { role: 'aav', side: 'friendly', name: 'KAAV7A1', short: 'KAAV', len: 7.94, w: 3.27, h: 3.26, swim: 3.7,
+    fig: { road: 72, gun: 40 },
+    specs: [['Crew', '3, and 21 marines (AAV7)'], ['Weight', '29.1 t (AAV7)'], ['Length / width / height', '7.94 m / 3.27 m / 3.26 m (AAV7)'], ['Weapons', 'Mk 19 40 mm grenade launcher, M2HB 12.7 mm machine gun'],
+      ['Speed', '72 km/h on roads, 13.2 km/h in the water'], ['In the water', 'Two waterjets'], ['Range', '480 km; 20 nautical miles in the water'], ['Built by', 'Samsung Techwin (now Hanwha) with BAE Systems, from the AAV7A1'],
+      ['In the game', "Two from each landing ship, a squad of marines in each: the game's own load"]],
+    sources: [WIKI('Assault Amphibious Vehicle')] },
   k9: { role: 'spg', side: 'friendly', name: 'K9 Thunder', short: 'K9', len: 7.44, total: 12, w: 3.4, h: 2.73,
     fig: { road: 67, gun: 155, reach: 41, burst: [3, 15] }, sim: { stay: 1 },
     specs: [['Crew', '5'], ['Combat weight', '47 t'], ['Length', '12 m with the gun, hull 7.44 m'], ['Width / height', '3.4 m / 2.73 m'], ['Gun', 'CN98 155 mm, 52 calibres, 48 rounds'], ['Rate of fire', '3 rounds in 15 s, 6-8 a minute at most, 2-3 sustained'],
@@ -18401,6 +18412,12 @@ const GROUND_EQUIPMENT = {
   btr82a: { role: 'apc', side: 'enemy', name: 'BTR-82A', short: 'BTR-82A', len: 7.7, w: 2.9, h: 2.8,
     fig: { road: 80, gun: 30 }, sim: { health: 60, armor: 0.75, weapon: { vs: 'any', range: 1200 } },   // 10 mm of hull; a 30 mm gun
     specs: [['Crew', '3, and 7 soldiers (BTR-80)'], ['Weight', '13.6 t (BTR-80)'], ['Length / width', '7.7 m / 2.9 m (BTR-80)'], ['Gun', '2A72 30 mm; 300 rounds, 2,000 m against armour (BTR-80A)'], ['Engine', '300 hp, 8×8'], ['Speed', '80-90 km/h on roads, 10 km/h in water (BTR-80)'], ['Protection', '10 mm hull, 7 mm turret (BTR-80)']], sources: [WIKI('BTR-80')] },
+  // Melbourne's naval infantry come ashore in the same BTR-82A as its army (it swims): drawn as it, its own speed in the water
+  btr82n: { role: 'aav', side: 'enemy', model: 'btr82a', name: 'BTR-82A (naval infantry)', short: 'BTR-82A', len: 7.7, w: 2.9, h: 2.8, swim: 2.8,
+    fig: { road: 80, gun: 30 }, sim: { health: 60, armor: 0.75, weapon: { vs: 'any', range: 1200 } },
+    specs: [['Crew', '3, and 7 soldiers (BTR-80)'], ['Weight', '13.6 t (BTR-80)'], ['Length / width', '7.7 m / 2.9 m (BTR-80)'], ['Gun', '2A72 30 mm (BTR-80A)'], ['Speed', '80-90 km/h on roads, 10 km/h in the water (BTR-80)'],
+      ['In the game', "Two from each of Melbourne's landing ships, a squad of naval infantry in each: the game's own load"]],
+    sources: [WIKI('BTR-80')] },
   msta: { role: 'spg', side: 'enemy', name: '2S19M2 Msta-S', short: 'MSTA-S', len: 7.15, total: 11.9, w: 3.38, h: 2.99,
     fig: { road: 60, gun: 152, reach: 29, burst: [4, 24] }, sim: { stay: 3 },   // 22 minutes to deploy: it fires several missions before it moves
     specs: [['Crew', '5'], ['Weight', '42 t'], ['Length', '7.15 m'], ['Width / height', '3.38 m / 2.99 m'], ['Gun', '2A64 152 mm, 47 calibres, 50 rounds'], ['Rate of fire', '10 a minute (2S19M2), 6-8 (2S19)'], ['Reach', '24.7 km, 29 km with base bleed, 36 km rocket-assisted'],
@@ -18431,7 +18448,7 @@ class EquipmentValues {
     if (!base) return null; const V = EquipmentValues, W = { ...base };
     if (role === 'mbt') { W.damage = Math.round(base.damage * f.gun / V.TANK); if (f.rpm) W.reload = 60 / f.rpm; }
     if (role === 'ifv') W.damage = Math.round(base.damage * f.gun / V.CANNON * 10) / 10;
-    if (role === 'apc' && f.gun > 20) W.damage = Math.round(14 * f.gun / V.CANNON * 10) / 10;   // an autocannon in place of the machine gun
+    if ((role === 'apc' || role === 'aav') && f.gun > 20) W.damage = Math.round(14 * f.gun / V.CANNON * 10) / 10;   // an autocannon in place of the machine gun
     if (f.missile) W.range = Math.min(V.SIGHT, f.missile * 1000 * V.MISSILE);
     return W;
   }
@@ -18456,7 +18473,7 @@ class GroundEquipment {
     const B = base.sim, own = e.sim || {}, sim = { ...B, speed: EquipmentValues.speed(e.fig, B.speed), ...own };
     sim.weapon = B.weapon && { ...EquipmentValues.weapon(e.role, e.fig, B.weapon), ...own.weapon }; if (B.howitzer) sim.howitzer = EquipmentValues.howitzer(e.fig, B.howitzer, own.stay);
     if (e.role === 'squad' || e.role === 'atsquad') sim.speed = B.speed;
-    return { ...base, name: e.name, short: e.short, len: e.len ?? base.len, w: e.w ?? base.w, h: e.h ?? base.h, radius: e.radius ?? base.radius, equipment: id, model: e.model || id, rig: TANK_RIGS[id] ? id : null, sim };
+    return { ...base, name: e.name, short: e.short, len: e.len ?? base.len, w: e.w ?? base.w, h: e.h ?? base.h, radius: e.radius ?? base.radius, swim: e.swim ?? base.swim, equipment: id, model: e.model || id, rig: TANK_RIGS[id] ? id : null, sim };
   }
 }
 // =====================================================================
@@ -18532,6 +18549,13 @@ const GroundVehicles = {
     k808(k) {
       k.wheels([2.45, 1.05, -1.0, -2.4], 0.56).prism([[-3.55, 0.75], [-3.6, 2.15], [1.75, 2.2], [3.6, 1.35], [3.1, 0.65]], -1.05, 1.05).pair(1.0, 1.32, 1.2, 2.1, -3.5, 1.9);
       k.box(-0.4, 0.4, 2.15, 2.45, 0.2, 0.9, MAT.PAINT2).mg(0, 2.42, 0.5, 1.5).pair(0.35, 0.95, 1.72, 2.02, 2.1, 2.16, MAT.CANOPY).box(-0.9, 0.9, 0.85, 1.95, -3.66, -3.6, MAT.DARK).panel(2.21, -1.6);
+    },
+    // a tall boat of a box on tracks: the bow raked up out of the water, a flat roof, the weapon station forward on the right,
+    // the driver's and commander's cupolas on the left, the ramp across the back with a waterjet each side of it
+    kaav(k) {
+      k.tracks(6.9, 6, { skirt: false, z: -0.35 }).prism([[-3.97, 0.5], [-3.97, 3.05], [2.35, 3.1], [3.97, 1.85], [3.55, 0.5]], -1.63, 1.63);
+      k.box(0.45, 1.5, 3.1, 3.75, 0.4, 1.7).gun(1.15, 3.5, 1.7, 2.55, 0.09).gun(0.75, 3.55, 1.7, 2.85, 0.05).box(-1.4, -0.6, 3.1, 3.45, 1.1, 1.9, MAT.PAINT2).box(-1.3, -0.7, 3.1, 3.35, -0.2, 0.5, MAT.PAINT2);
+      k.box(-1.45, 1.45, 0.7, 2.85, -3.99, -3.94, MAT.DARK).pair(1.05, 1.5, 0.45, 0.95, -4.1, -3.97, MAT.DARK).pair(1.64, 1.68, 2.2, 2.9, -3.6, 2.0, MAT.PAINT2).panel(3.11, -2.0, 1.2, 1.2);
     },
     // eight wheels in two pairs under a boat's hull that leans in at the top, a door between the pairs, a turret well forward
     btr82a(k) {
@@ -19086,6 +19110,7 @@ const VEHICLE_FX = {
   k2: { bore: 120 }, m1a2: { bore: 120, engine: 'turbine' },
   k21: { bore: 40, muzzle: [0.05, 2.26, 3.9], exhaust: [[1.62, 1.55, 2.3]], out: 'side' },            // the engine at the front on the right
   k808: { bore: 12.7, muzzle: [0, 2.5, 2.0], exhaust: [[1.36, 1.55, 1.1]], out: 'side' },
+  kaav: { bore: 40, muzzle: [1.15, 3.5, 2.55], exhaust: [[1.7, 2.6, 2.4]], out: 'side' },        // the engine forward on the right
   k9: { bore: 155, muzzle: [0, 2.06, 8.28], exhaust: [[1.62, 1.6, 2.6]], out: 'side' },               // the engine at the front
   k600: { exhaust: [[-1.1, 1.55, -3.2], [1.1, 1.55, -3.2]], out: 'up' },
   k151: { bore: 12.7, muzzle: [0, 2.3, 0.6], exhaust: [[0.75, 0.42, -2.35]], out: 'back' },
@@ -19119,7 +19144,7 @@ const VehicleFx = {
 const MotionFx = {
   NEAR: 900,     // m from the camera within which a vehicle raises dust and smoke
   update(u, dt, g, wet, A = tankAxes(u.jet.yaw, u.jet.pitch, u.jet.roll), at = u.jet.p) {
-    const F = VehicleFx.unit(u), T = u.fxT ||= { dust: Math.random() * 0.3, smoke: Math.random() * 0.3 }, v = u.jet.speed, P = g.particles;
+    const F0 = VehicleFx.unit(u), F = u.swim ? { ...F0, run: 'hull' } : F0, T = u.fxT ||= { dust: Math.random() * 0.3, smoke: Math.random() * 0.3 }, v = u.jet.speed, P = g.particles;   // (swimming: foam at its bow)
     if (F.run === 'tracks' || F.run === 'wheels') {
       if (v > 1.5 && (T.dust -= dt) <= 0) {
         const tr = F.run === 'tracks', x = u.rig ? u.rig.rig.track.x : u.T.w / 2 - (tr ? 0.35 : 0.3), z = u.rig ? u.rig.rig.track.sprocket[0] - 0.3 : -u.T.len / 2 + (tr ? 0.5 : 1.2);
@@ -19262,9 +19287,9 @@ class VehicleSounds {
 const NAVAL_RIGS = {
   dokdo: {
     len: 199, beam: 31, deck: 12.5,
-    // the well deck: the gate hinged at its foot (w x h m), the floor, the two berths (craft facing aft), the end of the well,
-    // and how far astern a craft runs straight before it turns for the beach
-    well: { hinge: [0, 1.2, -99.5], w: 16, h: 9, open: 98 * DEG, floor: 1.2, berths: [[0, -81], [0, -49]], end: -30, clear: 150 },
+    // the well deck: the gate hinged at its foot (w x h m), the floor, the two craft's berths (facing aft) and, nearest the gate,
+    // the two amphibious vehicles' side by side, the end of the well, and how far astern a craft runs straight before it turns
+    well: { hinge: [0, 1.2, -99.5], w: 16, h: 9, open: 98 * DEG, floor: 1.2, berths: [[0, -69], [0, -37]], amphib: [[-3.7, -91], [3.7, -91]], end: -20, clear: 150 },
     spots: [[-6.5, 75], [-6.5, 45], [-6.5, 15], [-6.5, -15], [-6.5, -45]],   // the five landing spots down the port side (2nd stage: helicopters)
     funnels: [[11.2, 27.8, -37.2], [11.2, 27.8, -32.8]],
     lights: { mast: [10.8, 37.2, 7], port: [-15.8, 13.6, 62], stbd: [15.8, 13.6, 62], stern: [0, 11.2, -99.7],
@@ -19273,9 +19298,12 @@ const NAVAL_RIGS = {
   },
   lst: {
     len: 127, beam: 19.4, deck: 10,
-    well: { hinge: [0, 1.2, -63.5], w: 15.6, h: 7.6, open: 98 * DEG, floor: 1.2, berths: [[0, -47], [0, -17]], end: -2, clear: 120 },
+    well: { hinge: [0, 1.2, -63.5], w: 15.6, h: 7.6, open: 98 * DEG, floor: 1.2, berths: [[0, -36], [0, -6]], amphib: [[-3.7, -56], [3.7, -56]], end: 10, clear: 120 },
+    spots: [[0, -44]],   // its helicopter deck aft
     lights: { mast: [0, 32, -7.2], port: [-9.8, 11, 20], stbd: [9.8, 11, 20], stern: [0, 9, -63.7], deck: [], bridge: [[-5, 21, 4.2], [0, 21, 4.2], [5, 21, 4.2]] },
   },
+  // the generic frigate (ground_models.js): where its gun's muzzle is
+  frigate: { len: 118, beam: 14.5, gun: [0, 5.3, 38.9] },
   lsf2: {
     len: 27.9, beam: 14.6, deck: 2.45, lift: 0.7,   // m the craft stands higher on its cushion than settled
     ramp: { hinge: [0, 2.45, 12.6], len: 5.4, w: 7.4, up: 72 * DEG },
@@ -19435,7 +19463,7 @@ class ShipMotion {
   constructor(u) {
     const L = u.T.len, k = clamp((L - 25) / 175, 0, 1), id = u.T.model || u.type;
     Object.assign(this, { k, id, R: NAVAL_RIGS[id] || null, t: Math.random() * 60, ph: Array.from({ length: 6 }, () => Math.random() * TAU), heel: 0, prevYaw: u.jet.yaw, water: 1,
-      cushion: 1, carry: null, pose: null, fires: [], wake: new ShipWake(u, k), moving: false, spin: 0, gate: 0, ramp: 0, held: [], cargo: [], debris: 0, fireT: 0,
+      cushion: 1, carry: null, pose: null, fires: [], wake: new ShipWake(u, k), moving: false, spin: 0, gate: 0, ramp: 0, held: [], decked: [], cargo: [], debris: 0, fireT: 0,
       A: { heave: lerp(0.22, 0.5, k), pitch: lerp(1.3, 0.3, k) * DEG, roll: lerp(2.0, 0.9, k) * DEG },
       P: { heave: lerp(2.6, 8.5, k), pitch: lerp(2.3, 7.4, k), roll: lerp(3.1, 11.5, k) }, lag: lerp(0.5, 5, k) });
     this.pose = this.at(u.jet, 0, 0, 0);
@@ -19455,7 +19483,8 @@ class ShipMotion {
     const rate = wrapA(j.yaw - this.prevYaw) / dt; this.prevYaw = j.yaw;
     this.heel += (clamp(rate * j.speed * 0.1, -0.05, 0.05) - this.heel) * (1 - Math.exp(-dt / this.lag));
     const W = this.wave(j, this.heel), C = this.carry; if (C) { const d = Math.exp(-dt / ShipMotion.CARRY); C.dy *= d; C.dp *= d; C.dr *= d; if (Math.abs(C.dy) + Math.abs(C.dp) + Math.abs(C.dr) < 1e-3) this.carry = null; }
-    this.pose = this.at(j, W[0] + (C?.dy || 0), W[1] + (C?.dp || 0), W[2] + (C?.dr || 0));
+    const dr = u.swim ? Math.min(u.T.draft || 0, Math.max(0, -w.ground(j.p[0], j.p[2]))) : 0;   // an amphibious vehicle sits low in the water, and rises as it comes into the shallows
+    this.pose = this.at(j, W[0] + (C?.dy || 0) - dr, W[1] + (C?.dp || 0), W[2] + (C?.dr || 0));
     this.spin += dt * (this.R?.fans?.length ? 6 + 18 * this.cushion : 0);   // the fans' turns, by their power
     this.wake.update(u, dt, g);
     if (close) MotionFx.update(u, dt, g, false, this.pose.A, this.pose.o);
@@ -19532,12 +19561,19 @@ const NavalDraw = {
   begin(f, eye) { NavalDraw.lists = {}; NavalDraw.wakes = []; NavalDraw.f = f; NavalDraw.eye = eye; NavalDraw.tanY = f.cam?.tanY || 0.58; },
   put(key, get, o, A, scheme, dmg) { const L = NavalDraw.lists[key] ||= { get, a: [] }; L.a.push(o[0], o[1], o[2], scheme, A.R[0], A.R[1], A.R[2], dmg, A.U[0], A.U[1], A.U[2], 0, A.F[0], A.F[1], A.F[2], 0); },
   hull(id, o, A, sc, dmg) { NavalDraw.put(`naval:${id}.hull`, () => NavalParts.get(id, 'hull'), o, A, sc, dmg); },
+  // an amphibious vehicle swimming: its own drawing low in the water, its wake
+  swimmer(u, f, g, by) {
+    const S = u.sea || (u.sea = new ShipMotion(u)), P = S.pose, m = u.T.model || u.type; if (u.sunk) return;
+    (by[m] ||= []).push(P.o[0], P.o[1], P.o[2], P.yaw, P.pitch, P.roll, VehicleLook.scheme(m, u.team), u.alive ? 0 : 0.85);
+    if (u.alive && flatDist(u.p, g.jet.p) < 5000) S.wake.collect(NavalDraw.wakes, f.lines, true);
+  },
   // a ship: its hull on the waves, its gate, ramp and fans, craft in its well, vehicles on its deck; lights at night
   add(u, f, g, eye) {
     if (u.sunk) return; const S = u.sea || (u.sea = new ShipMotion(u)), P = S.pose, id = S.id, sc = VehicleLook.scheme(id, u.team), dmg = u.alive ? Math.min(0.3, (1 - u.health / u.T.sim.health) * 0.3) : 0.85;
     const px = u.T.len / (2 * (f.cam?.tanY || 0.58) * Math.max(vlen(sub(u.p, eye)), 1)); S.near = S.near ? px > NavalDraw.NEAR[1] : px > NavalDraw.NEAR[0]; S.mid = S.mid ? px > NavalDraw.MID[1] : px > NavalDraw.MID[0];
     NavalDraw.hull(id, P.o, P.A, sc, dmg); NavalDraw.parts(S, id, P.o, P.A, sc, dmg, u.team);
     for (const h of S.held) { const o = at3(P.o, P.A, h.at), A = yawed(P.A, h.yaw); NavalDraw.hull(h.id, o, A, VehicleLook.scheme(h.id, u.team), 0); NavalDraw.parts(h, h.id, o, A, VehicleLook.scheme(h.id, u.team), 0, u.team, S.near, S.mid); }
+    for (const h of S.decked) { const o = at3(P.o, P.A, h.at), A = yawed(P.A, h.yaw); for (const part of aircraftParts(g.lib, h.id, M4.model(o, A.R, A.U, A.F), {})) f.meshes.push({ ...part, livery: h.livery }); }   // helicopters on its deck
     if (u.alive && flatDist(u.p, g.jet.p) < 7000) S.wake.collect(NavalDraw.wakes, f.lines, px > 0.004);
     if (u.alive && (g.env?.night || 0) > 0.3 && S.R?.lights) NavalDraw.lights(S.R.lights, P, g.env.night, S.near);
   },
@@ -19822,7 +19858,7 @@ class GroundForceSystem extends GameSystem {
   // no battle: units off the combat list too
   clear() {
     const c = this.g.combat; if (c?.entities) c.entities = c.entities.filter(e => !e.groundUnit);
-    this.units = []; this.shots = []; this.stats = this.blankStats(); this.t = 0; this.watchT = 0; this.serial = { friendly: 0, enemy: 0 };
+    this.units = []; this.shots = []; this.smokes = []; this.stats = this.blankStats(); this.t = 0; this.watchT = 0; this.serial = { friendly: 0, enemy: 0 };
     this.active = false; this.plan = null; this.others = []; for (const B of Object.values(this.branches)) B.reset(); this.scouting.reset(); this.tankSound?.stop();
   }
   // a battle under `plan` (see GroundPlan): the caller places the units
@@ -19833,9 +19869,9 @@ class GroundForceSystem extends GameSystem {
   addFront(plan) { this.others.push(plan); this.support(plan, 0, true); return this; }
   side(team, u = null) { return (u?.front || this.plan)[team]; }
   // a unit on the ground at (x, z): on land, never in the water; its pitch and roll from the terrain
-  place(team, type, [x, z], yaw, state = 'DEFEND', force = false, equip = null) {   // force: whatever the limit (a war's targets); equip: a particular one for the job (a fleet's flagship)
+  place(team, type, [x, z], yaw, state = 'DEFEND', force = false, equip = null, afloat = false) {   // force: whatever the limit (a war's targets); equip: a particular one for the job (a fleet's flagship); afloat: on the water (an amphibious vehicle swimming)
     const front = this.planAt(x); if (!force && this.units.filter(u => u.alive && u.front === front).length >= this.limit + 12) return null;   // structures and the start may run a little over
-    const w = this.g.world, ship = GROUND_TYPES[type].kind === 'ship'; let q = [x, z];
+    const w = this.g.world, ship = GROUND_TYPES[type].kind === 'ship' || afloat; let q = [x, z];
     for (let k = 0; k < 400 && w.isWater(q[0], q[1]) !== ship; k++) { const r = 30 + k * 4, a = k * 2.4; q = [x + Math.cos(a) * r, z + Math.sin(a) * r]; }   // round and outwards, to 1.6 km
     const u = new GroundUnit(type, team, [q[0], w.surface(q[0], q[1]), q[1]], yaw, ++this.serial[team], equip || front?.[team]?.equip?.[type]);   // (equip: the vehicle chosen for a job in this battle)
     u.front = front; u.state = u.mobile ? state : 'DEFEND'; u.home = [q[0], q[1]];
@@ -19883,7 +19919,7 @@ class GroundForceSystem extends GameSystem {
       if (!u.sailed) this.move(u, dt, near);   // sailed: steered by its fleet (war_sea.js)
       // what is seen of it close up: a tank's turret, gun and tracks (ground_tanks.js), a ship on the waves (naval_motion.js), the dust, spray and smoke of any (vehicle_fx.js)
       const close = u.T.kind !== 'foot' && vlen(sub(u.p, eye)) < MotionFx.NEAR; if (u.rig) u.rig.update(u, dt, g, close);
-      if (u.T.kind === 'ship') (u.sea ||= new ShipMotion(u)).update(u, dt, g, close); else if (close) MotionFx.update(u, dt, g, wet);
+      if (u.T.kind === 'ship' || u.swim) (u.sea ||= new ShipMotion(u)).update(u, dt, g, close); else if (close) MotionFx.update(u, dt, g, wet);
     }
     for (const B of Object.values(this.branches)) B.update(dt); this.scouting.update(dt);
     this.shots = this.shots.filter(s => (s.t -= dt) > 0);
@@ -19995,7 +20031,7 @@ class GroundForceSystem extends GameSystem {
     u.cool = W.reload * (0.85 + Math.random() * 0.3);
     if (u.mobile && u.T.kind !== 'foot' && !u.rig) { u.jet.yaw += clamp(wrapA(Math.atan2(t.p[0] - u.p[0], -(t.p[2] - u.p[2])) - u.jet.yaw), -0.4, 0.4); }
     const dug = t.state === 'DEFEND' && t.jet.speed < 0.5 ? 0.75 : 1;   // holding a prepared position: harder to hit
-    const p = clamp(W.accuracy * (1 - 0.55 * d / W.range) * (t.jet.speed > 2 ? 0.75 : 1) * (u.jet.speed > 2 ? 0.6 : 1) * dug, 0.08, 0.95), hit = Math.random() < p;   // firing on the move is less accurate
+    const p = clamp((this.screened(u, t) ? 0.5 : 1) * W.accuracy * (1 - 0.55 * d / W.range) * (t.jet.speed > 2 ? 0.75 : 1) * (u.jet.speed > 2 ? 0.6 : 1) * dug, 0.08, 0.95), hit = Math.random() < p;   // firing on the move is less accurate
     const armoured = t.T.kind === 'tracked' || t.T.kind === 'structure' || t.type === 'apc';
     const vs = W.vs === 'armor' ? (t.T.kind === 'foot' ? 0.45 : 1) : W.vs === 'soft' ? (armoured ? 0.12 : 1) : (armoured ? 0.55 : 1);
     const from = u.rig ? u.rig.shoot(u, this.g) : u.T.kind === 'foot' ? Infantry.muzzle(u, this.g.world) : MuzzleFx.muzzle(u);
@@ -20012,6 +20048,11 @@ class GroundForceSystem extends GameSystem {
     }
     if (hit) this.hurt(t, W.damage * vs * t.armor, u);
   }
+  // smoke laid between two units (a landing's smoke screen, war_sea.js: { p: [x, z], r, until }): a shot through it is half as sure
+  screened(a, b) {
+    if (!this.smokes?.length) return false; const t = this.t; this.smokes = this.smokes.filter(s => s.until > t); const ax = a.p[0], az = a.p[2], dx = b.p[0] - ax, dz = b.p[2] - az, L2 = dx * dx + dz * dz || 1;
+    return this.smokes.some(s => { const k = clamp(((s.p[0] - ax) * dx + (s.p[1] - az) * dz) / L2, 0, 1); return Math.hypot(ax + dx * k - s.p[0], az + dz * k - s.p[1]) < s.r; });
+  }
   // damage between ground units (the player's weapons go through CombatSystem.damage)
   hurt(t, amount, by) {
     if (!t.alive) return;
@@ -20027,7 +20068,7 @@ class GroundForceSystem extends GameSystem {
       this.g.bus.emit('ground:down', { unit: u, byPlayer: !!u.byPlayer });
     }
     u.dead += dt;
-    if (u.T.kind === 'ship') (u.sea ||= new ShipMotion(u)).sink(u, dt, this.g);   // settles by the stern, listing, and goes down (naval_motion.js)
+    if (u.T.kind === 'ship' || u.swim) (u.sea ||= new ShipMotion(u)).sink(u, dt, this.g);   // settles by the stern, listing, and goes down (naval_motion.js)
     if (u.T.kind !== 'foot' && !u.sunk && u.dead < 90 && Math.hypot(u.p[0] - this.g.jet.p[0], u.p[2] - this.g.jet.p[2]) < 7000 && Math.random() < dt * 3) {
       const p = u.p; this.g.particles.spawn(p[0], p[1] + u.T.h, p[2], (Math.random() - 0.5) * 1.5, 3 + Math.random() * 2, (Math.random() - 0.5) * 1.5, 6, 2, 9, RAMP.DARK, SHAPE.DISC, 1, -0.05, 0.75);
     }
@@ -20075,7 +20116,8 @@ class GroundForceSystem extends GameSystem {
       if (!u.alive && u.T.kind === 'foot') continue;
       const j = u.jet; if (Math.hypot(j.p[0] - me[0], j.p[2] - me[2]) > D) continue;
       if (u.T.kind === 'foot') Infantry.collect(u, f, g.world, by, people);
-      else if (u.T.kind === 'ship') NavalDraw.add(u, f, g, eye);   // on the waves, with what moves on it and what it carries (naval_motion.js)
+      else if (u.T.kind === 'ship') NavalDraw.add(u, f, g, eye);
+      else if (u.swim) NavalDraw.swimmer(u, f, g, by);   // an amphibious vehicle in the water: low in it, on the waves   // on the waves, with what moves on it and what it carries (naval_motion.js)
       else if (u.rig) TankDraw.add(u, eye, f.cam?.tanY || 0.58);
       else { const m = u.T.model || u.type; (by[m] ||= []).push(j.p[0], j.p[1], j.p[2], j.yaw, j.pitch, j.roll, VehicleLook.scheme(m, u.team), u.alive ? 0 : 0.85); }   // (its paint: vehicle_fx.js)
       if (u.trail.length > 1 && Math.hypot(j.p[0] - me[0], j.p[2] - me[2]) < 2500) MotionFx.draw(u, f);   // its tracks or tyre marks
@@ -20096,6 +20138,7 @@ class GroundForceSystem extends GameSystem {
     // the plan's points move with the world (the terrain repeats one tile over)
     for (const A of [this.plan, ...this.others].filter(Boolean).flatMap(P => [P.friendly, P.enemy])) for (const q of [A.stage, A.rally, A.goal, A.wave?.to]) if (q) { q[0] += dx; q[1] += dz; }
     for (const s of this.shots) for (const q of [s.a, s.b]) { q[0] += dx; q[2] += dz; }
+    for (const s of this.smokes || []) { s.p[0] += dx; s.p[1] += dz; }
     for (const B of Object.values(this.branches)) B.shift(dx, dz);
   }
 }
@@ -21517,7 +21560,7 @@ class NationState {
     f.eng = Math.round(num(d.eng, 0, NationState.ENGINEERS, NationState.ENGINEERS)); f.raise = num(d.raise, 0, NationState.RAISE, 0); for (const k of Object.keys(f.missiles)) f.missiles[k] = num(d.missiles?.[k], 0, NationState.MISSILES[k], NationState.MISSILES[k]);
     if (d.flag && typeof d.flag === 'object') f.flag = { key: String(d.flag.key || '').slice(0, 24), sunk: d.flag.sunk === true };   // (older saves: none yet)
     f.supply = num(d.supply, 0, 100, f.supply); f.deck = num(d.deck, 0, 600, 0); f.scars = num(d.scars, 0, 400, 0); for (const k of Object.keys(f.work)) f.work[k] = num(d.work?.[k], 0, 1, 0);
-    for (const [k, v] of Object.entries(d.fights && typeof d.fights === 'object' ? d.fights : {})) if (k in f.sites && v && typeof v === 'object') f.fights[k] = { att: Math.round(num(v.att, 0, 30, 0)), def: Math.round(num(v.def, 0, 30, 0)), held: v.held === true, relief: num(v.relief, 0, 600, 0), armor: Math.round(num(v.armor, 0, 30, 0)) };
+    for (const [k, v] of Object.entries(d.fights && typeof d.fights === 'object' ? d.fights : {})) if (k in f.sites && v && typeof v === 'object') f.fights[k] = { att: Math.round(num(v.att, 0, 120, 0)), def: Math.round(num(v.def, 0, 30, 0)), held: v.held === true, relief: num(v.relief, 0, 600, 0), armor: Math.round(num(v.armor, 0, 120, 0)) };   // (several landings at one site: up to 16 units each)
     return f;
   }
   constructor(id, data) { this.id = id; this.data = data; this.gone = {}; }   // gone: s until other engineers go where some were lost
@@ -21590,7 +21633,7 @@ class AirOperation {
   };
   static NAME = { seoul: { strike: 'MACE', sweep: 'HANUL', guard: 'HANUL', recon: 'OWL', supply: 'PACK', assault: 'GRIFFIN', airdrop: 'HERON', heliborne: 'SWALLOW', landing: 'TURTLE', shipstrike: 'MARLIN' }, melbourne: { strike: 'GRAVEL', sweep: 'TALON', guard: 'TALON', recon: 'WRAITH', supply: 'BARGE', assault: 'CONDOR', airdrop: 'VULTURE', heliborne: 'MAGPIE', landing: 'ANVIL', shipstrike: 'ORCA' } };
   static CARRIER = { strike: 'striker', assault: 'transport', airdrop: 'transport', heliborne: 'helo', landing: 'lst', shipstrike: 'striker' };   // the aircraft the others are there for
-  static MISSILES = { fighter: 4, sead: 2, striker: 0, transport: 0, helo: 0, gunship: 5, lst: 3, escort: 0 };   // (an armed helicopter: pairs of rockets; a landing ship: the units still aboard)
+  static MISSILES = { fighter: 4, sead: 2, striker: 0, transport: 0, helo: 0, gunship: 5, lst: 6, escort: 0 };   // (an armed helicopter: pairs of rockets; a landing ship: the units still aboard)
   // status: PLANNED, HELD, UP, then one of DONE, ABORTED, CANCELLED. leg: 'out' (progress 0 to 1 of the way), 'on', 'home'
   static order(id, side, type, target, t0) { return { id, side, type, target: target || null, status: 'PLANNED', t0, held: 0, reason: '', craft: [], leg: 'out', progress: 0, stay: 0, seen: 0, won: false, name: `${AirOperation.NAME[side][type]} ${id}` }; }
   static valid(o) {
@@ -21609,12 +21652,20 @@ class AirOperation {
   static loaded(o) { return AirOperation.carriers(o).filter(c => c.state === 'up' && !c.dropped); }   // strikers, transports or helicopters still to release
 }
 
-// what a landing ship still has aboard: one sign for each vehicle its two craft take (LandingFleet.LOADS, in order): '+' aboard,
-// '-' ashore, 'x' lost. c.rounds is how many are aboard. An older save without it: the last `rounds` of them still aboard
+// what a landing ship still has aboard: one sign for each, in the order of KINDS (its two craft's tank and two fighting vehicles,
+// LandingFleet.LOADS; its two amphibious vehicles, each with a squad; its helicopter with a squad): '+' aboard, '-' ashore, 'x'
+// lost. c.rounds is how many are aboard. An older save: without what there was not yet (sailed before); without a bay at all, the
+// last `rounds` of the craft's three still aboard
 const LandingBay = {
-  SIZE: 3,
+  KINDS: ['mbt', 'ifv', 'ifv', 'aav', 'aav', 'helo'], SIZE: 6, CRAFT: 3,
   full() { return '+'.repeat(LandingBay.SIZE); },
-  of(c) { if (typeof c.bay === 'string' && c.bay.length === LandingBay.SIZE && /^[-+x]+$/.test(c.bay)) return c.bay; const r = clamp(Math.round(Number(c.rounds) || 0), 0, LandingBay.SIZE); return '-'.repeat(LandingBay.SIZE - r) + '+'.repeat(r); },
+  of(c) {
+    const b = typeof c.bay === 'string' && /^[-+x]+$/.test(c.bay) ? c.bay : null; if (b && b.length <= LandingBay.SIZE && b.length >= LandingBay.CRAFT) return b.padEnd(LandingBay.SIZE, '-');
+    const r = clamp(Math.round(Number(c.rounds) || 0), 0, LandingBay.CRAFT); return ('-'.repeat(LandingBay.CRAFT - r) + '+'.repeat(r)).padEnd(LandingBay.SIZE, '-');
+  },
+  // of what is aboard: the vehicles, and the squads (one in each amphibious vehicle, one in the helicopter)
+  vehicles(bay) { return [...bay].filter((s, i) => s === '+' && LandingBay.KINDS[i] !== 'helo').length; },
+  squads(bay) { return [...bay].filter((s, i) => s === '+' && (LandingBay.KINDS[i] === 'aav' || LandingBay.KINDS[i] === 'helo')).length; },
   aboard(bay) { return [...bay].filter(s => s === '+').length; },
   set(c, i, s) { const b = LandingBay.of(c); c.bay = b.slice(0, i) + s + b.slice(i + 1); c.rounds = LandingBay.aboard(c.bay); },
 };
@@ -21734,7 +21785,7 @@ class WarState {
   }
   // a transport's paratroops are out over the operation's target, or a helicopter's squad is out beside it
   dropped(o, c) {
-    const T = AirOperation.TYPES[o.type]; return this.once(`drop:${c.key}`, () => { const n = T.sea ? c.rounds : T.squads; if (n > 0) this.landed(o.side, o.target, n, { assault: 'paratroops', landing: 'tanks' }[o.type] || 'helicopter troops', o); c.dropped = true; if (T.sea) { c.rounds = 0; if (c.bay) c.bay = c.bay.replace(/\+/g, '-'); } if (n > 0) o.won = true; });   // (a ship with nothing left aboard has landed nothing more)
+    const T = AirOperation.TYPES[o.type]; return this.once(`drop:${c.key}`, () => { const n = T.sea ? (c.bay ? LandingBay.vehicles(LandingBay.of(c)) : c.rounds) : T.squads, m = T.sea && c.bay ? LandingBay.squads(LandingBay.of(c)) : 0; if (n > 0) this.landed(o.side, o.target, n, { assault: 'paratroops', landing: 'tanks' }[o.type] || 'helicopter troops', o); if (m > 0) this.landed(o.side, o.target, m, 'marines', o); c.dropped = true; if (T.sea) { c.rounds = 0; if (c.bay) c.bay = c.bay.replace(/\+/g, '-'); } if (n + m > 0) o.won = true; });   // (an amphibious vehicle and the helicopter bring a squad of marines each)   // (a ship with nothing left aboard has landed nothing more)
   }
   siege(dt) {
     for (const { side, id, f } of this.fights()) {
@@ -21980,7 +22031,7 @@ class StaffExecutor {
     if (o.type === 'supply') { w.delivered(o); this._home(o); return; }
     if (o.type === 'recon') { if (this.rand() < StaffExecutor.SAM) this._loss(o, AirOperation.flying(o)); else w.scouted(o); this._home(o); return; }
     if (!AirOperation.CARRIER[o.type]) { o.leg = 'on'; o.stay = StaffExecutor.STAY[o.type]; return; }
-    if (o.type === 'landing') { for (const c of AirOperation.loaded(o)) w.dropped(o, c); this._home(o); return; }
+    if (o.type === 'landing') { for (const c of AirOperation.loaded(o)) w.dropped(o, c); const f = w.fight(foe.id, o.target); if (f && !f.held) f.def = Math.max(0, f.def - AirOperation.flying(o, 'escort').length); this._home(o); return; }   // (the frigates' guns have shaped the beach: one squad of its garrison fewer for each)
     if (o.type === 'airdrop') { if (WAR_FRONTS[o.target].land === teamOf(o.side)) for (const c of AirOperation.flying(o)) if (this.rand() < StaffExecutor.SAM / 2) w.lost(o, c); for (const c of AirOperation.loaded(o)) w.reinforced(o, c); this._home(o); return; }
     if (o.type === 'shipstrike') {
       const f = w.fleet(o.fleet), guns = f ? AirOperation.flying(f).length * StaffExecutor.GUNS / 4 : 0; for (const c of AirOperation.flying(o)) if (this.rand() < guns) w.lost(o, c);
@@ -22077,6 +22128,8 @@ class SiegeField {
     }
   }
   fight(side, id, coming = 0) { const f = this.war.fight(side, id), T = this.troops[`${side}:${id}`]; return T || (f ? this.open(side, id, f, coming) : null); }
+  // a unit already on the ground joins the fight for the site (an amphibious vehicle come out of the water)
+  enlist(side, id, u, coming = 1) { const T = this.fight(side, id, coming); if (!T) return null; const [x, z] = this.at(id); Object.assign(u, { siege: id, storm: true, state: 'MOVE', objective: [x + (Math.random() - 0.5) * 60, z + (Math.random() - 0.5) * 60] }); u.goal = u.objective.slice(); T.att.push(u); return u; }
   land(side, id, p, coming = 0, type = 'squad') { const T = this.fight(side, id, coming); if (!T) return null; const u = this.squad(side === 'seoul' ? 'enemy' : 'friendly', [p[0], p[2]], id, 'MOVE', type); T.att.push(u); return u; }
   // a squad to relieve the garrison; against tanks, anti-tank teams and tanks of its own
   static RELIEF = ['atsquad', 'mbt', 'atsquad', 'ifv'];
@@ -22158,6 +22211,7 @@ class SeoulField extends FieldSide {
   static SURE = { easy: 0.58, normal: 0.42, hard: 0.32 };
   static TYPE = { fighter: 'kf21', sead: 'f16', striker: 'f15k', transport: 'c130j', helo: 'kuh1', gunship: 'ah64e' };
   get dir() { return -1; } get owner() { return 'ally'; } get bomb() { return 'GBU-38'; } get arm() { return 'AGM-88'; }
+  get heloLivery() { return AIRCRAFT[SeoulField.TYPE.helo].liveries[0]; }
   get main() { const r = AirWar.seohan(); return { x: r.x, z: r.z, hdg: -Math.PI / 2 }; }
   get jets() { return AirWar.korean(this.g); }
   get net() { return this.g.seoulDefence; }
@@ -22168,11 +22222,15 @@ class SeoulField extends FieldSide {
   empty(a) { return a.rounds <= 0; }
 }
 
+// a side's troop helicopter and its paint, for a landing ship's own (war_sea.js: ShipHelo)
+FieldSide.heloType = id => (id === 'seoul' ? SeoulField : MelbourneField).TYPE.helo;
+
 class MelbourneField extends FieldSide {
   // what stands in for its transports and helicopters: the same types in its own colours (a fictional air force)
   static TYPE = { transport: 'c130j', helo: 'kuh1', gunship: 'ah1z' };
   static HELO = { id: 'maf', name: 'MAF', paint: ['#7a6a48', '#57492f', '#e0473a'], pattern: 2 };
   get dir() { return 1; } get owner() { return 'enemy'; } get bomb() { return 'KAB-500S'; } get arm() { return 'Kh-58UShK'; }
+  get heloLivery() { return MelbourneField.HELO; }
   get main() { return AirWar.bases(this.g.world)[0]; }
   get jets() { return this.airborne.map(a => a.jet); }
   get net() { return this.g.iads; }
@@ -22633,19 +22691,156 @@ class WellDeck {
     Object.assign(this, { fleet, q, S: q.a.sea ||= new ShipMotion(q.a), W: NAVAL_RIGS[q.a.T.model || q.a.type]?.well || NAVAL_RIGS.lst.well, craft: [] });
     const bay = LandingBay.of(q.c); let i = 0;
     LandingFleet.LOADS.forEach((load, k) => { const go = load.map(type => ({ i: i++, type })).filter(v => bay[v.i] === '+'); if (go.length) this.craft.push(new LandingCraft(this, k, go)); });
-    fleet.craft.push(...this.craft);
+    this.swim = LandingBay.KINDS.map((t, i) => ({ t, i })).filter(v => v.t === 'aav').map((v, k) => bay[v.i] === '+' ? new Swimmer(this, k, v.i) : null).filter(Boolean);
+    const h = LandingBay.KINDS.indexOf('helo'); this.helo = bay[h] === '+' && NAVAL_RIGS[q.a.T.model || q.a.type]?.spots ? new ShipHelo(this, h) : null;
+    fleet.craft.push(...this.swim, ...this.craft, ...(this.helo ? [this.helo] : []));
   }
+  // H-hour: the amphibious vehicles swim in first, and the craft leave the well when their own run to the beach is no longer than
+  // what the vehicles still have to swim, so that both come ashore together (s, the slowest still in the water)
+  get swimLeft() { return Math.max(0, ...this.swim.filter(s => s.carrying).map(s => s.eta)); }
+  get craftRun() { const j = this.q.a.jet, b = this.fleet.beach; return (Math.hypot(b[0] - j.p[0], b[1] - j.p[2]) + this.W.clear) / LandingCraft.SPEED + 70; }   // (out of the well, round the ship, and slowing for the beach)
   // nothing left aboard and nothing on its way to the beach: the ship has landed what it will
   get landed() { return !LandingBay.of(this.q.c).includes('+') || !this.q.a.alive; }
-  get busy() { return this.craft.some(c => !c.done); }
+  get busy() { return this.craft.some(c => !c.done) || this.swim.some(s => !s.done) || (this.helo && !this.helo.done); }
   // a berth for a craft coming back: the one furthest in that is free
   berth() { const used = this.craft.filter(c => c.phase === 'stowed' || c.phase === 'enter' || c.phase === 'wait').map(c => c.berth); return [...this.W.berths.keys()].reverse().find(k => !used.includes(k)) ?? 0; }
   update(dt) {
     const S = this.S; if (!this.q.a.alive) { S.moving = false; return; }
-    const next = this.craft.find(c => c.phase === 'wait' && c.view.cargo.length), going = this.craft.some(c => c.phase === 'spool' || c.phase === 'out' || c.phase === 'clear'), back = this.craft.some(c => c.phase === 'call' || c.phase === 'enter');
-    if (next && !going && S.gate >= 1) next.go();
-    const want = next || going || back ? 1 : 0, was = S.gate; S.gate = clamp(S.gate + (want ? 1 : -1) * dt / WellDeck.GATE, 0, 1); S.moving = S.gate !== was;
+    const swimmers = this.swim.filter(s => s.phase === 'wait' || s.phase === 'out'), next = this.craft.find(c => c.phase === 'wait' && c.view.cargo.length), going = this.craft.some(c => c.phase === 'spool' || c.phase === 'out' || c.phase === 'clear'), back = this.craft.some(c => c.phase === 'call' || c.phase === 'enter');
+    if (S.gate >= 1) for (const s of swimmers) if (s.phase === 'wait') s.go();   // the amphibious vehicles first, side by side
+    if (next && !going && !swimmers.length && S.gate >= 1 && this.swimLeft <= this.craftRun) next.go();
+    const want = next || going || back || swimmers.length ? 1 : 0, was = S.gate; S.gate = clamp(S.gate + (want ? 1 : -1) * dt / WellDeck.GATE, 0, 1); S.moving = S.gate !== was;
   }
+}
+
+// shaping the beach before the landing: from the moment the fleet stops off the beach its frigates' guns fire on the garrison
+// that has turned out round the site (or the beach behind it), every few seconds each, until the first wave is close in; then
+// smoke shells lay a screen along the beach, which makes the defenders' shots through it half as sure while it lasts
+class NavalGunfire {
+  static EVERY = 8; static SPEED = 800; static REACH = 9000;    // s between rounds of one gun; m/s a shell flies; m
+  static SHELL = { blast: 24, damage: 45, charge: 6 };          // m, at the centre (less further out), kg: game values
+  static LIFT = 700; static SMOKE = { at: 1100, r: 90, last: 150, wide: 500 };   // m from the beach the first wave lifts the fire; the screen: m, s, m
+  constructor(fleet) { Object.assign(this, { fleet, g: fleet.g, shells: [], cool: new Map(), smoked: false, fired: 0, smokeT: 0 }); }
+  // where the first wave is: m from the beach of the nearest still going in (Infinity: none yet)
+  get wave() { const b = this.fleet.beach; return Math.min(Infinity, ...this.fleet.craft.filter(c => c.carrying && c.unit).map(c => Math.hypot(b[0] - c.unit.p[0], b[1] - c.unit.p[2]))); }
+  aim() {
+    const F = this.fleet, side = F.side.foe.id, T = F.field.siege.troops[`${side}:${F.o.target}`], d = T?.def.filter(u => u.alive) || [];
+    if (d.length) { const u = d[Math.floor(Math.random() * d.length)]; return [u.p[0] + rnd(-25, 25), 0, u.p[2] + rnd(-25, 25)]; }
+    const [x, z] = F.beach, u = F.u; return [x + u[0] * rnd(80, 400) + rnd(-150, 150), 0, z + u[1] * rnd(80, 400) + rnd(-150, 150)];
+  }
+  update(dt) {
+    const F = this.fleet, g = this.g, w = g.world, wave = this.wave, go = F.anchored && !F.over && F.loaded.length && wave > NavalGunfire.LIFT;
+    for (const s of this.shells) if ((s.t -= dt) <= 0) this._land(s); this.shells = this.shells.filter(s => s.t > 0);
+    if (!this.smoked && F.anchored && wave < NavalGunfire.SMOKE.at) this._smoke();
+    if (!go) return;
+    for (const q of F.live.filter(q => q.c.k === 'escort')) {
+      const c = (this.cool.get(q) ?? Math.random() * NavalGunfire.EVERY) - dt; this.cool.set(q, c); if (c > 0) continue; this.cool.set(q, NavalGunfire.EVERY * rnd(0.8, 1.2));
+      const P = q.a.sea?.pose, R = NAVAL_RIGS[q.a.T.model || q.a.type], m = P && R?.gun ? at3(P.o, P.A, R.gun) : add(q.a.p, [0, 6, 0]), to = this.aim(); to[1] = Math.max(0, w.surface(to[0], to[2]));
+      const d = vlen(sub(to, m)); if (d > NavalGunfire.REACH) continue; const dir = norm(sub(to, m)), near = vlen(sub(m, g.rig.cam?.p || g.jet.p));
+      if (near < 9000) { MuzzleFx.fire(127, m, dir, g); g.audio?.boom?.(near, 0.5); g.ground.shots.push({ a: m.slice(), b: to.slice(), t: 0.6, team: q.a.team, missile: true }); }
+      this.shells.push({ p: to, t: d / NavalGunfire.SPEED, team: q.a.team }); this.fired++;
+    }
+  }
+  _land(s) {
+    const g = this.g, S = NavalGunfire.SHELL; g.bus.emit('impact', { p: s.p.slice(), air: false, crater: (this.hits = (this.hits || 0) + 1) % 3 ? 0 : 0.6, charge: S.charge, dist: vlen(sub(s.p, g.jet.p)) });   // (a crater for one in three: the beach is not all one scar)
+    for (const u of g.ground.units) if (u.alive && u.team !== s.team && !u.sailed) { const d = flatDist(u.p, s.p); if (d < S.blast) g.ground.hurt(u, S.damage * (1 - d / S.blast) * u.armor, null); }
+  }
+  // the screen: a line of smoke along the beach in front of the first wave
+  _smoke() {
+    const F = this.fleet, [x, z] = F.beach, u = F.u, S = NavalGunfire.SMOKE, G = this.g.ground; this.smoked = true; this.smokeT = S.last;
+    this.puffs = []; for (let k = -2; k <= 2; k++) { const p = [x + u[0] * 60 - u[1] * k * S.wide / 4, z + u[1] * 60 + u[0] * k * S.wide / 4]; this.puffs.push(p); G.smokes.push({ p: p.slice(), r: S.r, until: G.t + S.last }); }
+  }
+  // its smoke, kept up while it lasts, near enough to be seen
+  puff(dt) {
+    if (!(this.smokeT > 0)) return; this.smokeT -= dt; const g = this.g, P = g.particles; if (!this.puffs || Math.random() > dt * 16) return;
+    const p = this.puffs[Math.floor(Math.random() * this.puffs.length)], y = Math.max(0, g.world.surface(p[0], p[1])); if (flatDist([p[0], 0, p[1]], g.jet.p) > 8000) return;
+    P.spawn(p[0] + rnd(-70, 70), y + rnd(3, 12), p[1] + rnd(-70, 70), rnd(-1, 1), rnd(0.4, 1.2), rnd(-1, 1), rnd(24, 34), rnd(14, 22), rnd(50, 70), RAMP.MIST, SHAPE.DISC, 0.2, -0.04, 0.9);
+  }
+}
+
+// an amphibious vehicle (the KAAV, or Melbourne's BTR-82A) from the well: down the gate into the sea, low in the water at its own
+// published speed to the beach, and up it: there it is a unit of the fight for the site, and its squad of marines gets out beside
+// it. In the well and on the gate it is drawn as part of its ship; in the water it is a unit (a target), steered from here
+class Swimmer {
+  static CREEP = 2.5;        // m/s down the well and the gate
+  static WIDE = 28;          // m between the two of a ship on their way in
+  constructor(deck, k, i) {
+    const fleet = deck.fleet, q = deck.q, [x, z] = deck.W.amphib[k], U = new GroundUnit('aav', fleet.team, [0, 0, 0], 0, 0);
+    Object.assign(this, { fleet, deck, q, g: fleet.g, k, i, id: 'aav', T: U.T, model: U.T.model || 'aav', phase: 'wait', unit: null, done: false, lost: false, speed: 0, view: null });
+    this.view = { id: this.model, at: [x, deck.W.floor, z], yaw: Math.PI, cargo: [] };
+    const [bx, bz] = fleet.beach, u = fleet.u, side = (k ? 1 : -1) * Swimmer.WIDE / 2 + 70 * fleet.ships.indexOf(q) * 0.5;
+    this.to = [bx + u[0] * 120 - u[1] * side, bz + u[1] * 120 + u[0] * side];   // straight in, and on up the beach
+    deck.S.held.push(this.view);
+  }
+  get carrying() { return !this.done && !this.lost; }
+  get ship() { return this.q.a; }
+  // s still to the waterline: from the ship, or from where it is swimming
+  get eta() { const p = this.unit?.p || this.ship.p, b = this.fleet.beach; return Math.hypot(b[0] - p[0], b[1] - p[2]) / this.T.swim + (this.unit ? 0 : 30); }
+  go() { this.phase = 'out'; }
+  update(dt) {
+    if (this.done) return; const W = this.deck.W, v = this.view;
+    if (this.phase === 'wait' || this.phase === 'out') {
+      if (!this.ship.alive) return this.sink(); if (this.phase === 'wait') return;
+      // down the well and the gate, nose down into the water
+      this.speed = Math.min(Swimmer.CREEP, this.speed + dt); v.at[2] -= this.speed * dt; const tip = W.hinge[2] - W.h, z = v.at[2];
+      v.at[1] = z > W.hinge[2] ? W.floor : z > tip ? W.floor * (z - tip) / (W.hinge[2] - tip) - (this.T.draft || 0) * (1 - (z - tip) / (W.hinge[2] - tip)) : -(this.T.draft || 0);
+      if (z > tip - this.T.len / 2) return;
+      const ship = this.ship, S = ship.sea, j = ship.jet, N = tankAxes(j.yaw, 0, 0), at = at3([j.p[0], 0, j.p[2]], N, [v.at[0], 0, v.at[2]]), yaw = wrapA(j.yaw + v.yaw);
+      const U = this.unit = this.fleet.make('aav', [at[0], at[2]], yaw, `${this.fleet.o.name} ${this.T.short}`, this.T.equipment, true); U.swim = true; U.cool = 1e9; U.jet.speed = this.speed;
+      const M = U.sea = new ShipMotion(U), A = yawed(S.pose.A, v.yaw), [y0, p0, r0] = frameAngles(A); M.handover(U, { o: at3(S.pose.o, S.pose.A, v.at), A, yaw: y0, pitch: p0, roll: r0 });
+      S.held = S.held.filter(h => h !== v); this.phase = 'swim'; return;
+    }
+    const U = this.unit; if (!U?.alive) return this.sink();
+    if (this.phase === 'swim') {
+      // clear of the ship first, then for the beach; up out of the water where it comes to land
+      this.via ||= this.fleet.around(this.ship, this.k ? 1 : -1); this.fleet.steer(this, U, this.to, this.T.swim, dt, 0.25, 25);   // (round its ship, not through her)
+      if (!this.g.world.isWater(U.p[0], U.p[2])) this.fleet.wade(this, U);
+    }
+  }
+  // lost with its squad: sunk on the way in, or in its ship's well when she went down
+  sink() { LandingBay.set(this.q.c, this.i, 'x'); this.lost = true; this.done = true; }
+}
+
+// a landing ship's helicopter (the Dokdo's: an MUH-1 Marineon, drawn as the KUH-1 it is built from; the others': their side's
+// troop helicopter) with a squad of marines: on its deck, moving with the ship, until it is time to lift off so as to come down
+// beside the site with the first wave; low across the beach to a landing zone (HeliPilot, war_helicopters.js), the squad out, and
+// back aboard
+class ShipHelo {
+  static AT = 2;             // which of NAVAL_RIGS' spots, or the only one
+  static SKID = 1.75;        // m from its origin to its wheels (visual estimate)
+  constructor(deck, i) {
+    const fleet = deck.fleet, q = deck.q, R = NAVAL_RIGS[q.a.T.model || q.a.type], s = R.spots[Math.min(ShipHelo.AT, R.spots.length - 1)];
+    Object.assign(this, { fleet, deck, q, g: fleet.g, i, id: 'helo', type: FieldSide.heloType(fleet.side.id), phase: 'deck', a: null, pilot: null, done: false, lost: false, unit: null, t: 0 });
+    this.spot = [s[0], R.deck + ShipHelo.SKID, s[1]]; this.view = { id: this.type, at: this.spot.slice(), yaw: 0, cargo: [], livery: fleet.side.heloLivery }; deck.S.decked.push(this.view);
+  }
+  get carrying() { return !this.done && !this.lost && this.phase !== 'home'; }
+  get ship() { return this.q.a; }
+  // s from lifting off to its squad on the ground
+  get flight() { const T = this.fleet.field.siege.at(this.fleet.o.target), p = this.ship.p; return Math.hypot(T[0] - p[0], T[1] - p[2]) / HeliPilot.CRUISE + 60; }
+  update(dt) {
+    if (this.done) return; const ship = this.ship;
+    if (this.phase === 'deck') {
+      if (!ship.alive) return this.sink(); if (!this.fleet.anchored || this.deck.swimLeft > this.flight) return;
+      // lift off: a helicopter of the battle from here, where it stood on the deck
+      const P = ship.sea.pose, p = at3(P.o, P.A, this.spot), F = this.fleet, side = F.side, a = this.a = side.spawn({ k: 'helo' }, [p[0], p[1] + 2, p[2]], ship.jet.yaw);
+      a.id = F.side.id === 'seoul' && ship.T.model === 'dokdo' ? 'MUH-1 MARINEON' : `${F.o.name} HELO`; this.pilot = new HeliPilot(this.g, a); a.striker = true; a.rugged = HeliborneFlight.RUGGED; a.clutter = HeliborneFlight.CLUTTER; a.jet.throttle = HeliPilot.CRUISE / a.jet.rotor.vmax;
+      const T = F.field.siege.at(F.o.target), pad = LandingZone.find(F.field.op, T, [p[0], p[2]]), u = norm([T[0] - p[0], 0, T[1] - p[2]]);
+      this.pilot.fly([[p[0] + u[0] * 400, p[2] + u[2] * 400], [T[0] - u[0] * 1500, T[1] - u[2] * 1500]], pad);
+      ship.sea.decked = ship.sea.decked.filter(v => v !== this.view); this.phase = 'fly'; return;
+    }
+    const a = this.a, E = this.g.combat.entities; if (!a || a.health <= 0 || !E.includes(a)) { if (this.phase === 'fly') return this.sink(); this.done = true; return; }
+    this.pilot.update(dt);
+    if (this.phase === 'fly' && this.pilot.unloaded) {
+      // the squad out beside the site; back to the ship
+      const F = this.fleet, o = F.o; F.war.landed(o.side, o.target, 1, 'marines', o); o.won = true; LandingBay.set(this.q.c, this.i, '-'); F.field.siege.land(F.side.foe.id, o.target, a.jet.toWorld([6, 0, 0]), 1);
+      this.phase = 'home'; this.pilot.leave(ship.alive ? ship.p.slice() : [...F.side.nation.roads.slice(0, 1), 0, F.side.nation.roads[1]]); return;
+    }
+    if (this.phase === 'home' && (!ship.alive ? flatDist(a.jet.p, this.g.jet.p) > 9000 : flatDist(a.jet.p, ship.p) < 160)) {
+      // aboard again: off the battle's list, standing on its spot
+      this.g.combat.entities = E.filter(e => e !== a); if (ship.alive) ship.sea.decked.push(this.view); this.done = true;
+    }
+  }
+  sink() { if (this.phase !== 'home') LandingBay.set(this.q.c, this.i, 'x'); this.lost = true; this.done = true; if (this.a) this.g.combat.entities = this.g.combat.entities.filter(e => e !== this.a || e.health > 0); }
 }
 
 // an air-cushion craft from a landing ship's well deck to the beach and back. Each vehicle it carries is drawn on its deck (the
@@ -22680,12 +22875,12 @@ class LandingCraft {
     const M = U.sea ||= new ShipMotion(U); this.view.spin = M.spin;
     if (P === 'clear') {   // straight astern until it is well clear of the ship
       const a = U.jet.yaw; this.fleet.sail(U, [U.p[0] + Math.sin(a) * 600, U.p[2] - Math.cos(a) * 600], LandingCraft.RUN, dt, 0);
-      if (!this.ship.alive || flatDist(U.p, this.sill()) > this.deck.W.clear) this.phase = 'run'; return;
+      if (!this.ship.alive || flatDist(U.p, this.sill()) > this.deck.W.clear) { this.phase = 'run'; if (this.ship.alive) this.via = this.fleet.around(this.ship, this.k ? 1 : -1).slice(1); } return;
     }
     if (P === 'run') {     // to the beach at 40 kt, slowing as it comes in
       const d = Math.hypot(this.to[0] - U.p[0], this.to[1] - U.p[2]);
       if (d < 5 || d < 14 && U.jet.speed < 1.5) { U.jet.speed = 0; U.jet.vel = [0, 0, 0]; this.phase = 'beach'; this.t = 0; return; }
-      this.fleet.sail(U, this.to, LandingCraft.SPEED * clamp(d / 140, 0.08, 1), dt, 0.5); return;
+      this.fleet.steer(this, U, this.to, LandingCraft.SPEED * clamp(d / 140, 0.08, 1), dt, 0.5, 70); return;   // (round its ship first)
     }
     if (P === 'beach') return this._beach(dt, U, M);
     if (P === 'home' || P === 'call') return this._home(dt, U, M);
@@ -22769,7 +22964,7 @@ class LandingFleet {
   static GUNS = { range: 1500, escort: 0.04, lst: 0.016 };   // a ship's guns against a missile coming at its fleet: m, and its chance of hitting it each second
   static SHOW = 26000;       // m: the player's weapons are offered the ships first from here
   constructor(side, o) {
-    const war = side.war, [x, z] = StaffExecutor.at(war, o); Object.assign(this, { side, o, g: side.g, war, over: false, look: 0, t: 0, craft: [], anchored: false, batteries: [] });
+    const war = side.war, [x, z] = StaffExecutor.at(war, o); Object.assign(this, { side, o, g: side.g, war, over: false, look: 0, t: 0, craft: [], anchored: false, batteries: [] }); this.guns = new NavalGunfire(this);
     this.beach = StaffExecutor.goal(war, o); const from = StaffExecutor.from(war, o), L = Math.hypot(this.beach[0] - from[0], this.beach[1] - from[1]) || 1; this.total = L; this.u = [(this.beach[0] - from[0]) / L, (this.beach[1] - from[1]) / L]; this.yaw = Math.atan2(this.u[0], -this.u[1]); this.goal = [this.beach[0], 0, this.beach[1]];
     const n = { lst: 0, escort: 0 }; this.list = AirOperation.flying(o).map(c => { const slot = LandingFleet.SLOT[c.k][n[c.k]++ % 2], a = this.make(LandingFleet.TYPE[c.k], this.slot([x, z], slot), this.yaw, c.hull === 'dokdo' ? 'DOKDO 6111' : `${o.name}-${n.lst + n.escort}`, c.hull || null); a.health = a.jet.health = a.T.sim.health * c.hp / 100; a.jet.speed = StaffExecutor.SPEED.landing; return { c, a, slot }; });   // (c.hull: Seoul's flagship, by the ship's own record: WarState.flagship)
     const net = this.net; if (net) for (const q of this.list) if (q.c.k === 'escort') { const b = new ShipBattery(net, q.a, q.a.id); this.batteries.push(b); net.elements.push(b); }
@@ -22778,7 +22973,11 @@ class LandingFleet {
   slot([x, z], [across, ahead]) { const [ux, uz] = this.u; return [x + ux * ahead - uz * across, z + uz * ahead + ux * across]; }
   // one of its vessels: a unit of the ground battle that is steered from here
   get team() { return this.side.id === 'seoul' ? 'friendly' : 'enemy'; }
-  make(type, xz, yaw, id, equip = null) { const u = this.g.ground.place(this.team, type, xz, yaw, 'DEFEND', true, equip); u.jet.p[0] = xz[0]; u.jet.p[2] = xz[1]; u.jet.p[1] = 0; u.sailed = true; u.id = id; return u; }
+  // the way round a ship from astern to the beach ahead of her, on one side (+1 starboard): abeam of her stern, then of her bow
+  around(ship, s) { const j = ship.jet, N = tankAxes(j.yaw, 0, 0), o = [j.p[0], 0, j.p[2]], x = s * (ship.T.w / 2 + 45); return [at3(o, N, [x, 0, -ship.T.len / 2 - 10]), at3(o, N, [x, 0, ship.T.len / 2 + 40])].map(p => [p[0], p[2]]); }
+  // on along a way of points to its goal: the next point once within `r` m of this one
+  steer(c, U, goal, V, dt, rate, r = 50) { while (c.via?.length && Math.hypot(c.via[0][0] - U.p[0], c.via[0][1] - U.p[2]) < r) c.via.shift(); this.sail(U, c.via?.[0] || goal, V, dt, rate); }
+  make(type, xz, yaw, id, equip = null, afloat = false) { const u = this.g.ground.place(this.team, type, xz, yaw, 'DEFEND', true, equip, afloat); u.jet.p[0] = xz[0]; u.jet.p[2] = xz[1]; u.jet.p[1] = 0; u.sailed = true; u.id = id; return u; }
   remove(u) { const g = this.g; g.ground.units = g.ground.units.filter(q => q !== u); g.combat.entities = g.combat.entities.filter(q => q !== u); if (g.combat.target === u) { g.combat.target = null; g.combat.lock = 0; } }
   get live() { return this.list.filter(q => q.a.alive && q.c.state === 'up'); }
   get ships() { return this.list.filter(q => q.c.k === 'lst'); }
@@ -22791,6 +22990,14 @@ class LandingFleet {
     j.speed += clamp(V - j.speed, -2 * dt, 2 * dt); j.vel = mul(j.F, j.speed); j.p[0] += j.vel[0] * dt; j.p[2] += j.vel[2] * dt; j.p[1] = Math.max(0, w.surface(j.p[0], j.p[2]));
   }
   write() { for (const { c, a } of this.list) if (c.state !== 'lost') c.hp = Math.max(0, 100 * a.health / a.T.sim.health); }
+  // an amphibious vehicle out of the water (Swimmer): from now on a unit of the ground battle like any landed, and its squad of
+  // marines out beside it; counted for the two, and marked off its ship's bay
+  wade(s, u) {
+    const o = this.o, foe = this.side.foe.id; this.war.landed(o.side, o.target, 1, 'tanks', o); this.war.landed(o.side, o.target, 1, 'marines', o); o.won = true; LandingBay.set(s.q.c, s.i, '-');
+    Object.assign(u, { sailed: false, swim: false, sea: null, cool: 2 }); u.jet.p[1] = Math.max(0, this.g.world.surface(u.p[0], u.p[2])); this.g.ground.settle(u); u.trail = [];
+    const F = this.side.field.siege; F.enlist(foe, o.target, u, 2); F.land(foe, o.target, madd(u.p, u.jet.F, -9), 1, 'squad');
+    s.done = true; return u;
+  }
   // one vehicle down a craft's ramp and clear of it (LandingCraft): ashore for the war, and a unit of the fight for the site where it
   // stands, facing the way it came, as fast as it was going; counted for this one vehicle only, and marked off its ship's bay
   ashore(craft, v, yaw) {
@@ -22804,7 +23011,7 @@ class LandingFleet {
     const o = this.o, g = this.g; this.t += dt;
     for (const q of this.list) if (!q.a.alive && q.c.state !== 'lost') { if (this.war.lost(o, q.c)) this.side.field.sunk(this, q); }
     const L = this.lead; if (L && o.leg === 'out') { o.progress = clamp(1 - flatDist(L.p, this.goal) / this.total, 0.01, 0.999); StaffExecutor.notice(this.war, o, L.p[0]); }
-    this.anchored ||= !!L && this.off < LandingFleet.STAND; this._steer(dt, L); this._guns(dt); for (const q of this.list) q.deck?.update(dt); for (const c of this.craft) c.update(dt); this.craft = this.craft.filter(c => !c.done);
+    this.anchored ||= !!L && this.off < LandingFleet.STAND; this._steer(dt, L); this._guns(dt); for (const q of this.list) q.deck?.update(dt); this.guns.update(dt); this.guns.puff(dt); for (const c of this.craft) c.update(dt); this.craft = this.craft.filter(c => !c.done);
     if ((this.look -= dt) <= 0) { this.look = 1; this._second(); }
   }
   _steer(dt, L) {
