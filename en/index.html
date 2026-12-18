@@ -7232,6 +7232,18 @@ I18N.add('ko', {
   'FORMATION: {shape}': '대형: {shape}',
   'FLARE': '플레어', 'CHAFF': '채프',
 
+  // ---- the player's brevity calls (ops/brevity.js): the words stay in English, as Korean pilots say them ----
+  'DUSK 1, FOX ONE.': 'DUSK 1, FOX ONE (반능동 레이더 미사일 발사).',
+  'DUSK 1, FOX TWO.': 'DUSK 1, FOX TWO (적외선 미사일 발사).',
+  'DUSK 1, FOX THREE.': 'DUSK 1, FOX THREE (능동 레이더 미사일 발사).',
+  'DUSK 1, RIFLE.': 'DUSK 1, RIFLE (공대지 미사일 발사).',
+  'DUSK 1, MAGNUM.': 'DUSK 1, MAGNUM (대레이더 미사일 발사).',
+  'DUSK 1, BRUISER.': 'DUSK 1, BRUISER (대함 미사일 발사).',
+  'DUSK 1, PICKLE.': 'DUSK 1, PICKLE (폭탄 투하).',
+  'DUSK 1, SPLASH ONE.': 'DUSK 1, SPLASH ONE (1기 격추).',
+  'DUSK 1, WINCHESTER.': 'DUSK 1, WINCHESTER (무장 소진).',
+  'DUSK 1, BINGO, RTB.': 'DUSK 1, BINGO, RTB (귀환 연료, 기지로 복귀).',
+
   // ---- the director ----
   'DYNAMIC EVENTS OFF': '무전 임무 꺼짐',
   'DUSK 1, WATCHTOWER. You have been up a while; check fuel and recommend RTB.': 'DUSK 1, 워치타워. 오래 떠 있었다. 연료 확인하고 귀환을 권고한다.',
@@ -7543,7 +7555,12 @@ I18N.add('ko', {
   'Stop the strikers for {target} ({n}): {km} km out': '폭격기 저지 {n}: 목표 {target}, 남은 거리 {km} km', 'Stop strikers {n}: none seen yet, wait off the coast': '폭격기 저지 {n}: 아직 안 보임, 해안 앞에서 대기',
   'No strike to escort: wait for the next one': '호위할 공습이 없음: 다음 편대를 기다려라', 'Fighters on {op}: {km} km from the strikers': '{op}에 적 전투기 접근: 폭격기까지 {km} km', 'Stay with {op} until it releases': '{op} 호위: 폭탄을 떨어뜨릴 때까지 곁을 지켜라',
   'Knock out {site} ahead of {op}: {km} km': '{op}보다 먼저 {site} 제압: {km} km', 'the strike': '공습 편대', 'No battery left: the way is open': '남은 포대 없음: 길이 열렸다',
-  'Destroy {site}: {km} km': '{site} 파괴: {km} km', 'No target known: wait for reconnaissance': '알려진 목표 없음: 정찰을 기다려라',
+  'Destroy {site}: {km} km': '{site} 파괴: {km} km', 'Destroy {site}: {km} km, TOT {tot}': '{site} 파괴: {km} km, 목표 도달(TOT) {tot}',
+  'DUSK 1, WATCHTOWER. BDA {site}: damaged, {k}% standing. Re-attack.': 'DUSK 1, 워치타워. BDA {site}: 손상, {k}% 남음. 재공격하라.',
+  'DUSK 1, WATCHTOWER. BDA {site}: destroyed, secondary explosions.': 'DUSK 1, 워치타워. BDA {site}: 파괴 확인, 2차 폭발 관측.',
+  'DUSK 1, WATCHTOWER. BDA {site}: destroyed by {op}.': 'DUSK 1, 워치타워. BDA {site}: {op} 타격으로 파괴 확인.',
+  'DUSK 1, WATCHTOWER. BDA {site}: destroyed by the strike package.': 'DUSK 1, 워치타워. BDA {site}: 타격 편대가 파괴 확인.',
+  'No target known: wait for reconnaissance': '알려진 목표 없음: 정찰을 기다려라',
   'Destroy ground targets at the front {n}': '전선의 지상 표적 파괴 {n}', 'Enemy troops at {site}: destroy ground targets {n}': '{site}에 적 강습부대: 지상 표적 파괴 {n}',
   'Stop the paratroop transports for {target} ({n}): {km} km out': '공수부대 수송기 저지 {n}: 목표 {target}, 남은 거리 {km} km', 'Stop the helicopters for {target} ({n}): {km} km out': '적 헬기 저지 {n}: 목표 {target}, 남은 거리 {km} km', 'Helicopters low over the sea ({n}): go down and look for them': '바다 위 저공 헬기 {n}: 내려가서 눈으로 찾아라', 'Come home: land at Seohan and park': '귀환: 서한에 착륙해 주기',
   '{op} to {target}: lift-off in {n} s': '{op} → {target}: {n}초 뒤 이륙', '{op} to {target}: held, {why}': '{op} → {target}: 대기, {why}', '{op} to {target}: {s} strikers, {f} escorts, {n} s out': '{op} → {target}: 폭격기 {s}, 호위 {f}, 도착까지 {n}초',
@@ -14426,6 +14443,8 @@ class CombatSystem extends GameSystem {
     }
     g.bus.emit('flare', { dist: vlen(sub(p, g.rig.cam?.p || g.jet.p)) });
   }
+  // a kill counts for the player's side when the player or a wingman made it: credit is then who did ('player', 'friendly'; true: the player's gun)
+  static credit(owner) { return owner === 'player' || owner === 'friendly' ? owner : false; }
   // kind: the weapon's kind ('gun', 'aam', 'agm', 'bomb', 'cruise'); a ground unit takes it by its class (GroundUnit.factor)
   damage(a, amount, credit = false, kind = null, pen = 0) {
     if (!a || a.health <= 0) return;
@@ -14435,7 +14454,7 @@ class CombatSystem extends GameSystem {
     const g=this.g;if(a===g.jet){g.ejection.start('AIRCRAFT DESTROYED');return;} g.bus.emit('impact',{p:j.p.slice(),air:!a.ground,crater:a.ground?1.3:1,...(a.ground?{charge:15}:{fuel:1500}),dist:vlen(sub(j.p,g.jet.p))});
     if(!a.ground)g.impacts.addWreck(j.p,j.vel);   // shot down: the burning wreck falls and craters where it lands
     if (a === g.jet) this.message('AIRCRAFT LOST');
-    else if (a.team === 'enemy') { if(credit) this.kills++; this.message(a.id+' DESTROYED'); }
+    else if (a.team === 'enemy') { if(credit) { this.kills++; g.bus.emit('kill', { a, by: credit === true ? 'player' : credit, air: !a.ground && !a.missile }); } this.message(a.id+' DESTROYED'); }   // (the player's kill: brevity.js)
     else if (!a.ground && !a.missile) { this.friendlyLost++; this.message('FRIENDLY LOST'); }   // ground forces and fixed defence keep their own losses
     if (a === this.target) { this.target = null; this.lock=0; }
   }
@@ -14460,7 +14479,7 @@ class CombatSystem extends GameSystem {
       if(m.owner==='player'||m.owner==='friendly')this.hits++;
       if(hit.a===g.jet&&m.owner==='enemy')g.bus.emit('player:hit',{by:'missile'});   // counted even while flight assist protects the jet
       const W=m.w||weaponSpec(m.id),dmg=W.sim.damage;
-      if(!(hit.a===g.jet&&this.shielded))this.damage(hit.a,m.owner==='enemy'?dmg*(this.skill||SKILLS.normal).damage:dmg,m.owner==='player'||m.owner==='friendly',W.kind);
+      if(!(hit.a===g.jet&&this.shielded))this.damage(hit.a,m.owner==='enemy'?dmg*(this.skill||SKILLS.normal).damage:dmg,CombatSystem.credit(m.owner),W.kind);
       if(m.owner==='sam'&&hit.a.health<=0)g.sites?.splash(m.site,hit.a);   // a ground-based air defence kill
     }
     const S=(m.w||weaponSpec(m.id)).sim;
@@ -14475,7 +14494,7 @@ class CombatSystem extends GameSystem {
   splash(p, r, dmg, owner, site, kind = 'bomb') {
     for (const a of this.entities) {
       if (a.health <= 0 || (owner === 'enemy') === (a.team === 'enemy')) continue;
-      const d = vlen(sub(a.jet.p, p)); if (d < r) { this.damage(a, dmg * CombatSystem.falloff(d / r), owner === 'player' || owner === 'friendly', kind); if (owner === 'sam' && a.health <= 0) this.g.sites?.splash(site, a); }
+      const d = vlen(sub(a.jet.p, p)); if (d < r) { this.damage(a, dmg * CombatSystem.falloff(d / r), CombatSystem.credit(owner), kind); if (owner === 'sam' && a.health <= 0) this.g.sites?.splash(site, a); }
     }
     const j = this.g.jet;
     if (owner === 'enemy' && !this.shielded) { const d = vlen(sub(j.p, p)); if (d < r) this.damage(j, dmg * CombatSystem.falloff(d / r) * (this.skill || SKILLS.normal).damage); }
@@ -15961,7 +15980,7 @@ class RadioSpeech {
   static FEMALE = /\b(Samantha|Karen|Victoria|Moira|Tessa|Fiona|Zira|Susan|Hazel|Aria|Jenny|Allison|Ava|Kate|Serena|Martha|Catherine|Libby|Sonia|Natasha|Female|Google US English)\b/i;
   // novelty and robotic system voices
   static AVOID = /\b(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Junior|Ralph|Fred|Kathy|Princess|Grandpa|Grandma|Eddy|Reed|Rocko|Sandy|Shelley|Flo)\b/i;
-  static SPELL = new Set(['RTB', 'IP', 'CAS', 'SAM', 'ATC', 'ILS', 'ETA', 'DZ', 'LZ']);
+  static SPELL = new Set(['RTB', 'IP', 'CAS', 'SAM', 'ATC', 'ILS', 'ETA', 'DZ', 'LZ', 'BDA', 'TOT']);
   static DIGITS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'niner'];
   static digits(n) { return String(n).split('').map(d => RadioSpeech.DIGITS[+d]).join(' '); }
   // male English voices, the natural-sounding ones first (re-read when the browser finishes loading its voices)
@@ -16022,6 +16041,57 @@ class RadioChannel {
   _speak(line) {
     try { const u = this.speech.speak(line, this.audio?.radioVol ?? 0.8); if (u) u.onend = () => { if (this.current === line) line.t = line.dur; }; }
     catch (e) { this.voice = false; }
+  }
+}
+// =====================================================================
+// BREVITY CALLS — the player's own short radio calls, as pilots make them (NATO brevity words, kept in English on the Korean
+// screen as Korean pilots keep them, with what they mean beside them):
+//   FOX ONE / TWO / THREE  an air-to-air missile away: semi-active radar, infrared, active radar
+//   RIFLE  an air-to-ground missile; MAGNUM  an anti-radiation missile; BRUISER  an anti-ship missile; PICKLE  bombs released
+//   SPLASH  an aircraft shot down; WINCHESTER  no weapons left; BINGO  only the fuel to get home (or the sortie's time nearly up)
+// Every mode, from the game's own events: a missile fired (MissileSystem), an aircraft brought down by the player (CombatSystem).
+// One call for a salvo; each said once until it is true again (rearmed, refuelled).
+// =====================================================================
+class BrevityCalls extends GameSystem {
+  static GAP = 2.5;          // s: a second missile within this is the same call
+  static BINGO = 0.2;        // of the director's fuel (the same moment the tower says to check it)
+  static TIME = 75;          // s of a timed sortie left
+  static WORD = { sarh: 'FOX ONE', ir: 'FOX TWO', radar: 'FOX THREE' };
+  constructor(g) {
+    super(); this.g = g; this.reset();
+    g.bus.on('missile:fired', e => this.fired(e?.weapon));
+    g.bus.on('missile:armed', () => { this.winchester = false; });
+    g.bus.on('kill', e => { if (e?.air && e.by === 'player') this.say('splash', 'SPLASH ONE'); });
+  }
+  reset() { this.last = {}; this.winchester = false; this.bingo = false; this.clock = 0; this.session = null; }
+  get radio() { return this.g.director?.radio; }
+  say(key, word) { if (this.g.state !== 'play' || this.clock - (this.last[key] ?? -1e9) < BrevityCalls.GAP) return; this.last[key] = this.clock; this.radio?.say('player', `DUSK 1, ${word}.`); }
+  // what was fired (a WEAPONS id or spec), by its kind and guidance (weapons.js, antiship.js); rockets and the gun have no call
+  static word(w) {
+    w = typeof w === 'string' ? WEAPONS[w] : w; if (!w) return null;
+    if (w.kind === 'aam') return BrevityCalls.WORD[w.guidance] || 'FOX THREE';
+    if (w.kind === 'arm') return 'MAGNUM'; if (w.kind === 'bomb') return 'PICKLE';
+    if (w.kind === 'cruise') return w.guidance === 'radar' ? 'BRUISER' : 'RIFLE'; if (w.kind === 'agm') return 'RIFLE';
+    return null;
+  }
+  // nothing ready on any station and no reloads left (a recharging load comes back later: the call is made again then)
+  static empty(L) { return !!L && L.stations.length > 0 && L.stations.every(s => !s.ready) && L.spares <= 0; }
+  fired(w) {
+    const word = BrevityCalls.word(w); if (word) this.say(word, word);
+    if (!this.winchester && BrevityCalls.empty(this.g.missiles?.loadout)) { this.winchester = true; this.say('winchester', 'WINCHESTER'); }
+  }
+  // free flight's fuel (MissionDirector) or a timed sortie's last minute
+  bingoNow(g) {
+    const fuel = g.director?.enabled ? g.director.fuel.level : null, s = g.session, T = BrevityCalls.TIME;
+    const late = s?.limit > 0 && Number.isFinite(s.limit) && s.elapsed > T && s.limit - s.elapsed < T;   // (0: no time limit)
+    return { low: fuel !== null && fuel < BrevityCalls.BINGO || late, full: !late && (fuel === null || fuel > 0.5) };
+  }
+  update(dt, g) {
+    if (g.state !== 'play') return; this.clock += dt;
+    if (g.session !== this.session) { this.session = g.session; this.reset(); this.session = g.session; }   // a new sortie
+    const b = this.bingoNow(g);
+    if (!this.bingo && b.low && !g.jet.grounded) { this.bingo = true; this.say('bingo', 'BINGO, RTB'); }
+    else if (this.bingo && b.full) this.bingo = false;
   }
 }
 // =====================================================================
@@ -23318,16 +23388,32 @@ class SeadRole extends SortieRole {
 class StrikeRole extends SortieRole {
   static id = 'strike'; static label = 'Strike mission'; static note = 'Bomb the target with the strike package. Escorts and a suppression pair fly with you.'; static joins = 'strike'; static stores = 'strike';
   static fits(def) { return Aircraft.category(def) !== 'helicopter' && (def.loadouts?.strike || []).some(q => ['agm', 'bomb', 'cruise'].includes(weaponSpec(q[0]).kind)); }
-  join() { super.join(); this.site = this.o?.target || null; this.aimed = false; }
+  static BDA = 4;     // s after a hit before WATCHTOWER assesses it (the dust and smoke settle first)
+  static DENT = 0.03;   // of the target's strength: what counts as a hit worth assessing
+  join() { super.join(); this.site = this.o?.target || null; this.aimed = false; this.hp = null; this.bda = 0; }
   up(id) { return !!id && this.war.nations.melbourne.up(id); }
   // done when its target is destroyed (the event, so once), by the player or by the flight they are part of
-  event(what, e) { if (what === 'struck' && e.nation.id === 'melbourne' && e.site.id === this.site) this.finish(true); }
-  update() {
-    if (this.o && AirOperation.open(this.o) && this.site !== this.o.target && this.up(this.o.target)) { this.site = this.o.target; this.aimed = false; }   // its flight goes for another target
+  event(what, e) { if (what === 'struck' && e.nation.id === 'melbourne' && e.site.id === this.site) { this.assess(e.site.id, e.mine); this.finish(true); } }
+  update(dt = 0) {
+    if (this.o && AirOperation.open(this.o) && this.site !== this.o.target && this.up(this.o.target)) { this.site = this.o.target; this.aimed = false; this.hp = null; }   // its flight goes for another target
     if (!this.up(this.site)) { if (this.war.clock > (this.again || 0)) { this.again = this.war.clock + 3; this.join(); } return; }
-    this.sight(this.unit);
+    this.sight(this.unit); this.watch(dt);
   }
-  text() { const s = this.up(this.site) && this.war.site(this.site); return s ? `Destroy ${s.id}: ${Math.round(flatDist([s.at[0], 0, s.at[1]], this.g.jet.p) / 1000)} km` : 'No target known: wait for reconnaissance'; }
+  // battle damage assessment: a hit that leaves the target standing is reported a few seconds later, with what is left of it
+  watch(dt) {
+    const u = this.unit; if (!u) return; if (this.hp === null) this.hp = u.health;
+    if (u.health < this.hp - u.full * StrikeRole.DENT) { this.hp = u.health; this.bda = StrikeRole.BDA; }
+    if (this.bda > 0 && (this.bda -= dt) <= 0) this.op.say('watch', `${RADIO_CAST.player.call}, WATCHTOWER. BDA ${this.site}: damaged, ${Math.max(1, Math.round(u.health / u.full * 100))}% standing. Re-attack.`);
+  }
+  assess(id, mine) { this.bda = 0; this.op.say('watch', mine ? `${RADIO_CAST.player.call}, WATCHTOWER. BDA ${id}: destroyed, secondary explosions.` : `${RADIO_CAST.player.call}, WATCHTOWER. BDA ${id}: destroyed by ${this.o?.name || 'the strike package'}.`); }
+  // time on target: when the strike package it flies with is over the target (its staff estimate), while it is on its way
+  get tot() { const o = this.o; if (!o || o.status !== 'UP') return 0; return Math.max(0, Math.round((1 - o.progress) * StaffExecutor.time(this.war, o))); }
+  static mmss(t) { return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }
+  text() {
+    const s = this.up(this.site) && this.war.site(this.site), t = this.tot; if (!s) return 'No target known: wait for reconnaissance';
+    const km = Math.round(flatDist([s.at[0], 0, s.at[1]], this.g.jet.p) / 1000);
+    return t > 0 ? `Destroy ${s.id}: ${km} km, TOT ${StrikeRole.mmss(t)}` : `Destroy ${s.id}: ${km} km`;
+  }
   get unit() { return this.site ? this.op.field.sites.target('melbourne', this.site) : null; }
   at() { return this.unit?.jet.p || null; }
 }
@@ -27391,6 +27477,7 @@ class Game {
     this.structures=new StructureSystem(this);this.craters=new CraterSystem(this);this.combat = new CombatSystem(this);this.ops = new FlightOperations(this);
     this.ejection=new EjectionSystem(this);this.traffic=new TrafficSystem(this);this.sites=new MilitarySites(this);this.parked=new ParkedAircraft(this);this.director=new MissionDirector(this);this.ground=new GroundForceSystem(this);this.battlefield=new BattlefieldState();this.cargo=new CargoSystem(this);this.border=new BorderWatch(this);this.readyForce=new ReadyForce(this);this.qra=new QuickReactionAlert(this);this.iads=new AirDefenceNetwork(this);this.seoulDefence=new SeoulAirDefence(this);this.rwr=new RadarWarning(this);this.cap=new CombatAirPatrol(this);this.kalert=new SeohanAlert(this);this.raids=new RaidPlanner(this);this.siteDamage=new SiteDamage(this);this.collateral=new Collateral(this);this.systems.unshift(this.combat,this.structures,this.craters,this.collateral);this.systems.push(this.ground,this.cargo,this.ops,this.sites,this.parked,this.traffic,this.ejection,this.director,this.border,this.readyForce,this.qra,this.cap,this.raids,this.kalert,this.iads,this.seoulDefence,this.siteDamage,this.rwr);
     this.scorchBuf = new Float32Array(32); this.foamBuf = new Float32Array(32);
+    this.brevity = new BrevityCalls(this); this.systems.push(this.brevity);   // the player's own radio calls (ops/brevity.js)
     bus.on('cmd:center',()=>{this.controls.cursor=[this.W/2,this.centerY];this.keyStick={turn:0,climb:0};if(this.jet.assist&&!this.jet.grounded){this.jet.recover=5;this.combat.message('RECOVERY: WINGS LEVEL');}});
     bus.on('cmd:target', () => {if(this.state==='play')this.combat.cycle();});
     bus.on('cmd:flare', () => {if(this.state==='play')this.combat.flare();});
@@ -27832,7 +27919,7 @@ class App {
       ready: true,
       start: () => this.launch({mode:'free',start:'airborne'}),
       launch: options => this.launch(options),
-      defs: { AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
+      defs: { AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, BrevityCalls, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
       i18n: I18N,   // the language: lang, set(), t(), missing (the English text that had no translation)
       app: app,
       sim: g,
