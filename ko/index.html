@@ -7447,7 +7447,7 @@ I18N.add('ko', {
   // time of day and weather
   'Clear daylight': '맑은 낮', 'Golden hour': '해 질 녘', 'Dusk': '황혼', 'Night': '밤',
   'Clear': '맑음', 'Light clouds': '구름 조금', 'Heavy clouds': '구름 많음', 'Light rain': '약한 비',
-  'Live clock': '지금 시각', 'Random': '무작위', 'Overcast': '흐림', 'Thunderstorm': '뇌우', 'Hazy': '연무',
+  'Sky': '하늘', 'Live clock': '지금 시각', 'Random': '무작위', 'Overcast': '흐림', 'Thunderstorm': '뇌우', 'Hazy': '연무',
 });
 // =====================================================================
 // 한국어 — the aircraft: roles, engines, the published specification rows, categories and paint schemes.
@@ -22704,10 +22704,16 @@ class LandingRule extends PlanRule {
     const list = war.foe(n.id).sites.filter(s => s.beach && war.landable(n.id, s.id)); return list.length ? { target: OperationPlanner.pick(list, n).id } : null;
   }
 }
-// a landing fleet has been seen: strikers with anti-ship missiles
+// a landing fleet has been seen: strikers with anti-ship missiles, at the one that lands first (whichever was seen
+// or sailed first); level, the lower number
 class ShipStrikeRule extends PlanRule {
   constructor() { super('shipstrike'); }
-  wants(war, n, open) { const f = war.fleets(war.foe(n.id).id).find(o => o.seen); return f && !open('shipstrike') && n.ready('striker') >= 2 && n.data.supply > 15 ? { fleet: f.id } : null; }
+  static left(war, o) { return StaffExecutor.time(war, o) * (1 - clamp(o.progress, 0, 1)); }   // s before it lands
+  wants(war, n, open) {
+    const seen = war.fleets(war.foe(n.id).id).filter(o => o.seen), by = o => ShipStrikeRule.left(war, o);
+    const f = seen.reduce((b, o) => !b || by(o) < by(b) - 1e-6 || (Math.abs(by(o) - by(b)) <= 1e-6 && o.id < b.id) ? o : b, null);
+    return f && !open('shipstrike') && n.ready('striker') >= 2 && n.data.supply > 15 ? { fleet: f.id } : null;
+  }
 }
 // fighters to spare: hold the sky over the sea
 class SweepRule extends PlanRule {
@@ -23032,7 +23038,8 @@ class FieldSide {
   queue(n) { const t = this.g.time; if (t - (this.qt ?? -1e9) > 30) this.qn = 0; this.qt = t; const k = this.qn; this.qn += n; return k; }
   past(p) { return (p[0] - this.g.world.median) * this.dir; }   // m over the median line, on the enemy's side when positive
   get airborne() { return this.field.flights.filter(f => f.side === this).flatMap(f => f.live.map(q => q.a)); }
-  nearest(p) { return this.jets.reduce((b, j) => !j.unseen && (!b || vlen(sub(j.p, p)) < vlen(sub(b.p, p))) ? j : b, null); }   // of those the other side can see
+  // of those the other side can see (and that `ok` lets through: a leash, say)
+  nearest(p, ok = null) { return this.jets.reduce((b, j) => !j.unseen && (!ok || ok(j)) && (!b || vlen(sub(j.p, p)) < vlen(sub(b.p, p))) ? j : b, null); }
   // where flights come home to, and where one climbs out
   get homePoint() { const [x, z] = this.nation.field.at; return [x, AirWar.ground(this.g, x, z) + 900, z]; }
   get runway() { const f = this.nation.field; return f === this.nation.mainBase ? this.main : null; }
@@ -23130,11 +23137,12 @@ class WarFlight {
   }
   fly(dt) {} think() {}
   end() { const o = this.o, lost = o.craft.every(c => c.state === 'lost'); this.war.close(o, o.won || this.done ? 'DONE' : 'ABORTED', o.reason || (lost ? 'all aircraft lost' : '')); }
-  // a fighter's second: fight what comes close, otherwise back to `rest`; home when empty
+  // a fighter's second: fight what comes close, otherwise back to `rest`; home when empty. The nearest enemy inside
+  // the leash: one nearer but out of bounds does not hide another that may be fought
   fighter(q, reach, leash, rest) {
-    const { side } = this, a = q.a, foe = side.foe.nearest(a.jet.p);
+    const { side } = this, a = q.a, foe = side.foe.nearest(a.jet.p, j => side.past(j.p) < leash);
     if (side.empty(a)) { this.send(q); return; }
-    const close = foe && vlen(sub(foe.p, a.jet.p)) < (a.fighting ? reach * 1.4 : reach) && side.past(foe.p) < leash && side.past(a.jet.p) < leash + 3000;
+    const close = foe && vlen(sub(foe.p, a.jet.p)) < (a.fighting ? reach * 1.4 : reach) && side.past(a.jet.p) < leash + 3000;
     if (close) { a.fighting = true; side.fight(a, foe); }
     else if (a.fighting) { a.fighting = false; rest(a); }
   }
@@ -28129,6 +28137,7 @@ function registerCoreScreens(menu, app) {
   menu.register('pause', () => h('div', { class: 'scr pause-screen' },
     h('h1', { class: 'mtitle', style: 'font-size:clamp(26px,4vw,48px)' }, tr('PAUSED')),
     h('p', { class: 'msub' }, app.session ? I18N.show(app.session.title) : ''),
+    h('p', { class: 'hint' }, `${tr('Sky')}: ${[app.env.live ? new Date().toTimeString().slice(0, 5) : null, tr(TIMES_OF_DAY[app.env.timeId].name), tr(WEATHERS[app.env.weatherNow].name)].filter(Boolean).join(' · ')}`),
     app.game.director.career ? h('p', { class: 'hint' }, `${tr(app.game.director.career.rank.name)} · ${tr('{xp} XP', { xp: app.game.director.career.data.xp })}`) : null,
     h('div', { class: 'mlist scroll' },
       h('button', { type: 'button', class: 'mbtn primary', onclick: () => app.resume() }, tr('RESUME')),
