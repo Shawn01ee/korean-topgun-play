@@ -6,7 +6,7 @@ header,footer,nav,.split,.actions{display:flex;align-items:center;justify-conten
 <header><span>DUSK PATROL　 /　 COMMAND LAB</span><span>전면전　·　PC　·　2026.12.19</span></header>
 <h1>어떤 선택이 전쟁의 결과를 바꿀까?</h1>
 <p class="dim">게임의 출격 사이 확률 모형에서 측정한 결과다. 지휘 속도와 공중전 확률 계수는 양측 모두 1로 통일했다.</p>
-<nav><button>AI 대결</button><button>작전 10종</button><button>공군 임무 8종</button><button>검증 방법</button></nav>
+<nav><button>AI 대결</button><button>작전 10종</button><button>공군 임무 8종</button><button>검증 방법</button><button>순환형 검증</button></nav>
 <section><div class="pair"><div><h2>기존 AI와 대결한 승률</h2><p class="dim">조건마다 256개 시작값으로 진영을 교대해 512전</p><div id="bars"></div>
 <small>세로선은 50%다. 양쪽 모두 기존 AI를 쓴 256전에서 국군이 153승, 멜버른군이 103승이었다. 조건 계수를 맞춰도 기지 배치와 개전 상황은 서로 다르다.</small></div>
 <div><h2>변주형과 고정 규칙의 맞대결</h2><div class="card"><h3><strong>변주형 207승</strong>　/　<b>고정 규칙 305승</b></h3><p>변주형의 승률은 40.4%였다. 고정 규칙은 전쟁 내내 대함 공격의 신규 명령을 미뤘다. 이 게임에서 특정 선택을 반복하는 편이 유리할 수 있다.</p></div>
@@ -31,6 +31,23 @@ header,footer,nav,.split,.actions{display:flex;align-items:center;justify-conten
 <h2>단기 예측의 한계</h2><p>검증 오차가 작전별 평균값으로 예측했을 때와 비슷하다. 전쟁의 최종 승리와 20분 전력 차이는 다른 지표다. 이번 실험으로 전술 전반을 학습했다고 볼 수는 없다.</p>
 <table><thead><tr><th>작전</th><th>평균 예측 오차 RMSE</th><th>학습형 오차 RMSE</th></tr></thead><tbody id="fit"></tbody></table>
 <p class="dim">각 비교에 동일한 초기값을 썼다. 95% 구간은 시작값 단위의 짝별 결과에 정규 근사를 적용한 참고치이며 다중 비교 보정은 하지 않았다. 전패·전승은 표본만으로 범위를 확정할 수 없어 구간을 표시하지 않았다. 전면전은 2초 단위로 종전까지 계산했다. 첫 3D 출격과 저장·재접속은 별도 브라우저로 확인했다.</p></section>
+<section hidden>
+<h2>같은 작전을 연속으로 미루지 않으면?</h2>
+<p>순환형은 10분 단위 전황 평가에 종전 승률을 반영한다. 직전에 보류했던 작전은 다음 10분 동안 보류하지 않는다. 실험판의 전면전 화면에서 <strong>학습형 · 순환</strong>을 선택하면 멜버른군에 적용된다.</p>
+<div class="pair">
+<div class="card"><h3>기존 AI를 상대했을 때</h3><p id="gain"></p></div>
+<div class="card"><h3>순환형과 변주형의 맞대결</h3><p id="versus"></p></div>
+</div>
+<table><thead><tr><th>기존 AI의 상대</th><th>국군을 맡은 승수</th><th>멜버른군을 맡은 승수</th><th>전체 승률</th><th>첫 20분 출격 순서가 달라진 경우</th></tr></thead><tbody id="newDuels"></tbody></table>
+<p class="dim">새 시작값 256개에서 진영을 교대했다. 마지막 열은 별도 시작값 64개에서 멜버른군의 선택에 쓰는 난수만 바꿔 4번씩 재현한 결과다. 개전 편대 이후 실제 출발한 작전 종류의 순서나 개수가 한 번이라도 달랐던 경우를 셌다. 고정 규칙은 대함 공격을 계속 보류해 다양성 기준을 충족하지 못한다.</p>
+<h2>공군 임무의 결과가 달라졌을 때</h2>
+<p id="startRate"></p>
+<table><thead><tr><th>가정한 임무</th><th>국군 승률</th><th>변화</th><th>차이의 95% 구간</th><th>적 보류 선택 변화</th><th>적 출격 순서 변화</th></tr></thead><tbody id="newRoles"></tbody></table>
+<p class="dim">오른쪽 두 열은 첫 20분 동안 기준과 달랐던 횟수다. 출격 순서에는 기존 게임 규칙과 후속 난수의 영향도 포함된다. 각 임무의 가정은 ‘공군 임무 8종’에서 볼 수 있다. 호위는 실제로 손실이 발생한 경우에만 적용했다. 이 결과로 실제 조종 중 승률이나 임무 간 우열을 확정할 수 없다.</p>
+<details><summary>시간당 출격 빈도와 보정 강도 선택 기준</summary>
+<p>작전 7종별로 전쟁 내내 해당 명령을 미룬 쪽의 승률에서 0.5를 뺀 값을 구했다. 여기에 보정 강도를 곱해 단기 예측에 더했다. 시작값 64개로 강도 6개를 비교했다. 양측의 각 작전별 시간당 출격이 기존의 60% 이상인 후보 중 승수가 가장 많은 강도 8을 선택했다. 아래는 별도로 남겨 둔 시작값에서 측정한 값이다. 100%는 기존 AI와 같은 빈도다.</p>
+<table><thead><tr><th>작전</th><th>국군 순환형</th><th>멜버른군 순환형</th></tr></thead><tbody id="freq"></tbody></table></details>
+</section>
 <footer><span id="version"></span><span>PC 실험판　·　전면전 → 멜버른군 지휘 AI</span></footer>
 <script>
 const D={
@@ -1226,6 +1243,234 @@ const D={
       "error": 10.5508,
       "signal": 2657
     }
+  },
+  "rotation": {
+    "weight": 8,
+    "scores": {
+      "base": {
+        "wins": 256,
+        "side": [
+          140,
+          116
+        ],
+        "n": 512,
+        "rate": [
+          50.0,
+          50.0,
+          50.0
+        ]
+      },
+      "mixed": {
+        "wins": 269,
+        "side": [
+          152,
+          117
+        ],
+        "n": 512,
+        "rate": [
+          52.5,
+          48.4,
+          56.7
+        ]
+      },
+      "candidate": {
+        "wins": 301,
+        "side": [
+          176,
+          125
+        ],
+        "n": 512,
+        "rate": [
+          58.8,
+          54.6,
+          63.0
+        ]
+      },
+      "fixed": {
+        "wins": 330,
+        "side": [
+          183,
+          147
+        ],
+        "n": 512,
+        "rate": [
+          64.5,
+          60.3,
+          68.6
+        ]
+      },
+      "direct": {
+        "wins": 273,
+        "side": [
+          158,
+          115
+        ],
+        "n": 512,
+        "rate": [
+          53.3,
+          48.9,
+          57.7
+        ]
+      }
+    },
+    "delta": [
+      6.2,
+      0.6,
+      11.9
+    ],
+    "coverage": {
+      "shipstrike": [
+        68.4,
+        75.0
+      ],
+      "recon": [
+        99.8,
+        90.5
+      ],
+      "assault": [
+        109.9,
+        99.2
+      ],
+      "landing": [
+        120.2,
+        117.6
+      ],
+      "heliborne": [
+        97.1,
+        93.4
+      ],
+      "strike": [
+        110.3,
+        109.4
+      ],
+      "sweep": [
+        107.3,
+        105.8
+      ]
+    },
+    "variation": {
+      "mixed": 61,
+      "candidate": 60
+    },
+    "effects": {
+      "control": {
+        "wins": 131,
+        "rate": 51.2,
+        "delta": [
+          0,
+          0.0,
+          0.0
+        ],
+        "applied": 0,
+        "decisions": 0,
+        "launched": 0,
+        "both": 0
+      },
+      "cap": {
+        "wins": 136,
+        "rate": 53.1,
+        "delta": [
+          2.0,
+          -6.1,
+          10.0
+        ],
+        "applied": 256,
+        "decisions": 145,
+        "launched": 256,
+        "both": 145
+      },
+      "intercept": {
+        "wins": 151,
+        "rate": 59.0,
+        "delta": [
+          7.8,
+          -0.5,
+          16.2
+        ],
+        "applied": 256,
+        "decisions": 123,
+        "launched": 256,
+        "both": 123
+      },
+      "escort": {
+        "wins": 144,
+        "rate": 56.2,
+        "delta": [
+          5.1,
+          -1.4,
+          11.6
+        ],
+        "applied": 201,
+        "decisions": 86,
+        "launched": 149,
+        "both": 86
+      },
+      "sead": {
+        "wins": 130,
+        "rate": 50.8,
+        "delta": [
+          -0.4,
+          -1.2,
+          0.4
+        ],
+        "applied": 256,
+        "decisions": 1,
+        "launched": 1,
+        "both": 1
+      },
+      "strike": {
+        "wins": 154,
+        "rate": 60.2,
+        "delta": [
+          9.0,
+          0.4,
+          17.6
+        ],
+        "applied": 256,
+        "decisions": 206,
+        "launched": 256,
+        "both": 206
+      },
+      "antiship": {
+        "wins": 146,
+        "rate": 57.0,
+        "delta": [
+          5.9,
+          -1.0,
+          12.7
+        ],
+        "applied": 256,
+        "decisions": 28,
+        "launched": 154,
+        "both": 28
+      },
+      "cas": {
+        "wins": 132,
+        "rate": 51.6,
+        "delta": [
+          0.4,
+          -6.1,
+          6.9
+        ],
+        "applied": 256,
+        "decisions": 140,
+        "launched": 140,
+        "both": 140
+      },
+      "airassault": {
+        "wins": 120,
+        "rate": 46.9,
+        "delta": [
+          -4.3,
+          -12.7,
+          4.1
+        ],
+        "applied": 256,
+        "decisions": 143,
+        "launched": 256,
+        "both": 143
+      }
+    }
   }
 }, $=id=>document.getElementById(id);
 const modes={mixed:'학습형 · 변주',ml:'학습형 · 일관',fixed:'고정 규칙',random:'무작위 보류'};
@@ -1236,8 +1481,21 @@ function row(...items){return '<tr>'+items.map(x=>'<td>'+x+'</td>').join('')+'</
 function interval(q){return q[1]===q[2]?'—':q[1]+' ~ '+q[2]}
 for(const [m,t] of Object.entries(modes)){const v=D.policy[m];$('bars').innerHTML+='<div class="measure"><span>'+t+'</span><div class="bar"><i style="width:'+v.rate[0]+'%"></i></div><em>'+v.rate[0]+'%</em></div>';$('duels').innerHTML+=row(t,...v.side.map(e=>e+' / 256'),v.distinct,interval(v.rate)+'%')}
 for(const [a,group] of Object.entries(cats)){let v=D.effects[a];$('tasks').innerHTML+=row(ops[a],group,v.wins+' / '+v.n,v.rate[0]+'%',interval(v.rate));$('fit').innerHTML+=row(ops[a],D.models[a].base.toFixed(3),D.models[a].error.toFixed(3))}
+const R=D.rotation,match=R.scores.direct;
+$('gain').innerHTML='순환형 <strong>'+R.scores.candidate.wins+'승</strong> · 변주형 '+R.scores.mixed.wins+'승 / 각각 512전<br>승률 차이 +'+R.delta[0]+'%p 　(95% 구간 '+interval(R.delta)+'%p)';
+$('versus').innerHTML='순환형 <strong>'+match.wins+'승 / 512전</strong> · '+match.rate[0]+'%<br>95% 구간이 '+interval(match.rate)+'%로 50%를 포함한다.';
+for(const [k,name] of Object.entries({candidate:'학습형 · 순환',mixed:'학습형 · 변주',fixed:'고정 규칙'})){
+ const v=R.scores[k];
+ $('newDuels').innerHTML+=row(name,...v.side.map(w=>w+' / 256'),v.rate[0]+'%',k==='fixed'?'—':R.variation[k]+' / 64');
+}
+$('startRate').textContent='멜버른군은 순환형으로 고정했다. 개전 상태에 변화가 없을 때 국군은 256전 중 '+R.effects.control.wins+'승을 거뒀다. 같은 시작값에서 임무 결과 하나씩만 바꿨다.';
+for(const [k,[name]] of Object.entries(events)){
+ const v=R.effects[k];
+ $('newRoles').innerHTML+=row(name,v.rate+'%',(v.delta[0]>0?'+':'')+v.delta[0]+'%p',interval(v.delta)+'%p',v.decisions+' / 256',v.launched+' / 256');
+}
+for(const [k,v] of Object.entries(R.coverage))$('freq').innerHTML+=row(ops[k],...v.map(x=>x+'%'));
 function menu(btns,choice,fn){btns.forEach((b,i)=>{b.onclick=()=>{btns.forEach(x=>x.setAttribute('aria-pressed',x===b));fn(i)}});btns[choice].click()}
-menu([...document.querySelectorAll('nav button')],0,i=>document.querySelectorAll('section').forEach((p,n)=>p.hidden=n!==i));
+menu([...document.querySelectorAll('nav button')],location.hash==='#rotation'?4:0,i=>document.querySelectorAll('section').forEach((p,n)=>p.hidden=n!==i));
 $('roles').innerHTML=Object.values(events).map(e=>'<button>'+e[0]+'</button>').join('');
 menu([...$('roles').children],0,i=>{
 const k=Object.keys(events)[i],v=D.roles[k];$('event').textContent=events[k][1];
