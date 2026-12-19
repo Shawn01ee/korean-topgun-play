@@ -25208,6 +25208,68 @@ class PixelCanvas {
 }
 
 // =====================================================================
+// WEATHER FX — what the weather does to the view and the sound. Rain streaks across the screen (RainLayer, drawn by the overlay: faster
+// and longer the faster the aircraft goes, falling straight when it hovers), and a thunderstorm has lightning: a flash of the whole
+// screen and a bolt in the sky, then the thunder at the speed of sound ('thunder' on the bus: audio/audio.js), the farther the strike the
+// later and the softer. The numbers come from the environment (Environment: rain, overcast).
+// =====================================================================
+class WeatherFx extends GameSystem {
+  static STORM = 0.95;                  // overcast above which, with rain, there is lightning
+  static GAP = [4, 14];                 // s between one stroke and the next
+  static RANGE = [600, 7000];           // m: how far a stroke can be
+  static LIVE = 0.28;                   // s the bolt stays drawn
+  constructor() { super(); this.next = rnd(2, 6); this.bolt = null; this.pulse = []; }
+  get storm() { return this.on; }
+  update(dt, g) {
+    const e = g.env, play = g.state === 'play'; this.on = !!e && e.rain > 0.5 && e.w.overcast >= WeatherFx.STORM;
+    if (this.bolt && (this.bolt.t += dt) > WeatherFx.LIVE) this.bolt = null;
+    for (const p of this.pulse) if ((p.at -= dt) <= 0 && !p.done) { p.done = true; g.flash = Math.max(g.flash, p.k); }
+    this.pulse = this.pulse.filter(p => !p.done);
+    if (!this.on || !play) return;
+    if ((this.next -= dt) > 0) return;
+    this.next = rnd(...WeatherFx.GAP); this.strike(g);
+  }
+  // a stroke: the flash twice (a second brighter one just after), the bolt where it struck on the screen, the thunder after the distance
+  strike(g) {
+    const R = rnd(...WeatherFx.RANGE), k = clamp(1.1 - R / 8000, 0.35, 1);
+    this.pulse = [{ at: 0, k: 0.55 * k + 0.2 }, { at: 0.14, k: 0.8 * k + 0.2 }];
+    const x = rnd(0.12, 0.88), pts = [[x, 0]]; let cx = x; for (let i = 1; i <= 9; i++) { cx += rnd(-0.035, 0.035); pts.push([cx, i / 9]); }
+    this.bolt = { t: 0, pts, R, k, fork: [rnd(0.25, 0.6), rnd(-0.07, 0.07)] };
+    g.bus.emit('thunder', { delay: R / 343, k });
+  }
+}
+
+// the rain on the screen: streaks flung outward from the centre of the view as the aircraft flies into them; the bolt of a stroke
+class RainLayer {
+  static COLOR = C32('#b9cde2'); static BOLT = C32('#f4f8ff'); static BOLT2 = C32('#9db8ff');
+  static DENSITY = 260;                 // streaks at the full rain on a 640 x 360 screen
+  constructor() { this.drops = []; }
+  draw(pc, s) {
+    const g = s.game, rain = g?.env?.rain || 0, fx = g?.weatherFx, W = pc.w, H = pc.h; if (!g || g.state !== 'play') { this.drops.length = 0; return; }
+    if (rain > 0.04) {
+      const want = Math.round(RainLayer.DENSITY * rain * (W * H) / (640 * 360)), dt = Math.min(s.dt || 0.016, 0.05), V = Math.min(s.jet?.speed || 0, 320), out = clamp(V / 90, 0, 1), cx = W / 2, cy = s.centerY ?? H / 2;
+      while (this.drops.length < want) this.drops.push({ x: rnd(0, W), y: rnd(0, H), r: rnd(0.6, 1.2) });
+      this.drops.length = Math.min(this.drops.length, want);
+      pc.alpha = clamp(0.35 + rain * 0.35, 0, 0.7);
+      for (const d of this.drops) {
+        const rx = d.x - cx, ry = d.y - cy, rl = Math.hypot(rx, ry) || 1, dx = (rx / rl) * out, dy = (ry / rl) * out * 0.8 + (1 - out) * 1.0, dl = Math.hypot(dx, dy) || 1, ux = dx / dl, uy = dy / dl;
+        const len = (2.5 + V * 0.035) * d.r * (0.6 + rl / Math.max(W, H)), v = (70 + V * 1.8) * d.r * (0.4 + rl / Math.max(W, H));
+        pc.line(d.x, d.y, d.x - ux * len, d.y - uy * len, RainLayer.COLOR); d.x += ux * v * dt; d.y += uy * v * dt;
+        if (d.x < -4 || d.x > W + 4 || d.y < -4 || d.y > H + 4) { d.x = (cx + rnd(-0.5, 0.5) * W * (1 - out * 0.8)) ; d.y = out > 0.3 ? cy + rnd(-0.5, 0.5) * H * 0.4 : rnd(-6, 0); }
+      }
+      pc.alpha = 1;
+    }
+    const b = fx?.bolt; if (b) {
+      const f = 1 - b.t / WeatherFx.LIVE, big = b.k > 0.6 ? 2 : 1, top = 0, bottom = (s.centerY ?? H / 2) * 0.96;
+      pc.alpha = clamp(f * 1.6, 0, 1);
+      const P = b.pts.map(([px, py]) => [px * W, top + py * (bottom - top)]);
+      for (let i = 1; i < P.length; i++) for (let k = 0; k < big; k++) pc.line(P[i - 1][0] + k, P[i - 1][1], P[i][0] + k, P[i][1], k ? RainLayer.BOLT2 : RainLayer.BOLT);
+      const m = P[Math.floor(b.fork[0] * (P.length - 1)) + 1] || P.at(-1); let fx2 = m[0], fy = m[1]; for (let i = 0; i < 4; i++) { const nx = fx2 + b.fork[1] * W * 0.5 * (i + 1) / 4 + (i % 2 ? 2 : -2), ny = fy + (bottom - m[1]) / 5; pc.line(fx2, fy, nx, ny, RainLayer.BOLT2); fx2 = nx; fy = ny; }
+      pc.alpha = 1;
+    }
+  }
+}
+// =====================================================================
 // INSTRUMENTS — each one bakes its static face once and draws live readings.
 //     Add a new instrument by subclassing and listing it in CockpitPanel.layout().
 // =====================================================================
@@ -26947,7 +27009,7 @@ class CursorLayer {
 class Overlay {
   constructor(canvas) {
     this.canvas = canvas; this.ctx = canvas.getContext('2d');
-    this.panel = new CockpitPanel(); this.combatHud = new CombatHud(); this.aircraftId = null; this.hud = new Hud(); this.frame = new CanopyFrame(); this.cursor = new CursorLayer(); this.flightText = new FlightText();
+    this.panel = new CockpitPanel(); this.combatHud = new CombatHud(); this.aircraftId = null; this.hud = new Hud(); this.frame = new CanopyFrame(); this.cursor = new CursorLayer(); this.flightText = new FlightText(); this.rain = new RainLayer();
   }
   resize(W, H, PH) {
     this.canvas.width = W; this.canvas.height = H; this.W = W; this.H = H; this.PH = PH;
@@ -26963,6 +27025,7 @@ class Overlay {
       this.flightText.ejection(s.game.ejection);this.ctx.putImageData(this.img,0,0);return;
     }
     this.flightText.update({ ...s, H: this.H });
+    this.rain.draw(pc, s);   // the rain and a storm's bolt, behind the canopy frame and the HUD (combat/weather_fx.js)
     if(this.aircraftId!==s.jet.def.id){this.aircraftId=s.jet.def.id;this.panel=(COCKPIT_PANELS[this.aircraftId]||(()=>new CockpitPanel()))();this.panel.layout(this.W,this.PH);}
     const k = s.cockpit;
     if (k > 0.001) {
@@ -27163,6 +27226,7 @@ class AudioEngine {
     const strike = e => { const now = this.ctx?.currentTime ?? 0; if (now - (this.strikeT || 0) < 0.035) return false; this.strikeT = now; return true; };
     bus.on('gun:hit', e => { if (e.dist < 1500 && strike()) { const k = (e.size || 1) / (1 + e.dist / 150); this._burst(0.08, 2600, 900, 0.22 * k, 'bandpass', e.dist / 343); this._thump(140, 60, 0.09, 0.18 * k, e.dist / 343); } });   // rounds striking metal
     bus.on('gun:impact', e => { if (e.dist < 2500 && strike()) { const k = e.size / (1 + e.dist / 220); this._burst(e.api ? 0.05 : 0.12, e.water ? 1400 : 1900, 300, 0.2 * k, 'bandpass', e.dist / 343); if (!e.api) this._thump(90, 40, 0.16, 0.25 * k, e.dist / 343); } });   // high explosive cracks and thuds; an AP slug just smacks
+    bus.on('thunder', e => this.thunder(e.delay, e.k));   // a storm's stroke: the thunder follows the flash at the speed of sound (combat/weather_fx.js)
     bus.on('missile:armed', () => this.blip(880, 0.05));
     bus.on('missile:empty', () => this.blip(220, 0.08));
   }
@@ -27183,6 +27247,7 @@ class AudioEngine {
     this.ecs = loop(this.noise.white, 'highpass', 4500, 0.4);            // cockpit air-conditioning hiss
     this.missileNoise = loop(this.noise.white, 'bandpass', 2400, 1.5);
     this.buffetNoise = loop(this.noise.brown, 'lowpass', 60, 0.9);       // airframe buffet: a low, structure-borne rumble
+    this.rainHiss = loop(this.noise.white, 'bandpass', 5200, 0.45, this.cabin); this.rainDrum = loop(this.noise.brown, 'lowpass', 700, 0.7, this.cabin);   // rain: the hiss on the skin and a low patter
     this.gun = new GunVoice(ctx, this.master, this.noise.white);
     this.seeker = new SeekerTone(ctx, this.master);
     this.voice = new VoiceWarnings();
@@ -27218,6 +27283,7 @@ class AudioEngine {
     this.buffetNoise.g.gain.setTargetAtTime((jet.buffetG || 0) * (inside ? 1.6 : 0.6) * vol, t, 0.08);
     this.buffetNoise.f.frequency.setTargetAtTime(30 + (jet.buffetHz || 9) * 5, t, 0.2);
     this.missileNoise.g.gain.setTargetAtTime(Math.min(missiles, 4) * 0.008 * sfx, t, 0.1);
+    const rain = s.rain || 0; this.rainHiss.g.gain.setTargetAtTime(rain * (inside ? 0.022 : 0.05) * sfx, t, 0.6); this.rainDrum.g.gain.setTargetAtTime(rain * (inside ? 0.09 : 0.05) * sfx, t, 0.6);
     this.gun.update(t, !!s.firing, s.gunRate || 100, sfx * (inside ? 0.8 : 1));
     this.seeker.update(t, s.seeker || 0, sfx);
     this.musicGain.gain.setTargetAtTime(this.settings?.music ? 0.018 : 0, t, 0.5);
@@ -27256,6 +27322,12 @@ class AudioEngine {
     o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
     g.gain.setValueAtTime(Math.max(0.0002, gain * this.sfx), t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
+  }
+  // thunder: a crack that is only the near strokes', the long low rolling after it, softer and later the farther it struck (k: how near)
+  thunder(delay = 0, k = 0.5) {
+    if (k > 0.7) this._burst(0.22, 3200, 600, 0.5 * k, 'highpass', delay);
+    this._burst(2.6 + 2 * k, 520, 60, 0.5 * k, 'lowpass', delay + 0.05); this._thump(70, 28, 1.6 + k, 0.7 * k, delay + 0.1);
+    this._burst(1.8, 300, 50, 0.3 * k, 'lowpass', delay + 1.1 + 0.8 * (1 - k)); this._thump(48, 24, 1.4, 0.4 * k, delay + 1.4);
   }
   ui() { this.blip(720, 0.045); }
   launch() { this._burst(1.4, 2600, 300, 0.3); this._thump(140, 50, 0.25, 0.2); }
@@ -28474,6 +28546,7 @@ class Game {
     this.scorchBuf = new Float32Array(32); this.foamBuf = new Float32Array(32);
     this.brevity = new BrevityCalls(this); this.systems.push(this.brevity);   // the player's own radio calls (ops/brevity.js)
     this.decks = new ShipDecks(this); this.systems.push(this.decks);   // ships' flight decks as ground for helicopters (ground/ship_decks.js)
+    this.weatherFx = new WeatherFx(); this.systems.push(this.weatherFx);   // lightning in a storm, and its thunder (combat/weather_fx.js)
     bus.on('cmd:center',()=>{this.controls.cursor=[this.W/2,this.centerY];this.keyStick={turn:0,climb:0};if(this.jet.assist&&!this.jet.grounded){this.jet.recover=5;this.combat.message('RECOVERY: WINGS LEVEL');}});
     bus.on('cmd:target', () => {if(this.state==='play')this.combat.cycle();});
     bus.on('cmd:flare', () => {if(this.state==='play')this.combat.flare();});
@@ -28603,7 +28676,7 @@ class Game {
     const c = this.combat, j = this.jet, play = this.state === 'play';
     this.audio.update(j, this.rig.amount('cockpit') > 0.5, this.missiles.flying.length, {
       firing: play && this.controls.cannon && c.ammo > 0 && j.engine, gunRate: j.def.weapons.gunRate,
-      seeker: play && c.target ? c.lock : 0, pullUp: play && j.pullUp && !j.grounded, incoming: play && c.incoming });
+      seeker: play && c.target ? c.lock : 0, pullUp: play && j.pullUp && !j.grounded, incoming: play && c.incoming, rain: play ? this.env.rain : 0 });
   }
 
   _shocks(dt) {
