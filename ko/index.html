@@ -18205,7 +18205,7 @@ class PopUpBattery extends SamBattery {
     const R = this.radar;
     if (!R.alive) { this.drop(); R.on = false; this.hidden = false; this.state = 'DOWN'; return; }
     if (this.hidden) {
-      if ((this.think -= dt) > 0 || this.ammo <= 0) return; this.think = 0.5;
+      if ((this.think -= dt) > 0 || this.ammo <= 0 || this.vehicle.state === 'MOVE') return; this.think = 0.5;   // (a TELAR on the move does not fire: it has to stop)
       const t = net.pick(this.eye, { ...this.S, mez: this.S.mez * PopUpBattery.POP }); if (!t) return;
       this.hidden = false; this.quiet = 0; this.popped++; this.seen = t; this.think = 0.25; R.jet.unseen = false;
       g.bus.emit('sam:popup', { battery: this, target: t, team: R.team });
@@ -23361,38 +23361,79 @@ class FieldExecutor {
   close() { for (const f of [...this.flights, ...this.fleets]) f.write(); for (const f of this.fleets) f.close(); this.flights = []; this.fleets = []; }
 }
 // =====================================================================
-// POP-UP THREATS — in the total war a strike on a site meets a pop-up SAM (ops/popup_sam.js) on its way in: the defending side has
-// one self-propelled missile vehicle waiting a few kilometres short of the site beside the strikers' line of approach, its radar
-// off. The same for both sides: Melbourne's a Buk-M1 TELAR, Seoul's a K-SAM Cheonma. They are not kept between sorties (they move
-// on); knocking one out scores like a battery and does what a battery does for the role being flown (SEAD).
+// POP-UP THREATS — in the total war a strike on a site may meet a pop-up SAM (ops/popup_sam.js) on its way in: a self-propelled missile
+// vehicle waiting short of the site with its radar off. The same for both sides: Melbourne's Buk-M1 TELARs, Seoul's K-SAM Cheonmas.
+// None appears out of nowhere: each sortie a side's vehicles set out from their garrisons (its army's compound, its own SAM sites
+// ashore) and drive to posts in front of its most valuable sites, facing the enemy's main air base; a strike its surveillance has seen
+// sends the nearest one still waiting to a post across that strike's way in, if it can get there on dry ground (ground vehicles do
+// not cross water). It may be too late. Knocking one out scores like a battery and does what a battery does for the role being flown
+// (SEAD); they are not kept between sorties (they move on).
 // =====================================================================
 class PopUpThreats {
   static AHEAD = [5000, 4000, 6000, 3200];   // m short of the site along the way in, tried in turn for open ground on the defender's side
-  static ASIDE = [1000, -1000, 500, -500];   // m to one side of the strikers' line
-  static MAX = 2;                            // waiting or fighting on each side at once
+  static ASIDE = [1000, -1000, 500, -500];   // m to one side of the line
+  static UNITS = 3;                          // a side's vehicles in a sortie (a battery's fire units: game value)
   static LAST = 0.75;                        // a strike further on its way than this has passed where one would wait
+  static STEP = 150;                         // m between samples of a road out: dry all the way
   static EQUIP = { seoul: 'cheonma', melbourne: 'buk' };
-  constructor(field) { Object.assign(this, { field, op: field.op, g: field.g, war: field.war, list: [], met: new WeakSet(), t: 0 }); }
+  constructor(field) { Object.assign(this, { field, op: field.op, g: field.g, war: field.war, list: [], met: new WeakSet(), t: 0, posted: false }); }
   update(dt) {
+    if (!this.posted) { this.posted = true; for (const side of this.field.sides) this.deploy(side); }
     if ((this.t -= dt) > 0) return; this.t = 0.5;
     for (const b of this.list) {
       if (b.popped > (b.told || 0)) { b.told = b.popped; this.popped(b); }
       if (!b.radar.alive && !b.counted) { b.counted = true; this.field.battery(b.side.nation, b, !!b.radar.byPlayer); }
     }
     for (const side of this.field.sides) {
-      if (!side.net || this.list.filter(b => b.side === side && b.radar.alive).length >= PopUpThreats.MAX) continue;
-      const o = this.war.flying(side.foe.id).find(o => o.type === 'strike' && !this.met.has(o) && o.progress < PopUpThreats.LAST && side.nation.up(o.target));
-      if (o) { this.met.add(o); this.place(side, o); }
+      const o = this.war.flying(side.foe.id).find(o => o.type === 'strike' && o.seen > 0 && !this.met.has(o) && o.progress < PopUpThreats.LAST && side.nation.up(o.target));
+      if (o) { this.met.add(o); this.respond(side, o); }
     }
   }
-  // where it waits: short of the site toward where the strike comes from, a little to one side, on open ground of its own side
-  place(side, o) {
-    const w = this.g.world, [gx, gz] = StaffExecutor.goal(this.war, o), [fx, fz] = StaffExecutor.from(this.war, o), d = Math.hypot(fx - gx, fz - gz) || 1, u = [(fx - gx) / d, (fz - gz) / d], own = Math.sign(gx - w.median);
+  team(side) { return side.id === 'seoul' ? 'friendly' : 'enemy'; }
+  // where its vehicles are kept: its army's compound and its own SAM sites ashore, [x, z]
+  garrisons(side) {
+    const out = side.nation.sites.filter(s => s.kind === 'army' && side.nation.up(s.id)).map(s => [s.at[0], s.at[1]]);
+    for (const b of side.net?.batteries || []) if (!b.mobile && !b.picket && b.radar.alive) out.push([b.radar.p[0], b.radar.p[2]]);
+    return out;
+  }
+  dry(a, b) { const w = this.g.world, n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / PopUpThreats.STEP)); for (let i = 0; i <= n; i++) if (w.isWater(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)) return false; return true; }
+  // the posts short of site (gx, gz) toward `from`, a little to one side, on open ground of its own side: the best first
+  posts(side, [gx, gz], [fx, fz]) {
+    const w = this.g.world, d = Math.hypot(fx - gx, fz - gz) || 1, u = [(fx - gx) / d, (fz - gz) / d], own = Math.sign(gx - w.median), out = [];
     for (const a of PopUpThreats.AHEAD) for (const s of PopUpThreats.ASIDE) {
       const x = gx + u[0] * a - u[1] * s, z = gz + u[1] * a + u[0] * s; if (w.isWater(x, z) || Math.sign(x - w.median) !== own) continue;
-      const at = this.op.spot([x, z], false, 20); if (w.isWater(at[0], at[1]) || Math.sign(at[0] - w.median) !== own) continue;
-      const v = this.g.ground.place(side.id === 'seoul' ? 'friendly' : 'enemy', 'tel', at, Math.atan2(u[0], -u[1]), 'DEFEND', true, PopUpThreats.EQUIP[side.id]); if (!v) continue;
-      v.holdsPost = true; const b = new PopUpBattery(side.net, v); Object.assign(b, { side, o }); side.net.elements.push(b); this.list.push(b);
+      const at = this.op.spot([x, z], false, 20); if (!w.isWater(at[0], at[1]) && Math.sign(at[0] - w.median) === own) out.push(at);
+    }
+    return out;
+  }
+  // the sortie begins: out of the garrisons to posts in front of the most valuable sites, facing the enemy's main air base
+  deploy(side) {
+    const G = side.net ? this.garrisons(side) : []; if (!G.length) return;
+    const base = (side.foe.nation.mainBase || side.foe.nation.field).at, sites = side.nation.standing.slice().sort((a, b) => b.value - a.value);
+    let n = 0;
+    for (const s of sites) {
+      if (n >= PopUpThreats.UNITS) break;
+      for (const at of this.posts(side, s.at, base)) {
+        const from = G.filter(q => this.dry(q, at)).sort((a, b) => Math.hypot(a[0] - at[0], a[1] - at[1]) - Math.hypot(b[0] - at[0], b[1] - at[1]))[0];
+        if (from && this.set(side, from, at, s.id)) { n++; break; }
+      }
+    }
+  }
+  // a vehicle out of its garrison (from), on its way to its post (to)
+  set(side, from, to, guard) {
+    const w = this.g.world, start = this.op.spot(from, false, 40); if (w.isWater(start[0], start[1]) || !this.dry(start, to)) return null;
+    const v = this.g.ground.place(this.team(side), 'tel', start, Math.atan2(to[0] - start[0], -(to[1] - start[1])), 'DEFEND', true, PopUpThreats.EQUIP[side.id]); if (!v) return null;
+    Object.assign(v, { holdsPost: true, route: [to], leg: 0, arrived: false });
+    const b = new PopUpBattery(side.net, v); Object.assign(b, { side, guard, o: null, garrison: start.slice() }); side.net.elements.push(b); this.list.push(b);
+    return b;
+  }
+  // a strike seen coming: the nearest vehicle still waiting drives to a post across its way in, if dry ground leads there
+  respond(side, o) {
+    const goal = StaffExecutor.goal(this.war, o), from = StaffExecutor.from(this.war, o), free = this.list.filter(b => b.side === side && b.radar.alive && b.hidden && !b.o);
+    for (const at of this.posts(side, goal, from)) {
+      const b = free.filter(q => this.dry([q.vehicle.p[0], q.vehicle.p[2]], at)).sort((p, q) => Math.hypot(p.vehicle.p[0] - at[0], p.vehicle.p[2] - at[1]) - Math.hypot(q.vehicle.p[0] - at[0], q.vehicle.p[2] - at[1]))[0];
+      if (!b) continue;
+      Object.assign(b.vehicle, { route: [at], leg: 0, arrived: false }); Object.assign(b, { o, guard: o.target });
       return b;
     }
     return null;
@@ -23401,7 +23442,7 @@ class PopUpThreats {
   popped(b) {
     if (b.side.id !== 'melbourne') return;
     const p = this.g.jet.p, q = b.radar.p, km = Math.max(1, Math.round(flatDist(p, q) / 1000)); if (km > 30) return;
-    this.op.say('watch', `${RADIO_CAST.player.call}, WATCHTOWER. Pop-up ${b.spec.label} near ${b.o.target}, bearing ${bearingDeg(p, q)}, ${km} kilometres.`);
+    this.op.say('watch', `${RADIO_CAST.player.call}, WATCHTOWER. Pop-up ${b.spec.label} near ${b.guard}, bearing ${bearingDeg(p, q)}, ${km} kilometres.`);
   }
 }
 // =====================================================================
@@ -27783,7 +27824,42 @@ class ApronArt {
       rect(x-1,186,3,2,'#bc715f');rect(x,186,1,1,'#fff2b5');
       if(i%4===1){rect(x-1,189,2,4,'#ffbf8470');rect(x-2,194,4,1,'#ffb87588');}
     }
+    ApronArt.flightLine(c, W, rect, tx);
     return canvas;
+  }
+  // The flight line at dusk, kept to where the turntable's aircraft and the menus leave the apron open (the far apron, the right
+  // edge, the near concrete): floodlights and their pools of light, fighters parked at the hangar doors with crew at them, a fuel truck
+  // and a tow tractor nearer by with their beacons, cones. Silhouettes against the sunset, lit warm on the side toward the sun.
+  static flightLine(c, W, rect, tx) {
+    const sun = W * .786, dark = '#232741', mid = '#30324d', rim = '#e8936f', glass = '#8fa3c8', shade = '#141a2f', tyre = '#121528', amber = '#ffb347';
+    const pool = (x, y, rx, ry, a) => { const g = c.createRadialGradient(x, y, 1, x, y, rx); g.addColorStop(0, `rgba(255,190,120,${a})`); g.addColorStop(1, 'rgba(255,170,110,0)'); c.save(); c.translate(x, y); c.scale(1, ry / rx); c.translate(-x, -y); c.fillStyle = g; c.fillRect(x - rx, y - rx, rx * 2, rx * 2); c.restore(); };
+    // a sprite: [x, y, w, h, colour] in units of s pixels from (x0, y0), mirrored when f is -1
+    const sprite = (x0, y0, s, f, parts) => { for (const [x, y, w, h, col] of parts) rect(f > 0 ? x0 + x * s : x0 - (x + w) * s, y0 + y * s, w * s, h * s, col); };
+    // a fighter parked nose-on: shadow, wings (the sunward half lighter), stabilisers, fuselage with its lit edge, fin, canopy, gear, chocks
+    const JET = [[-9, 3, 18, 1, shade], [-8, 0, 16, 1, dark], [0, 0, 8, .5, mid], [-4, -1, 8, 1, dark], [-1, -2, 2, 5, mid], [.5, -2, .5, 5, rim], [-.5, -6, 1, 4, dark], [0, -6, .5, .5, rim], [-.5, -1, 1, .5, glass], [-3, 1, .5, 2, '#5a5a74'], [3, 1, .5, 2, '#5a5a74'], [0, 2, .5, 1, '#5a5a74'], [-3.5, 3, 1, .5, '#e98a3c'], [3, 3, 1, .5, '#e98a3c']];
+    // a fuel truck facing left: shadow, tank with its ribs and rim light, cab with its window, wheels, the beacon
+    const TRUCK = [[-15, 6, 31, 2, shade], [-6, -4, 22, 8, mid], [-6, -4, 22, 1, rim], [-6, 3, 22, 1, '#1d2036'], [-2, -3, 1, 6, '#3c3b58'], [4, -3, 1, 6, '#3c3b58'], [10, -3, 1, 6, '#3c3b58'],
+      [-15, -2, 8, 6, dark], [-14, -1, 3, 2, glass], [-15, -2, 8, 1, rim], [-13, -3, 2, 1, amber], [-11, 4, 3, 3, tyre], [-4, 4, 3, 3, tyre], [5, 4, 3, 3, tyre], [12, 4, 3, 3, tyre]];
+    const TUG = [[-7, 3, 15, 1, shade], [-6, -2, 13, 5, dark], [-6, -2, 13, 1, rim], [1, -5, 5, 3, mid], [2, -4, 3, 1, glass], [-5, 2, 3, 2, tyre], [3, 2, 3, 2, tyre], [-2, -3, 1, 1, amber]];
+    const CREW = vest => [[-1, 0, 4, 1, shade], [0, -4, 1, 1, '#3a3550'], [-.5, -3, 2, 2, vest], [0, -1, .5, 1, '#252640'], [.5, -1, .5, 1, '#252640']];
+    const WANDS = [[1.5, -3.5, .5, 1.5, '#ff9a4a'], [1.5, -4, .5, .5, '#ffd38a'], [-1, -3.5, .5, 1.5, '#ff9a4a'], [-1, -4, .5, .5, '#ffd38a']];
+    const CONE = [[0, -2, 1, 2, '#ef7f3c'], [-1, 0, 3, 1, '#c55f33']];
+    // floodlight masts: a thin mast, a bank of lamps, a pool of warm light on the concrete
+    for (const [x, top, y] of [[W * .585, 138, 205], [W * .935, 132, 230], [W * .2, 140, 205]]) {
+      pool(x, y, 52, 11, .2);
+      rect(x, top, 1, 188 - top, '#2b2c46'); rect(x + (x < sun ? 1 : -1), top + 3, 1, 185 - top, '#5b4461');
+      rect(x - 3, top - 2, 7, 3, '#2b2c46'); for (let i = -2; i <= 2; i += 2) rect(x + i, top - 1, 1, 1, '#fff1bd');
+    }
+    // fighters at the doors of the hangars (tx - 56, tx + 19, 87 % and 96 % across), crew and cones at some of them
+    for (const [x, crew] of [[tx - 35, true], [tx + 40, false], [W * .87 + 21, true], [W * .96 + 21, false]]) {
+      const X = Math.round(x); if (X > W - 10) continue; const f = X < sun ? 1 : -1;
+      sprite(X, 192, 1, f, JET);
+      if (crew) { sprite(X + 12, 195, 1, 1, CREW('#d9de6a')); sprite(X - 13, 195, 1, 1, CREW('#e8a84e')); sprite(X + 16, 196, 1, 1, CONE); }
+    }
+    // nearer by, where the apron is open: the fuel truck at the right edge with its marshaller, the tow tractor and cones below
+    sprite(Math.round(W * .955), 236, 2, 1, TRUCK); sprite(Math.round(W * .9), 248, 2, 1, [...CREW('#d9de6a'), ...WANDS]);
+    sprite(Math.round(W * .895), 296, 3, 1, TUG); sprite(Math.round(W * .955), 300, 3, 1, CREW('#e8a84e'));
+    for (const [x, y, s] of [[W * .83, 282, 2], [W * .985, 268, 2], [W * .45, 204, 1], [W * .25, 201, 1]]) sprite(Math.round(x), y, s, 1, CONE);
   }
 }
 // Original block lettering and 16-unit pictograms. SVG keeps the menu crisp at Retina scale and offline.
