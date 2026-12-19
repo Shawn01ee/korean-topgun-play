@@ -1,0 +1,1250 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>Dusk Patrol · 전면전 AI 비교</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1090px;padding:35px 40px 60px;background:#0d1621;color:#edf3fb;font:16px/1.6 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all}
+header,footer,nav,.split,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header,footer,small,.dim,details{font-size:14px;color:#acbdcf}header{font:bold 13px ui-monospace,monospace;letter-spacing:.09em}a{color:#9ad9ed}h1{font-size:32px;letter-spacing:-.04em;margin:16px 0 4px}h2{font-size:22px;margin:25px 0 6px}h3{font-size:17px;margin:0}p{margin:6px 0 15px}nav{justify-content:start;gap:6px;border-bottom:1px solid #374655;margin:22px 0 18px}button{font:inherit;cursor:pointer;background:#1d2b3c;color:#d6e5f1;padding:8px 16px;border:0;border-radius:5px}button:hover{background:#2b4355}nav button{background:none;border-radius:0;border-bottom:3px solid transparent}button[aria-pressed=true]{background:#ffca87;color:#171c24}nav button[aria-pressed=true]{color:#ffca87;background:none;border-color:#ffca87}.orange,b{color:#ffcb86}strong,.blue{color:#88dcff}.pair{display:grid;grid-template-columns:1fr 1fr;gap:22px}.card{padding:17px 20px;border-radius:6px;background:#182737;margin:9px 0 16px}.card p{margin:4px 0 0}.measure{display:grid;grid-template-columns:156px auto 87px;align-items:center;gap:14px;padding:9px 0}.bar{height:13px;background:#2b3d50;position:relative;border-radius:3px;overflow:hidden}.bar:after{content:'';position:absolute;left:50%;top:0;height:100%;border-left:1px dashed #fff8}.bar i{display:block;height:100%;background:#80d4ee}.measure em{text-align:right;font:bold 19px ui-monospace,monospace}table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px solid #2c3d4e;padding:9px 6px;text-align:right}td:first-child,th:first-child{text-align:left}th{color:#9fb3c9;font-weight:500}tr:last-child td{border-bottom:none}.actions{justify-content:flex-start;gap:7px}.actions button{font-size:15px}summary{cursor:pointer;color:#a4deed;margin:18px 0 10px}footer{margin-top:23px;padding-top:14px;border-top:1px solid #304157}.tag{display:inline-block;background:#25354a;color:#beccda;font-size:14px;border-radius:4px;padding:4px 10px;margin:4px 4px 4px 0}.tag.diff{color:#ffca87;background:#44362e}.sample{margin-top:5px}.sample div{margin:8px 0}.small{font-size:14px}button:focus-visible{outline:2px solid white}
+</style>
+<header><span>DUSK PATROL　 /　 COMMAND LAB</span><span>전면전　·　PC　·　2026.12.19</span></header>
+<h1>어떤 선택이 전쟁의 결과를 바꿀까?</h1>
+<p class="dim">게임의 출격 사이 확률 모형에서 측정한 결과다. 지휘 속도와 공중전 확률 계수는 양측 모두 1로 통일했다.</p>
+<nav><button>AI 대결</button><button>작전 10종</button><button>공군 임무 8종</button><button>검증 방법</button></nav>
+<section><div class="pair"><div><h2>기존 AI와 대결한 승률</h2><p class="dim">조건마다 256개 시작값으로 진영을 교대해 512전</p><div id="bars"></div>
+<small>세로선은 50%다. 양쪽 모두 기존 AI를 쓴 256전에서 국군이 153승, 멜버른군이 103승이었다. 조건 계수를 맞춰도 기지 배치와 개전 상황은 서로 다르다.</small></div>
+<div><h2>변주형과 고정 규칙의 맞대결</h2><div class="card"><h3><strong>변주형 207승</strong>　/　<b>고정 규칙 305승</b></h3><p>변주형의 승률은 40.4%였다. 고정 규칙은 전쟁 내내 대함 공격의 신규 명령을 미뤘다. 이 게임에서 특정 선택을 반복하는 편이 유리할 수 있다.</p></div>
+<p>변주형이 멜버른군을 맡았을 때 기존 AI 상대 승률은 <strong>44.5%</strong>였다. 국군을 맡았을 때는 <strong>68.8%</strong>였다. 진영을 합친 숫자만으로 플레이어가 체감할 난이도를 예측하기 어렵다.</p></div></div>
+<h2>얼마나 다양한 결정을 내렸나?</h2>
+<table><thead><tr><th>방식</th><th>국군을 맡은 승수</th><th>멜버른군을 맡은 승수</th><th>첫 30분 조합 수</th><th>합산 승률의 95% 구간</th></tr></thead><tbody id="duels"></tbody></table>
+<p class="dim">조합 수는 멜버른군의 첫 세 번의 보류 결정을 순서대로 묶어 센 값이다. 전장에서 실제 본 편대 수와는 다르다. 무작위 방식은 가장 다양한 조합을 냈지만 승률이 가장 낮았다.</p></section>
+<section hidden><h2>한 가지 작전만 끝까지 중단하면</h2>
+<p>같은 시작값에서 한쪽만 해당 신규 명령을 막고, 진영을 바꿔 다시 돌렸다. 각 행은 <b>작전을 중단한 쪽의 승률</b>이다. 개전 당시 출발한 임무와 다른 작전은 유지했다.</p>
+<table><thead><tr><th>작전</th><th>관련 분야</th><th>중단한 쪽의 승수</th><th>승률</th><th>95% 구간</th></tr></thead><tbody id="tasks"></tbody></table>
+<div class="card">공중보급은 물자와 예비기를 함께 옮긴다. 이 기능을 끈 진영은 이 표본에서 한 번도 이기지 못했다. 반면 대함 공격을 멈추면 다른 작전에 전력을 쓸 수 있다. 자원 경쟁이 실제 원인인지 확인하려면 비용과 임무 효과를 따로 바꾼 시험이 필요하다.</div>
+<small>128쌍씩 비교했다. 여기서의 중단은 학습형의 10분 보류보다 강하다. 특정 플레이어 임무의 성공 확률로 해석할 수 없다.</small></section>
+<section hidden><h2>첫 임무 결과가 달랐다면</h2><p>선택한 임무의 결과를 게임 시작 시점에 가정하고 이후 전쟁을 다시 돌렸다. 매번 국군은 기존 AI가 지휘한다. 임무 난이도, 플레이어 생존, 소요 시간과 기회비용은 반영하지 않았다.</p>
+<div class="actions" id="roles"></div><div class="card" id="event"></div>
+<table><thead><tr><th>멜버른군 지휘 방식</th><th>기준 국군 승률</th><th>변경 후 국군 승률</th><th>변화</th><th>차이의 95% 구간</th></tr></thead><tbody id="impact"></tbody></table>
+<p class="dim">각 조건 256회. 구간에 0이 포함되면 변화 방향을 단정하기 어렵다. 가정한 결과의 규모가 서로 달라 임무 순위를 정하기에는 부적절하다.</p>
+<h2>같은 시작값에서 멜버른군이 바꾼 결정</h2><p id="respond"></p><div class="split"><small id="seed"></small><button id="next">다른 사례 보기　→</button></div><div class="sample" id="example"></div>
+<small>결정과 실제 명령이 모두 달라진 사례만 뽑았다. 위 두 줄은 10분 단위로 미룬 작전, 아래 두 줄은 첫 20분 중 발령한 최대 7개 명령이다. 전황과 난수 소비가 함께 달라질 수 있어 변화 전체를 학습의 효과로 볼 수 없다.</small></section>
+<section hidden><h2>피처 22개와 작전별 모델 10개</h2><p>시간, 보급, 가용 기종별 수량, 예비기, 누적 손실, 기지 상태, 확인한 정보, 비행 중인 편대, 대기 명령, 관측된 위협과 함대, 교전 중인 거점, 양 전선 상태, 생산·지휘 상태를 입력했다. 적의 숨겨진 전력과 플레이어의 메뉴 선택은 입력하지 않았다.</p>
+<p>기존 AI끼리 진행한 전쟁 180개를 통째로 분리했다. 144개 전쟁의 전황 3,140건으로 학습하고, 나머지 36개 전쟁의 794건으로 검증했다. 동일 전황에서 작전 하나를 10분 미룬 뒤 정상으로 복귀시켜, 20분 뒤 또는 조기 종전 시점의 양측 전력 점수 차이를 기준과 비교했다. 작전마다 회귀 트리 24개를 학습했다.</p>
+<p>실험판에서는 10분마다 새 명령을 한 종류까지 보류한다. 방어초계, 긴급 공수 증원, 공중보급은 보류 대상에서 제외했다. 최고 예측 이득이 0.15점 이하면 기존 규칙대로 진행한다. 변주형은 최고점과 0.9점 이내인 양의 후보 중 기준을 넘는 항목을 무작위로 선택한다. 개전 편대와 진행 중인 임무는 유지한다.</p>
+<h2>단기 예측의 한계</h2><p>검증 오차가 작전별 평균값으로 예측했을 때와 비슷하다. 전쟁의 최종 승리와 20분 전력 차이는 다른 지표다. 이번 실험으로 전술 전반을 학습했다고 볼 수는 없다.</p>
+<table><thead><tr><th>작전</th><th>평균 예측 오차 RMSE</th><th>학습형 오차 RMSE</th></tr></thead><tbody id="fit"></tbody></table>
+<p class="dim">각 비교에 동일한 초기값을 썼다. 95% 구간은 시작값 단위의 짝별 결과에 정규 근사를 적용한 참고치이며 다중 비교 보정은 하지 않았다. 전패·전승은 표본만으로 범위를 확정할 수 없어 구간을 표시하지 않았다. 전면전은 2초 단위로 종전까지 계산했다. 첫 3D 출격과 저장·재접속은 별도 브라우저로 확인했다.</p></section>
+<footer><span id="version"></span><span>PC 실험판　·　전면전 → 멜버른군 지휘 AI</span></footer>
+<script>
+const D={
+  "build": "17a7366844a2d8e50266d63503e266017133769a609604201528f592aeed541d",
+  "baseline": 153,
+  "policy": {
+    "fixed": {
+      "wins": 321,
+      "side": [
+        179,
+        142
+      ],
+      "n": 512,
+      "rate": [
+        62.7,
+        58.6,
+        66.8
+      ],
+      "distinct": 1,
+      "choices": 1
+    },
+    "random": {
+      "wins": 213,
+      "side": [
+        128,
+        85
+      ],
+      "n": 512,
+      "rate": [
+        41.6,
+        37.4,
+        45.8
+      ],
+      "distinct": 185,
+      "choices": 7
+    },
+    "ml": {
+      "wins": 268,
+      "side": [
+        162,
+        106
+      ],
+      "n": 512,
+      "rate": [
+        52.3,
+        48.2,
+        56.5
+      ],
+      "distinct": 37,
+      "choices": 7
+    },
+    "mixed": {
+      "wins": 290,
+      "side": [
+        176,
+        114
+      ],
+      "n": 512,
+      "rate": [
+        56.6,
+        52.3,
+        60.9
+      ],
+      "distinct": 70,
+      "choices": 7
+    }
+  },
+  "direct": {
+    "wins": 207,
+    "side": [
+      124,
+      83
+    ],
+    "n": 512,
+    "rate": [
+      40.4,
+      36.2,
+      44.6
+    ]
+  },
+  "effects": {
+    "guard": {
+      "wins": 158,
+      "side": [
+        89,
+        69
+      ],
+      "n": 256,
+      "rate": [
+        61.7,
+        56.1,
+        67.3
+      ]
+    },
+    "airdrop": {
+      "wins": 144,
+      "side": [
+        92,
+        52
+      ],
+      "n": 256,
+      "rate": [
+        56.2,
+        52.5,
+        60.0
+      ]
+    },
+    "shipstrike": {
+      "wins": 166,
+      "side": [
+        89,
+        77
+      ],
+      "n": 256,
+      "rate": [
+        64.8,
+        59.3,
+        70.4
+      ]
+    },
+    "supply": {
+      "wins": 0,
+      "side": [
+        0,
+        0
+      ],
+      "n": 256,
+      "rate": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "recon": {
+      "wins": 114,
+      "side": [
+        67,
+        47
+      ],
+      "n": 256,
+      "rate": [
+        44.5,
+        38.6,
+        50.5
+      ]
+    },
+    "assault": {
+      "wins": 148,
+      "side": [
+        84,
+        64
+      ],
+      "n": 256,
+      "rate": [
+        57.8,
+        51.5,
+        64.1
+      ]
+    },
+    "landing": {
+      "wins": 104,
+      "side": [
+        55,
+        49
+      ],
+      "n": 256,
+      "rate": [
+        40.6,
+        35.7,
+        45.6
+      ]
+    },
+    "heliborne": {
+      "wins": 145,
+      "side": [
+        84,
+        61
+      ],
+      "n": 256,
+      "rate": [
+        56.6,
+        51.2,
+        62.1
+      ]
+    },
+    "strike": {
+      "wins": 5,
+      "side": [
+        5,
+        0
+      ],
+      "n": 256,
+      "rate": [
+        2.0,
+        0.3,
+        3.6
+      ]
+    },
+    "sweep": {
+      "wins": 113,
+      "side": [
+        67,
+        46
+      ],
+      "n": 256,
+      "rate": [
+        44.1,
+        38.3,
+        50.0
+      ]
+    }
+  },
+  "roles": {
+    "control": {
+      "base": {
+        "wins": 153,
+        "rate": 59.8,
+        "delta": [
+          0,
+          0.0,
+          0.0
+        ],
+        "applied": 0
+      },
+      "mixed": {
+        "wins": 142,
+        "rate": 55.5,
+        "delta": [
+          0,
+          0.0,
+          0.0
+        ],
+        "applied": 0
+      },
+      "changed": 0,
+      "examples": []
+    },
+    "cap": {
+      "base": {
+        "wins": 171,
+        "rate": 66.8,
+        "delta": [
+          7.0,
+          -1.3,
+          15.4
+        ],
+        "applied": 256
+      },
+      "mixed": {
+        "wins": 146,
+        "rate": 57.0,
+        "delta": [
+          1.6,
+          -7.7,
+          10.8
+        ],
+        "applied": 256
+      },
+      "changed": 198,
+      "examples": [
+        [
+          40000,
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "supply",
+            "strike",
+            "sweep"
+          ],
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "sweep",
+            "sweep",
+            "supply",
+            "recon"
+          ],
+          [
+            "assault",
+            "heliborne"
+          ],
+          [
+            "assault",
+            "recon"
+          ]
+        ],
+        [
+          40001,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "recon",
+            "guard",
+            "supply"
+          ],
+          [
+            "supply",
+            "strike",
+            "guard",
+            "sweep",
+            "supply",
+            "strike",
+            "assault"
+          ],
+          [
+            "shipstrike",
+            "assault"
+          ],
+          [
+            "shipstrike",
+            "shipstrike"
+          ]
+        ],
+        [
+          40002,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "sweep",
+            "supply",
+            "sweep",
+            "guard"
+          ],
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "strike",
+            "assault",
+            "guard"
+          ],
+          [
+            "shipstrike",
+            "recon"
+          ],
+          [
+            "shipstrike",
+            "shipstrike"
+          ]
+        ]
+      ]
+    },
+    "intercept": {
+      "base": {
+        "wins": 186,
+        "rate": 72.7,
+        "delta": [
+          12.9,
+          4.7,
+          21.0
+        ],
+        "applied": 256
+      },
+      "mixed": {
+        "wins": 158,
+        "rate": 61.7,
+        "delta": [
+          6.2,
+          -1.9,
+          14.4
+        ],
+        "applied": 256
+      },
+      "changed": 198,
+      "examples": [
+        [
+          40000,
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "supply",
+            "strike",
+            "sweep"
+          ],
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "supply",
+            "strike",
+            "sweep"
+          ],
+          [
+            "assault",
+            "heliborne"
+          ],
+          [
+            "assault",
+            "sweep"
+          ]
+        ],
+        [
+          40001,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "recon",
+            "guard",
+            "supply"
+          ],
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "strike",
+            "assault",
+            "guard"
+          ],
+          [
+            "shipstrike",
+            "assault"
+          ],
+          [
+            "shipstrike",
+            "shipstrike"
+          ]
+        ],
+        [
+          40003,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "recon",
+            "assault",
+            "strike"
+          ],
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "recon",
+            "assault",
+            "strike"
+          ],
+          [
+            "shipstrike",
+            "recon"
+          ],
+          [
+            "shipstrike",
+            "heliborne"
+          ]
+        ]
+      ]
+    },
+    "escort": {
+      "base": {
+        "wins": 160,
+        "rate": 62.5,
+        "delta": [
+          2.7,
+          -3.3,
+          8.8
+        ],
+        "applied": 179
+      },
+      "mixed": {
+        "wins": 150,
+        "rate": 58.6,
+        "delta": [
+          3.1,
+          -3.2,
+          9.4
+        ],
+        "applied": 190
+      },
+      "changed": 109,
+      "examples": [
+        [
+          40008,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "sweep",
+            "supply",
+            "recon",
+            "strike"
+          ],
+          [
+            "supply",
+            "strike",
+            "guard",
+            "sweep",
+            "supply",
+            "strike",
+            "assault"
+          ],
+          [
+            "shipstrike",
+            "heliborne"
+          ],
+          [
+            "shipstrike",
+            "sweep"
+          ]
+        ],
+        [
+          40013,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "recon",
+            "sweep",
+            "guard"
+          ],
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "sweep",
+            "guard",
+            "sweep"
+          ],
+          [
+            "shipstrike",
+            "heliborne"
+          ],
+          [
+            "shipstrike",
+            "assault"
+          ]
+        ],
+        [
+          40014,
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "sweep",
+            "supply",
+            "strike"
+          ],
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "sweep",
+            "supply",
+            "strike"
+          ],
+          [
+            "assault",
+            "shipstrike"
+          ],
+          [
+            "assault",
+            "heliborne"
+          ]
+        ]
+      ]
+    },
+    "sead": {
+      "base": {
+        "wins": 154,
+        "rate": 60.2,
+        "delta": [
+          0.4,
+          -0.4,
+          1.2
+        ],
+        "applied": 256
+      },
+      "mixed": {
+        "wins": 141,
+        "rate": 55.1,
+        "delta": [
+          -0.4,
+          -2.4,
+          1.6
+        ],
+        "applied": 256
+      },
+      "changed": 19,
+      "examples": [
+        [
+          40017,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "sweep",
+            "supply",
+            "recon",
+            "strike"
+          ],
+          [
+            "supply",
+            "strike",
+            "guard",
+            "sweep",
+            "supply",
+            "recon",
+            "strike"
+          ],
+          [
+            "shipstrike",
+            "heliborne"
+          ],
+          [
+            "shipstrike",
+            "sweep"
+          ]
+        ],
+        [
+          40038,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "sweep",
+            "guard",
+            "supply",
+            "recon"
+          ],
+          [
+            "supply",
+            "strike",
+            "guard",
+            "sweep",
+            "guard",
+            "supply",
+            "recon"
+          ],
+          [
+            "shipstrike",
+            "shipstrike"
+          ],
+          [
+            "shipstrike",
+            "recon"
+          ]
+        ],
+        [
+          40041,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "strike",
+            "sweep",
+            "assault"
+          ],
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "strike",
+            "sweep",
+            "assault"
+          ],
+          [
+            "shipstrike",
+            "shipstrike"
+          ],
+          [
+            "shipstrike",
+            "recon"
+          ]
+        ]
+      ]
+    },
+    "strike": {
+      "base": {
+        "wins": 172,
+        "rate": 67.2,
+        "delta": [
+          7.4,
+          -1.2,
+          16.1
+        ],
+        "applied": 256
+      },
+      "mixed": {
+        "wins": 154,
+        "rate": 60.2,
+        "delta": [
+          4.7,
+          -4.0,
+          13.4
+        ],
+        "applied": 256
+      },
+      "changed": 249,
+      "examples": [
+        [
+          40000,
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "supply",
+            "strike",
+            "sweep"
+          ],
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "assault",
+            "recon",
+            "strike"
+          ],
+          [
+            "assault",
+            "heliborne"
+          ],
+          [
+            "shipstrike",
+            "assault"
+          ]
+        ],
+        [
+          40001,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "recon",
+            "guard",
+            "supply"
+          ],
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "supply",
+            "recon",
+            "strike"
+          ],
+          [
+            "shipstrike",
+            "assault"
+          ],
+          [
+            "heliborne",
+            "assault"
+          ]
+        ],
+        [
+          40002,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "sweep",
+            "supply",
+            "sweep",
+            "guard"
+          ],
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "supply",
+            "sweep",
+            "recon"
+          ],
+          [
+            "shipstrike",
+            "recon"
+          ],
+          [
+            "assault",
+            "heliborne"
+          ]
+        ]
+      ]
+    },
+    "antiship": {
+      "base": {
+        "wins": 165,
+        "rate": 64.5,
+        "delta": [
+          4.7,
+          -1.6,
+          11.0
+        ],
+        "applied": 256
+      },
+      "mixed": {
+        "wins": 160,
+        "rate": 62.5,
+        "delta": [
+          7.0,
+          -1.4,
+          15.5
+        ],
+        "applied": 256
+      },
+      "changed": 256,
+      "examples": [
+        [
+          40000,
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "supply",
+            "strike",
+            "sweep"
+          ],
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "strike",
+            "assault",
+            "sweep"
+          ],
+          [
+            "assault",
+            "heliborne"
+          ],
+          [
+            "shipstrike",
+            "assault"
+          ]
+        ],
+        [
+          40001,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "recon",
+            "guard",
+            "supply"
+          ],
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "supply",
+            "strike",
+            "sweep"
+          ],
+          [
+            "shipstrike",
+            "assault"
+          ],
+          [
+            "assault",
+            "sweep"
+          ]
+        ],
+        [
+          40002,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "sweep",
+            "supply",
+            "sweep",
+            "guard"
+          ],
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "sweep",
+            "supply",
+            "recon"
+          ],
+          [
+            "shipstrike",
+            "recon"
+          ],
+          [
+            "assault",
+            "recon"
+          ]
+        ]
+      ]
+    },
+    "cas": {
+      "base": {
+        "wins": 155,
+        "rate": 60.5,
+        "delta": [
+          0.8,
+          -1.9,
+          3.4
+        ],
+        "applied": 256
+      },
+      "mixed": {
+        "wins": 143,
+        "rate": 55.9,
+        "delta": [
+          0.4,
+          -7.6,
+          8.4
+        ],
+        "applied": 256
+      },
+      "changed": 226,
+      "examples": [
+        [
+          40000,
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "supply",
+            "strike",
+            "sweep"
+          ],
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "strike",
+            "assault",
+            "sweep"
+          ],
+          [
+            "assault",
+            "heliborne"
+          ],
+          [
+            "shipstrike",
+            "assault"
+          ]
+        ],
+        [
+          40001,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "recon",
+            "guard",
+            "supply"
+          ],
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "supply",
+            "strike",
+            "sweep"
+          ],
+          [
+            "shipstrike",
+            "assault"
+          ],
+          [
+            "recon",
+            "assault"
+          ]
+        ],
+        [
+          40002,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "sweep",
+            "supply",
+            "sweep",
+            "guard"
+          ],
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "sweep",
+            "supply",
+            "recon"
+          ],
+          [
+            "shipstrike",
+            "recon"
+          ],
+          [
+            "assault",
+            "recon"
+          ]
+        ]
+      ]
+    },
+    "airassault": {
+      "base": {
+        "wins": 141,
+        "rate": 55.1,
+        "delta": [
+          -4.7,
+          -13.2,
+          3.8
+        ],
+        "applied": 256
+      },
+      "mixed": {
+        "wins": 134,
+        "rate": 52.3,
+        "delta": [
+          -3.1,
+          -12.1,
+          5.8
+        ],
+        "applied": 256
+      },
+      "changed": 256,
+      "examples": [
+        [
+          40000,
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "supply",
+            "strike",
+            "sweep"
+          ],
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "recon",
+            "assault",
+            "strike"
+          ],
+          [
+            "assault",
+            "heliborne"
+          ],
+          [
+            "shipstrike",
+            "landing"
+          ]
+        ],
+        [
+          40001,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "supply",
+            "recon",
+            "guard",
+            "supply"
+          ],
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "supply",
+            "strike",
+            "guard"
+          ],
+          [
+            "shipstrike",
+            "assault"
+          ],
+          [
+            "assault",
+            "assault"
+          ]
+        ],
+        [
+          40002,
+          [
+            "supply",
+            "strike",
+            "guard",
+            "sweep",
+            "supply",
+            "sweep",
+            "guard"
+          ],
+          [
+            "shipstrike",
+            "supply",
+            "guard",
+            "strike",
+            "sweep",
+            "sweep",
+            "supply"
+          ],
+          [
+            "shipstrike",
+            "recon"
+          ],
+          [
+            "assault",
+            "sweep"
+          ]
+        ]
+      ]
+    }
+  },
+  "models": {
+    "guard": {
+      "avg": 0.2997,
+      "base": 12.5784,
+      "error": 12.5693,
+      "signal": 2772
+    },
+    "airdrop": {
+      "avg": 0.0746,
+      "base": 4.3733,
+      "error": 4.3605,
+      "signal": 418
+    },
+    "shipstrike": {
+      "avg": 0.4093,
+      "base": 8.3838,
+      "error": 8.3614,
+      "signal": 1392
+    },
+    "supply": {
+      "avg": -4.7175,
+      "base": 12.4851,
+      "error": 12.3136,
+      "signal": 2961
+    },
+    "recon": {
+      "avg": 0.3467,
+      "base": 11.3675,
+      "error": 11.3802,
+      "signal": 2242
+    },
+    "assault": {
+      "avg": 0.2091,
+      "base": 8.0104,
+      "error": 8.0338,
+      "signal": 1376
+    },
+    "landing": {
+      "avg": -0.0446,
+      "base": 3.5287,
+      "error": 3.5217,
+      "signal": 452
+    },
+    "heliborne": {
+      "avg": 0.1615,
+      "base": 8.9783,
+      "error": 8.971,
+      "signal": 1657
+    },
+    "strike": {
+      "avg": -2.0874,
+      "base": 11.1335,
+      "error": 11.1296,
+      "signal": 2566
+    },
+    "sweep": {
+      "avg": 0.0394,
+      "base": 10.5752,
+      "error": 10.5508,
+      "signal": 2657
+    }
+  }
+}, $=id=>document.getElementById(id);
+const modes={mixed:'학습형 · 변주',ml:'학습형 · 일관',fixed:'고정 규칙',random:'무작위 보류'};
+const ops={guard:'방어초계',sweep:'제공',strike:'타격',recon:'항공정찰',supply:'공중보급',assault:'공수강습',airdrop:'전선 공수 증원',heliborne:'헬기 강습',landing:'상륙',shipstrike:'대함 공격',null:'보류 없음'};
+const cats={guard:'공군',sweep:'공군',strike:'공군',recon:'정보',supply:'군수',assault:'육군·공군',airdrop:'육군·공군',heliborne:'육군 항공',landing:'해군·상륙군',shipstrike:'해상 항공작전'};
+const events={intercept:['요격','첫 적 타격 편대에서 타격기 2기가 줄어든다.'],cap:['제공','첫 적 제공 편대에서 전투기 2기가 줄어든다.'],escort:['호위','첫 아군 타격 편대에서 발생할 첫 타격기 손실을 1회 막는다. 손실이 없는 경기에서는 변화가 없다.'],sead:['방공 제압','게임의 적 포대 한 곳을 무력화 처리한다. 출격 사이 모형은 개별 포대의 상태를 방공 확률에 직접 반영하지 않는다.'],strike:['타격','게임이 첫 아군 타격 임무에 지정한 거점을 가동 중단 처리한다.'],antiship:['대함 공격','첫 적 상륙 함대의 수송함 한 척이 줄어든다.'],cas:['근접지원','서부 전선의 적 전력 지수를 100에서 90으로 낮춘다. 실제 근접지원 1회와의 환산 관계는 검증하지 않았다.'],airassault:['헬기 강습','첫 강습 임무의 거점에 아군 보병 1개 분대를 추가한다.']};
+function row(...items){return '<tr>'+items.map(x=>'<td>'+x+'</td>').join('')+'</tr>'}
+function interval(q){return q[1]===q[2]?'—':q[1]+' ~ '+q[2]}
+for(const [m,t] of Object.entries(modes)){const v=D.policy[m];$('bars').innerHTML+='<div class="measure"><span>'+t+'</span><div class="bar"><i style="width:'+v.rate[0]+'%"></i></div><em>'+v.rate[0]+'%</em></div>';$('duels').innerHTML+=row(t,...v.side.map(e=>e+' / 256'),v.distinct,interval(v.rate)+'%')}
+for(const [a,group] of Object.entries(cats)){let v=D.effects[a];$('tasks').innerHTML+=row(ops[a],group,v.wins+' / '+v.n,v.rate[0]+'%',interval(v.rate));$('fit').innerHTML+=row(ops[a],D.models[a].base.toFixed(3),D.models[a].error.toFixed(3))}
+function menu(btns,choice,fn){btns.forEach((b,i)=>{b.onclick=()=>{btns.forEach(x=>x.setAttribute('aria-pressed',x===b));fn(i)}});btns[choice].click()}
+menu([...document.querySelectorAll('nav button')],0,i=>document.querySelectorAll('section').forEach((p,n)=>p.hidden=n!==i));
+$('roles').innerHTML=Object.values(events).map(e=>'<button>'+e[0]+'</button>').join('');
+menu([...$('roles').children],0,i=>{
+const k=Object.keys(events)[i],v=D.roles[k];$('event').textContent=events[k][1];
+$('impact').innerHTML=['base','mixed'].map(t=>{const d=v[t];return row(t==='base'?'기존 AI':'학습형 · 변주',D.roles.control[t].rate+'%',d.rate+'%',(d.delta[0]>0?'+':'')+d.delta[0]+'%p',interval(d.delta)+'%p')}).join('');
+$('respond').textContent='변주형 상대 256회 중 '+v.changed+'회에서 첫 두 번의 보류 결정 중 하나 이상이 달라졌다.';
+let j=0;function show(){const [s,a,b,c,d]=v.examples[j];$('seed').textContent='시작값 '+s+'　·　사례 '+(j+1)+' / '+v.examples.length;
+$('example').innerHTML=[c,d,a,b].map((arr,n)=>'<div>'+(n%2?'변경　':'기준　')+arr.map((m,u)=>'<span class="tag '+(n%2&&[c,d,a,b][n-1][u]!==m?'diff':'')+'">'+ops[m]+'</span>').join('')+'</div>').join('')}
+$('next').onclick=()=>{j=(j+1)%v.examples.length;show()};show()});
+$('version').textContent='DUSK PATROL　/　'+D.build.slice(0,12);
+</script></html>

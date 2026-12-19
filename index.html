@@ -4598,7 +4598,10 @@ function seoulDefence(L, H, N, inst) {
     }
     if(!pos)throw new Error('No clear defence position: '+site.label+' '+role);
     var x=pos[0],y=pos[1],z=pos[2],first=inst.length/12;
-    function box(st,dx,dy,dz,w,h,d){inst.push(x+dx,y+dy,z+dz,0,w,h,d,st,0,0,0,MESH.BOX);}
+    // Keep the team's two hit volumes and structure IDs. A negative mesh has no CityPass
+    // layer, so only the soldiers drawn by AirDefenceNetwork appear at this position.
+    var mesh=role==='team'?-1:MESH.BOX;
+    function box(st,dx,dy,dz,w,h,d){inst.push(x+dx,y+dy,z+dz,0,w,h,d,st,0,0,0,mesh);}
     if(role==='team') {box(S.MILVEH,0,0,0,1,1.6,1);box(S.STEEL,.6,1.2,0,.5,.5,2);}
     else if(role==='radar'||role==='ewr') {var h=role==='ewr'?12:4;box(S.MILVEH,0,0,0,4,2,6);box(S.PYLON,0,2,0,1,h,1);box(S.RADAR,0,h+1,0,width-1,3,1);}
     else {box(S.MILVEH,0,0,0,3.5,2.4,role==='launcher'?10:6);box(S.MILVEH,0,2.4,0,3,2,role==='launcher'?8:3);
@@ -9275,7 +9278,7 @@ layout(location=0) in vec3 aP;
 layout(location=1) in vec3 aN;
 layout(location=2) in float aM;
 layout(location=3) in vec4 iA;  // floor position, yaw
-layout(location=4) in vec4 iB;  // phase, pose (-1 kneel .. 1 walk, +/-2 firing), side, stature
+layout(location=4) in vec4 iB;  // phase, pose (-1 kneel .. 1 walk, +/-2 firing, 3..4 descending), side, stature
 uniform mat4 uVP;
 uniform float uTime;
 flat out int vMat;
@@ -9289,14 +9292,16 @@ void main() {
   int code = int(aM + 0.5), joint = code / 16;
   vMat = code % 16; vSide = iB.z;
   vCloth = aP + vec3(iB.w * 8.0, float(joint) * 0.15, 0.0);
-  bool firing = abs(iB.y) > 1.5;
-  float phase = iB.x, walk = firing ? 0.0 : max(iB.y, 0.0), low = clamp(-iB.y, 0.0, 1.0);
+  bool airborne = iB.y >= 3.0, firing = abs(iB.y) == 2.0;
+  float openChute = clamp(iB.y - 3.0, 0.0, 1.0);
+  float phase = iB.x, walk = firing || airborne ? 0.0 : max(iB.y, 0.0), low = clamp(-iB.y, 0.0, 1.0);
   float hip = 0.911 - 0.393 * low + (0.019 * sin(phase * 2.0) - 0.022) * walk;
   vec3 p = aP, n = aN;
   if (joint < 2 || joint == 8) {
     if (joint == 8) {
       // Low ready while moving, rifles up for the kneeling guards.
       float carry = firing ? 0.0 : mix(-0.35 + 0.16 * cos(340.0 * (iB.w - 1.0)) - 0.15 * walk, 0.06, low);
+      if (airborne) carry = -0.51;
       mat2 arms = turn(carry);
       vec2 shoulder = vec2(1.38, 0.05);
       p.yz = arms * (p.yz - shoulder) + shoulder;
@@ -9321,6 +9326,10 @@ void main() {
     float z = mix(-side * 0.134, 0.38 * (4.0 * abs(t - 0.5) - 1.0), walk);
     float lift = 0.155 * walk * sin(max(0.0, t - 0.5) * 6.2831853);
     vec2 ankle = vec2(0.105 + lift, mix(z, side < 0.0 ? 0.365 : -0.515, low));
+    if (airborne) {
+      float kick = side * sin(uTime * 2.1 + phase);
+      ankle = vec2(0.246 + 0.061 * kick, mix(-0.31, 0.205, openChute) + 0.09 * kick);
+    }
     // The knee lies on the forward intersection of two equal-radius circles in the y,z plane.
     vec2 root = vec2(hip, 0.0), d = ankle - root;
     vec2 knee = root + d * 0.5 + vec2(d.y, -d.x) * sqrt(max(0.0, 0.435 * 0.435 / dot(d, d) - 0.25));
@@ -9332,6 +9341,12 @@ void main() {
       n.yz = bend * n.yz;
     }
     p.x += side * (0.126 + (1.0 - walk) * 0.038 * (1.0 - p.y));
+  }
+  if (airborne) {
+    mat2 fall = turn(mix(-0.82, 0.12, openChute) + 0.04 * sin(uTime * 1.8 + phase));
+    vec2 pivot = vec2(1.37, 0.0);
+    p.yz = fall * (p.yz - pivot) + pivot;
+    n.yz = fall * n.yz;
   }
   float c = cos(iA.w), s = sin(iA.w);
   mat3 axes = mat3(c,0,s, 0,1,0, s,0,-c);
@@ -18906,23 +18921,51 @@ const Infantry = {
   escort: [[-0.32, -0.78, 0.2, 1, 1], [-1.81, 0.24, -0.57, 0.98, 0], [1.61, -0.55, 0.49, 1.02, 1], [0.61, -2.49, 0.23, 1, 0]],
   stock: [0.202, 1.386, 0.124], barrel: [-Math.sin(0.55), 0, Math.cos(0.55)],
 
-  // The lead soldier represents a squad's shot. This is only the visual origin, after the hit roll.
-  muzzle(u, world) {
-    const model = u.T.model || u.type, rifle = model === 'squad', tripod = model === 'kornet';
-    const dz = tripod ? 0 : Infantry[model][0][1], j = u.jet;
-    const x = j.p[0] + Math.sin(j.yaw) * dz, z = j.p[2] - Math.cos(j.yaw) * dz;
-    const yaw = Math.atan2(u.target.p[0] - x, z - u.target.p[2]) + (rifle ? 0.55 : 0);
-    u.footAim = { yaw, until: u.age + 0.22 };
-    const [a, h, b] = rifle ? madd(Infantry.stock, Infantry.barrel, 0.9) : tripod ? [0, 0.93, 0.797] : [0.256, 1.578 - 0.393, 0.665];
+  // One shared hit roll, with shots alternating between the point rifle and the squad's support gunner.
+  SUPPORT: 2,
+  length: { K2C1: 0.9, 'AK-12': 0.96, K3: 1.08, PKM: 1.18 },
+  gun(team, i, squad = true) {
+    const arms = INFANTRY_ARMS[team];
+    return squad && i === Infantry.SUPPORT ? arms.support : arms.rifle;
+  },
+  muzzle(u, world, target = u.target.p, cover = false) {
+    const model = u.T.model || u.type, squad = model === 'squad', tripod = model === 'kornet' && !cover;
+    // Escorts provide small-arms fire when a helicopter is over a site. They never fire an anti-tank missile at it.
+    const i = cover ? (squad ? Infantry.SUPPORT : 1) : (squad && u.supportTurn ? Infantry.SUPPORT : 0);
+    if (squad && !cover) u.supportTurn = !u.supportTurn;
+    const small = squad || cover, kit = INFANTRY_ARMS[u.team];
+    const weapon = small ? Infantry.gun(u.team, i, squad) : kit.antiTank;
+    const [dx, dz, , scale] = tripod ? [0, 0, 0, 1] : Infantry[model === 'kornet' ? 'escort' : model][i];
+    const j = u.jet, cx = Math.cos(j.yaw), sx = Math.sin(j.yaw);
+    const x = j.p[0] + cx * dx + sx * dz, z = j.p[2] + sx * dx - cx * dz;
+    const yaw = Math.atan2(target[0] - x, z - target[2]) + (small ? 0.55 : 0);
+    u.footAim = { i, weapon, yaw, until: u.age + 0.22 };
+    const [a, h, b] = small ? madd(Infantry.stock, Infantry.barrel, Infantry.length[weapon]) : tripod ? [0, 0.93, 0.797] : [0.256, 1.578 - 0.393, 0.665];
     const c = Math.cos(yaw), s = Math.sin(yaw);
-    return [x + a * c + b * s, world.surface(x, z) + h, z + a * s - b * c];
+    return [x + (a * c + b * s) * scale, world.surface(x, z) + h * scale, z + (a * s - b * c) * scale];
+  },
+
+  // Additional people from other systems, drawn after the main ground collection.
+  append(f, people) {
+    for (const [type, data] of Object.entries(people)) f.ground.push({ type, foot: true, data: new Float32Array(data), n: data.length / 8 });
+  },
+  airDefence(f, g, team, p, yaw) {
+    if (!f.cam || vlen(sub(f.cam.p, p)) > 150) return;
+    const people = {}, kit = INFANTRY_ARMS[team];
+    for (const i of [0, 1]) {
+      const x = p[0] - i * 1.25 * Math.cos(yaw), z = p[2] - i * 1.25 * Math.sin(yaw);
+      const y = g.world.surface(x, z);
+      people[i ? kit.rifle : kit.airDefence] = [x, y, z, yaw, i * 2.4, i ? -1 : 0, Number(team === 'enemy'), 1];
+      (f.footShadows ||= []).push(x, y, z, yaw, 0, 0, i ? -1 : 0, -0.134);
+    }
+    Infantry.append(f, people);
   },
 
   collect(u, f, world, by, people) {
     const j = u.jet, [x, y, z] = j.p, model = u.T.model || u.type, side = Number(u.team === 'enemy');
     const id = model === 'kornet' ? 'escort' : model, eye = f.cam.p;
     const aiming = u.footAim && u.age < u.footAim.until;
-    const heading = id === 'escort' && aiming ? u.footAim.yaw : j.yaw;
+    const heading = id === 'escort' && aiming && u.footAim.i === 0 ? u.footAim.yaw : j.yaw;
     if (id === 'escort') (by.kornet ||= []).push(x, y, z, heading, 0, 0, side, 0);
     const px = 1.8 * f.cam.pScale / Math.max(1, Math.hypot(x - eye[0], y - eye[1], z - eye[2]));
     // Hysteresis keeps the level of detail stable around each threshold.
@@ -18937,17 +18980,18 @@ const Infantry = {
       const operator = role === 'operator', C = operator ? Math.cos(heading) : c, S = operator ? Math.sin(heading) : s;
       const X = x + dx * C + dz * S, Z = z + dx * S - dz * C;
       const phase = ((u.stride || 0) + i * 2.4 + u.n * 0.73) % TAU;
-      const firing = i === 0 && aiming;
+      const firing = aiming && i === u.footAim.i;
       const stance = low && (guard || operator) ? walk * 2 - 1 : walk;
-      const pose = firing ? (low ? -2 : 2) : stance;
-      const key = u.footDetail || role !== 'rifle' ? role : 'patrol';
+      const pose = firing ? (role === 'rifle' ? 2 : -2) : stance;
+      const weapon = Infantry.gun(u.team, i, id === 'squad');
+      const key = role !== 'rifle' ? role : u.footDetail ? weapon : 'patrol';
       const Y = world.surface(X, Z), yaw = firing && !operator ? u.footAim.yaw : (operator ? heading : j.yaw) + look * (1 - 0.8 * walk);
       (people[key] ||= []).push(X, Y, Z, yaw, phase, pose, side, scale);
       if (u.footDetail) {
         const slopeX = world.surface(X + 0.5, Z) - world.surface(X - 0.5, Z);
         const slopeZ = world.surface(X, Z + 0.5) - world.surface(X, Z - 0.5);
         const step = 0.38 * (1 - 4 * Math.abs(phase / TAU - 0.5));
-        (f.footShadows ||= []).push(X, Y, Z, yaw, slopeX, slopeZ, firing ? -low : pose, lerp(-0.134, step, firing ? 0 : Math.max(0, pose)));
+        (f.footShadows ||= []).push(X, Y, Z, yaw, slopeX, slopeZ, firing ? Math.min(0, pose / 2) : pose, lerp(-0.134, step, firing ? 0 : Math.max(0, pose)));
       }
     }
   },
@@ -18967,7 +19011,8 @@ const Infantry = {
 // The mesh carries a joint number above the four palette bits in the existing material channel.
 // One shared mesh per kit. Shoulders, gloves and the weapon share a transform to keep grips attached.
 function infantryModel(role) {
-  const mb = new MeshBuilder(), detail = role !== 'patrol', tube = role === 'launcher', crew = role === 'operator';
+  const aa = role === 'Chiron' || role === 'SA-18', support = role === 'K3' || role === 'PKM';
+  const mb = new MeshBuilder(), detail = role !== 'patrol', tube = role === 'launcher' || aa, crew = role === 'operator';
   const cloth = 0, drab = 1, web = 2, khaki = 3, steel = 4, black = 5, glass = 6, tab = 8, glint = 9, leather = 10, strap = 11;
   let joint = 0;
   const box = (x, y, z, w, h, d, m) => mb.box(x - w / 2, x + w / 2, y - h / 2, y + h / 2, z - d / 2, z + d / 2, joint * 16 + m);
@@ -19017,6 +19062,13 @@ function infantryModel(role) {
     }
   }
 
+  // Packed anti-tank equipment travels on the jumper's back and is deployed only after landing.
+  if (role === '9M133' || role === 'AT-1K') {
+    const a = [-0.21, 0.59, -0.245], b = [-0.21, 1.744, -0.245];
+    rod(a, b, 0.104, 0.104, web, 9);
+    for (const y of [0.592, 0.897, 1.321, 1.675]) rod([-0.21, y, -0.245], [-0.21, y + 0.072, -0.245], 0.119, 0.119, strap, 9);
+  }
+
   // Helmet with a flared rim, ear cups, wraparound eye shield and a covered jaw.
   joint = 1;
   form(0, [[1.486, 0.102, 0.081, 0.095], [1.599, 0.085, 0.123, 0.145], [1.71, 0.077, 0.12, 0.131]], strap);
@@ -19052,7 +19104,19 @@ function infantryModel(role) {
       rod(hand, madd(hand, [0, 1, 0], 0.06), 0.062, 0.056, leather);
     }
   }
-  if (tube) {
+  if (aa) {
+    const korean = role === 'Chiron', axis = z => [0.257, 1.566 + z * 0.115, z];
+    const jacket = korean ? drab : web;
+    rod(axis(-0.78), axis(0.81), 0.081, 0.084, jacket, 10);
+    for (const z of [-0.8, -0.32, 0.165, 0.74]) rod(axis(z), axis(z + 0.08), 0.099, 0.099, strap, 10);
+    rod(axis(0.82), axis(0.829), 0.07, 0.07, glass, 10);
+    box(0.218, 1.474, 0.355, 0.156, 0.159, 0.266, drab);
+    box(0.26, 1.373, 0.271, 0.067, 0.166, 0.085, black);
+    if (korean) {
+      box(0.16, 1.554, 0.382, 0.119, 0.113, 0.211, steel);
+      box(0.16, 1.554, 0.492, 0.087, 0.075, 0.016, glass);
+    } else rod(axis(-0.86), axis(-0.75), 0.116, 0.087, drab);
+  } else if (tube) {
     const axis = z => [0.256, 1.578, z];
     rod(axis(-0.62), axis(0.64), 0.116, 0.116, web, 10);
     for (const z of [-0.642, -0.27, 0.195, 0.578]) rod(axis(z), axis(z + 0.078), 0.128, 0.128, strap, 10);
@@ -19065,19 +19129,59 @@ function infantryModel(role) {
       const p = gun(d, h);
       mb.panel([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => madd(madd(p, F, i * length / 2), U, j * height / 2)), width, joint * 16 + m, R);
     };
-    part(0.211, 0, 0.422, 0.109, 0.08, black);
-    part(0.49, 0, 0.261, 0.085, 0.081, steel);
-    rod(gun(0.609), gun(0.874), 0.025, 0.02, black, 6);
-    part(0.338, -0.114, 0.087, 0.173, 0.055, steel);
+    const weapon = role === '9M133' ? 'AK-12' : role === 'AT-1K' ? 'K2C1' : role;
+    const end = Infantry.length[weapon] || 0.9, ak = weapon === 'AK-12', pkm = weapon === 'PKM';
+    const plate = (points, width, m) => mb.panel(points.map(([d, h]) => gun(d, h)), width, joint * 16 + m, R);
+    // Different stocks, silhouettes and sights. Retain the same grip points in every animation.
     if (detail) {
-      part(0.026, -0.019, 0.063, 0.174, 0.086, strap);
-      part(0.288, 0.058, 0.272, 0.022, 0.072, steel);
-      part(0.261, 0.083, 0.063, 0.044, 0.056, black);
-      rod(gun(0.196, 0.121), gun(0.344, 0.121), 0.047, 0.041, black);
-      rod(gun(0.344, 0.121), gun(0.351, 0.121), 0.034, 0.033, glass);
-      part(0.59, 0.064, 0.023, 0.068, 0.029, black);
-      rod(gun(0.805), gun(0.9), 0.035, 0.035, strap);
+      if (pkm) {
+        for (const h of [0.045, -0.105]) rod(gun(0.025, h), gun(0.223, -0.013), 0.026, 0.023, leather, 5);
+      } else {
+        plate([[0, 0.039], [0.205, 0.04], [0.205, -0.047], [0.091, ak ? -0.053 : -0.082], [0, -0.105]], 0.076, ak ? steel : strap);
+      }
+      part(0.018, -0.028, 0.034, 0.157, 0.085, black);
+    }
+    part(detail ? 0.316 : 0.211, 0, detail ? 0.274 : 0.422, support ? 0.135 : 0.102, 0.086, black);
+    part(0.514, 0, 0.218, 0.083, 0.079, ak ? black : steel);
+    rod(gun(0.603), gun(end - 0.03), support ? 0.031 : 0.022, 0.018, black, 6);
+    if (support) {
+      // Belt box, exposed brass links, top handle and a folded bipod.
+      part(0.367, -0.144, 0.202, 0.188, 0.171, pkm ? web : drab);
+      part(0.367, -0.076, 0.21, 0.039, 0.185, strap);
+      part(0.345, 0.073, 0.213, 0.04, 0.105, steel);
+      for (let i = 0; i < 4; i++) {
+        const p = madd(gun(0.303 + i * 0.029, 0.005), R, 0.06);
+        rod(p, madd(p, U, -0.061), 0.012, 0.011, khaki, 4);
+      }
+      for (const d of [0.473, 0.634]) part(d, 0.083, 0.019, 0.131, 0.022, steel);
+      part(0.554, 0.142, 0.186, 0.034, 0.04, black);
+      rod(gun(0.59, -0.046), gun(end - 0.215, -0.046), 0.018, 0.018, steel, 5);
+      for (const s of [-1, 1]) {
+        const a = madd(gun(end - 0.246, -0.043), R, 0.032 * s);
+        const b = madd(gun(end - 0.04, -0.112), R, 0.042 * s);
+        rod(a, b, 0.013, 0.012, steel, 5);
+        rod(b, madd(b, U, -0.033), 0.019, 0.023, black, 4);
+      }
+    } else if (ak) {
+      plate([[0.291, -0.036], [0.385, -0.036], [0.404, -0.123], [0.466, -0.207], [0.396, -0.257], [0.318, -0.151]], 0.055, steel);
+      part(0.517, 0.058, 0.253, 0.035, 0.049, steel);
+      rod(gun(0.59, 0.046), gun(0.73, 0.043), 0.02, 0.017, black, 5);
+    } else {
+      plate([[0.294, -0.038], [0.38, -0.038], [0.401, -0.212], [0.315, -0.208]], 0.056, steel);
+    }
+    if (detail) {
       part(0.23, -0.09, 0.054, 0.118, 0.048, black);
+      part(end - 0.184, 0.042, 0.022, 0.115, 0.038, black);
+      rod(gun(end - 0.09), gun(end), 0.031, pkm ? 0.052 : 0.035, strap, 7);
+      if (weapon === 'K2C1') {
+        part(0.288, 0.058, 0.272, 0.022, 0.072, steel);
+        part(0.261, 0.083, 0.063, 0.044, 0.056, black);
+        rod(gun(0.196, 0.121), gun(0.344, 0.121), 0.047, 0.041, black);
+        rod(gun(0.344, 0.121), gun(0.351, 0.121), 0.034, 0.033, glass);
+      } else {
+        part(0.244, 0.076, 0.064, 0.062, 0.054, black);
+        if (ak) part(0.275, 0.089, 0.012, 0.029, 0.043, glass);
+      }
     }
   }
 
@@ -20519,7 +20623,7 @@ class GroundForceSystem extends GameSystem {
     }
     for (const B of Object.values(this.branches)) B.collect(f);
     f.ground = Object.entries(by).map(([type, a]) => ({ type, data: new Float32Array(a), n: a.length / 8 }));
-    for (const [type, data] of Object.entries(people)) f.ground.push({ type, foot: true, data: new Float32Array(data), n: data.length / 8 });
+    Infantry.append(f, people);
     TankDraw.end(f, clamp(g.env?.rain || 0, 0, 1)); NavalDraw.end(f);
     if (g.state === 'play') this.tankSound.update(this.units, eye);   // (kept up only while the game runs: VehicleSounds)
     // rounds in flight: a tracer's short streak where it is now (red, or green from Melbourne's Russian-pattern rounds), a missile's flare
@@ -22459,11 +22563,23 @@ class StaffExecutor {
 // =====================================================================
 class ParaDrop {
   static GAP = 1.3;        // s between two sticks out of one transport
-  static CANOPIES = 4;     // drawn for each stick (a squad)
+  static LIVERY = {
+    friendly: { paint: ['#77835c', '#526246', '#8fd0ff'], pattern: 0 },
+    enemy: { paint: ['#b9a477', '#88744f', '#e0473a'], pattern: 0 },
+  };
   constructor(field) { this.field = field; this.g = field.g; this.sticks = []; }
   // `squads` sticks from aircraft a for site `id` of nation `side`
   // (front: `id` is one of the two coasts and `side` the troops' own: WarFronts)
-  drop(a, side, id, squads, front = false) { for (let i = 0; i < squads; i++) this.sticks.push({ a, side, id, front, at: a.jet.p.slice(), go: a.jet.vel.slice(), wait: 0.4 + i * ParaDrop.GAP, age: 0, p: null, v: null, t: 0, chute: 0, spin: Math.random() * TAU }); }
+  drop(a, side, id, squads, front = false) {
+    // Reinforcements name their own side. Site assaults name the defender.
+    const team = front ? teamOf(side) : side === 'seoul' ? 'enemy' : 'friendly';
+    for (let i = 0; i < squads; i++) {
+      // The stick keeps its equipment even if another transport's men touch down first.
+      const role = front ? WarFronts.STICK[i % WarFronts.STICK.length] : 'squad';
+      this.sticks.push({ a, side, id, front, team, role, at: a.jet.p.slice(), go: a.jet.vel.slice(), wait: 0.4 + i * ParaDrop.GAP,
+        age: 0, p: null, v: null, t: 0, chute: 0, spin: Math.random() * TAU });
+    }
+  }
   falling(side, id) { return this.sticks.filter(s => !s.front && s.side === side && s.id === id).length; }
   update(dt) {
     const w = this.g.world, C = CARGO;   // the cargo parachutes' descent (cargo.js), a little slower: people, not crates
@@ -22473,22 +22589,52 @@ class ParaDrop {
       if (s.t < C.freeFall) s.v[1] -= 9.81 * dt;
       else { s.chute = Math.min(1, (s.t - C.freeFall) / C.inflate); s.v = vlerp(s.v, [C.wind[0], -6.5, C.wind[2]], expk(0.9 + 1.6 * s.chute, dt)); }
       s.p = madd(s.p, s.v, dt);
-      if (s.p[1] <= Math.max(0, w.surface(s.p[0], s.p[2])) + 1) { s.down = true; if (s.front) this.field.op.fronts.land(s.id, s.side, s.p); else this.field.siege.land(s.side, s.id, s.p); }
+      if (s.p[1] <= Math.max(0, w.surface(s.p[0], s.p[2])) + 1) { s.down = true; if (s.front) this.field.op.fronts.land(s.id, s.side, s.p, s.role); else this.field.siege.land(s.side, s.id, s.p); }
     }
     this.sticks = this.sticks.filter(s => !s.down);
   }
   collect(f, g) {
-    if (!this.sticks.length) return;
+    if (!this.sticks.length || !f.cam) return;
     if (!this.mesh) {
-      const dome = new MeshBuilder(), N = 8, rings = [0, 0.5, 1].map(u => Array.from({ length: N }, (_, k) => { const a = k / N * TAU, r = Math.sin(u * Math.PI / 2) * 4.6 + 0.2; return [Math.cos(a) * r, Math.cos(u * Math.PI / 2) * 2.4 + 6, Math.sin(a) * r]; }));
-      dome.loft(rings, (s, k) => (k % 2 ? MAT.PAINT2 : MAT.PAINT), () => [0, 4, 0]); dome.box(-0.35, 0.35, -0.9, 0.9, -0.3, 0.3, MAT.PAINT2);
-      this.mesh = new Mesh(g.renderer.gl, dome.build(), [[0, 3], [1, 3], [2, 1]]); this.livery = { paint: ['#7d7f5c', '#5b5d43', '#b9b48a'], pattern: 0 };
+      const dome = new MeshBuilder(), N = 16;
+      const rings = [0, 0.42, 0.77, 1].map(t => Array.from({ length: N }, (_, i) => {
+        const a = i * TAU / N, r = 0.17 + Math.sin(t * Math.PI / 2) * 4.6;
+        return [Math.cos(a) * r, Math.cos(t * Math.PI / 2) * 2.4 + 6, Math.sin(a) * r];
+      }));
+      dome.loft(rings, (section, i) => section === 2 && i % 4 === 0 ? MAT.ACCENT : i % 2 ? MAT.PAINT2 : MAT.PAINT, () => [0, 4, 0]);
+      this.mesh = new Mesh(g.renderer.gl, dome.build(), [[0, 3], [1, 3], [2, 1]]);
     }
+    const people = {}, planes = frustumPlanes(f.cam.VP);
     for (const s of this.sticks) {
       if (!s.p || vlen(sub(s.p, g.jet.p)) > 7000) continue;
-      const k = Math.max(0.15, s.chute);
-      for (let i = 0; i < ParaDrop.CANOPIES; i++) { const a = s.spin + i * 2.4, r = 9 + i * 11; f.meshes.push({ mesh: this.mesh, model: M4.chain(M4.T(s.p[0] + Math.cos(a) * r, s.p[1] + (i % 3) * 5, s.p[2] + Math.sin(a) * r), M4.S(k, 1, k)), livery: this.livery }); }
+      const { team, role, chute: k } = s;
+      for (let i = 0; i < Infantry[role].length; i++) {
+        const a = s.spin + i * 2.4, r = 9 + i * 3.5, yaw = s.spin + 0.16 * i;
+        const x = s.p[0] + Math.cos(a) * r, y = s.p[1] + (i % 3) * 5, z = s.p[2] + Math.sin(a) * r;
+        if (!sphereVisible(planes, [x, y + 3.75, z], 6)) continue;
+        const eye = f.cam.p, dist = Math.hypot(x - eye[0], y - eye[1], z - eye[2]);
+        const px = 1.8 * f.cam.pScale / Math.max(dist, 1);
+        // The canopy opens independently. A soldier keeps full size and cannot be targeted in the air.
+        const weapon = role === 'atsquad' && i === 0 ? INFANTRY_ARMS[team].antiTank : Infantry.gun(team, i, role === 'squad');
+        const key = px >= 28 ? weapon : 'patrol';
+        if (px > 0.65) (people[key] ||= []).push(x, y - 0.9, z, yaw, a, 3 + k, Number(team === 'enemy'), 1);
+        if (k <= 0) continue;
+        const spread = 0.09 + 0.91 * k;
+        f.meshes.push({ mesh: this.mesh, model: M4.chain(M4.T(x, y, z), M4.S(spread, 1, spread)), livery: ParaDrop.LIVERY[team] });
+        if (px < 3) continue;
+        // Two risers at the shoulder straps, eight suspension lines to the rim.
+        for (const sign of [-1, 1]) {
+          const dx = sign * 0.227 * Math.cos(yaw), dz = sign * 0.227 * Math.sin(yaw);
+          const riser = [x + dx * 1.28, y + 1.29, z + dz * 1.28];
+          f.lines.seg([x + dx, y + 0.47, z + dz], riser, [0.18, 0.17, 0.14], 1);
+          for (const j of [-3, -1, 1, 3]) {
+            const angle = yaw + j * Math.PI / 8, radius = sign * 4.77 * spread;
+            f.lines.seg(riser, [x + radius * Math.cos(angle), y + 6, z + radius * Math.sin(angle)], [0.36, 0.34, 0.27], 0.9);
+          }
+        }
+      }
     }
+    Infantry.append(f, people);
   }
 }
 
@@ -22522,7 +22668,10 @@ class SiegeField {
     const g = this.g, A = SiegeField.ARMS, W = g.world, low = [g.jet.rotorcraft ? g.jet : null, ...g.combat.entities.filter(e => e.jet?.rotorcraft)].filter(e => e && e.health > 0).map(e => [e, (e.jet || e).p, e === g.jet ? 'friendly' : e.team]).filter(([, p]) => p[1] - Math.max(0, W.surface(p[0], p[2])) < A.under);
     if (low.length) for (const u of [...T.att, ...T.def]) if (u.alive) for (const [e, p, team] of low) {
       if (team === u.team || vlen(sub(p, u.p)) > A.range || Math.random() > 0.8) continue;
-      const hit = Math.random() < A.hit; g.ground.shots.push({ a: add(u.p, [0, 1.5, 0]), b: add(p, hit ? [0, 0, 0] : [rnd(-9, 9), rnd(-4, 7), rnd(-9, 9)]), t: 0.14, team: u.team, tracer: true, green: u.team === 'enemy' }); if (hit) g.combat.damage(e, A.damage, false, 'gun'); break;
+      const hit = Math.random() < A.hit, foot = u.T.kind === 'foot';
+      const origin = foot ? Infantry.muzzle(u, W, p, true) : add(u.p, [0, 1.5, 0]);
+      if (foot && u.footNear) g.particles.spawn(...origin, 0, 0, 0, 0.055, 0.28, 0.05, RAMP.FLASH, SHAPE.FLASH);
+      g.ground.shots.push({ a: origin, weapon: u.footAim?.weapon, b: add(p, hit ? [0, 0, 0] : [rnd(-9, 9), rnd(-4, 7), rnd(-9, 9)]), t: 0.14, team: u.team, tracer: true, green: u.team === 'enemy' }); if (hit) g.combat.damage(e, A.damage, false, 'gun'); break;
     }
   }
   fight(side, id, coming = 0) { const f = this.war.fight(side, id), T = this.troops[`${side}:${id}`]; return T || (f ? this.open(side, id, f, coming) : null); }
@@ -23560,7 +23709,7 @@ class WarFronts {
   static CLEAR = 1300;      // m from the enemy paratroops want to come down
   static STICK = ['squad', 'atsquad', 'squad', 'atsquad', 'squad'];   // what one transport drops
   constructor(op) {
-    this.op = op; this.g = op.g; this.G = op.G; this.war = op.war; this.t = 0; this.drops = 0; this.until = {}; this.plans = { 'WEST COAST': this.G.plan };
+    this.op = op; this.g = op.g; this.G = op.G; this.war = op.war; this.t = 0; this.until = {}; this.plans = { 'WEST COAST': this.G.plan };
     const N = this.war.nations, P = this.plans['EAST COAST'] = { ...EAST_COAST.plan(this.state), covers: x => x < CFG.world.median, observe: G => this._push(G) };
     this.G.others.push(P); EAST_COAST.deploy(this.G, this.state); this.G.support(P, 0, true);
   }
@@ -23586,8 +23735,8 @@ class WarFronts {
     return best;
   }
   // a stick of paratroops is down
-  land(id, side, p) {
-    const P = this.plans[id], team = teamOf(side), F = WAR_FRONTS[id], holds = team === F.hold, q = this.op.spot([p[0], p[2]], false, 4), type = WarFronts.STICK[this.drops++ % WarFronts.STICK.length], u = this.G.place(team, type, q, F.yaw(team), holds ? 'DEFEND' : 'MOVE', true); if (!u) return;
+  land(id, side, p, type) {
+    const P = this.plans[id], team = teamOf(side), F = WAR_FRONTS[id], holds = team === F.hold, q = this.op.spot([p[0], p[2]], false, 4), u = this.G.place(team, type, q, F.yaw(team), holds ? 'DEFEND' : 'MOVE', true); if (!u) return;
     if (holds) { const [x, z] = F.at(F.stands(id === 'WEST COAST' ? this.war.data.front : this.war.data.beach).hold, rnd(150, 1550)); u.home = [x, z]; u.goal = [x, z]; }
   }
 }
