@@ -9245,31 +9245,42 @@ void main() {
 }`;
 SH.rigFS = SH.unitFS;
 
-// ---- ships' wakes (naval_motion.js): flat strips on the water, white foam broken up in the game's pixels as it fades ----
+// ---- ships' wakes (naval_motion.js): flat strips on the water - white foam behind the stern spreading into a paler band of churned
+// water as it fades, in a few steps of the game's pixels; foam in patches fixed to the water. Never thinner on the screen than about
+// a pixel and a half: a wake far off is a faint line, not a row of dots ----
 SH.wakeVS = `#version 300 es
 layout(location = 0) in vec3 aP;     // x: across (-1..1), z: along (0..1)
 layout(location = 3) in vec4 iA;     // from (x, z), to (x, z)
 layout(location = 4) in vec4 iB;     // half-width at each end, strength at each end
 uniform mat4 uVP;
+uniform vec3 uEye;
+uniform float uPx;                   // rad a screen pixel spans
 out float vK, vS;
+out vec2 vW;
 void main() {
   vec2 a = iA.xy, b = iA.zw, d = b - a; float l = max(length(d), 0.001); vec2 n = vec2(-d.y, d.x) / l;
-  vec2 p = mix(a, b, aP.z) + n * aP.x * mix(iB.x, iB.y, aP.z);
-  gl_Position = uVP * vec4(p.x, 0.3, p.y, 1.0); vK = mix(iB.z, iB.w, aP.z); vS = aP.x;
+  vec2 c = mix(a, b, aP.z); float h = mix(iB.x, iB.y, aP.z), k = mix(iB.z, iB.w, aP.z);
+  float w = max(h, length(vec3(c.x, 0.3, c.y) - uEye) * uPx * 0.75);
+  k *= clamp(sqrt(h / w), 0.45, 1.0);   // widened to be seen, it is fainter for it
+  vec2 p = c + n * aP.x * w;
+  gl_Position = uVP * vec4(p.x, 0.3, p.y, 1.0); vK = k; vS = aP.x; vW = p;
 }`;
 SH.wakeFS = `#version 300 es
 precision highp float;
 in float vK, vS;
+in vec2 vW;
 uniform vec3 uTint;
 layout(location = 0) out vec4 oC;
 layout(location = 1) out vec4 oM;
+float hash(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
-  ivec2 q = ivec2(gl_FragCoord.xy) & 3; int i = q.x + q.y * 4;
-  float bayer = float(i == 0 ? 0 : i == 1 ? 8 : i == 2 ? 2 : i == 3 ? 10 : i == 4 ? 12 : i == 5 ? 4 : i == 6 ? 14 : i == 7 ? 6 : i == 8 ? 3 : i == 9 ? 11 : i == 10 ? 1 : i == 11 ? 9 : i == 12 ? 15 : i == 13 ? 7 : i == 14 ? 13 : 5) / 16.0;
-  float k = vK * (1.0 - vS * vS);   // densest down the middle, thinning to its edges and as it fades
-  if (k < 0.1 || k * 0.9 < bayer + 0.03) discard;
-  oC = vec4(vec3(0.82, 0.88, 0.9) * uTint, 1.0);
-  oM = vec4(1.0, 0.0, 0.0, 1.0);
+  float k = vK * (1.0 - vS * vS);                 // densest down the middle, thinning to its edges and as it fades
+  float a = k * (0.68 + 0.32 * hash(floor(vW / 1.6)));
+  a = floor(a * 5.0 + 0.5) / 5.0;                  // in steps
+  if (a < 0.1) discard;
+  a = min(a, 0.92);
+  oC = vec4(mix(vec3(0.5, 0.68, 0.72), vec3(0.9, 0.95, 0.97), smoothstep(0.3, 0.75, k)) * uTint, a);
+  oM = vec4(1.0, 0.0, 0.0, a);
 }`;
 
 // ---- afterburner plumes: dithered cones with a white core and shock diamonds ----
@@ -10231,7 +10242,7 @@ const DEFAULT_LIVERY = { paint: ['#9aa2ae', '#6e7684', '#c84a3a'], pattern: 1 };
 class GroundPass {
   constructor(env) { this.env = env; this.meshes = {}; this.parts = {}; }
   init(r) {
-    this.prog = r.program(SH.unitVS, SH.unitFS); this.rig = r.program(SH.rigVS, SH.rigFS); this.wake = r.program(SH.wakeVS, SH.wakeFS); this.gl = r.gl;
+    this.prog = r.program(SH.unitVS, SH.unitFS); this.rig = r.program(SH.rigVS, SH.rigFS); this.wake = r.program(SH.wakeVS, SH.wakeFS); this.gl = r.gl; this.r = r;
     this.foot = r.program(SH.footVS, SH.footFS);
     this.footShadow = r.program(SH.footShadowVS, SH.footShadowFS);
     // the paint: friendly, opposing, the US Army's CARC green 383 with the friendly recognition panel (ground_tanks.js), the
@@ -10247,9 +10258,9 @@ class GroundPass {
     // ships' wakes first, flat on the water under everything else
     if (f.wakes) {
       this.strip ||= new InstancedMesh(gl, new MeshBuilder().quad([-1, 0, 0], [1, 0, 0], [1, 0, 1], [-1, 0, 1], 0).build());
-      gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -8);
-      this.wake.use().m4('uVP', f.cam.VP).f3('uTint', tint); this.strip.draw(f.wakes.data, f.wakes.n);
-      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -8); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      this.wake.use().m4('uVP', f.cam.VP).f3('uTint', tint).f3('uEye', f.cam.p).f1('uPx', 2 * (f.cam.tanY || 0.58) / Math.max(1, this.r.H || 360)); this.strip.draw(f.wakes.data, f.wakes.n);
+      gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.BLEND);
     }
     gl.depthFunc(gl.LESS); gl.depthMask(true);
     this.prog.use().m4('uVP', f.cam.VP).f3('uL', f.light || SUN).f1('uGlow', 0).f3('uTint', tint).v3('uFac', this.fac).f1('uWet', f.wet || 0);
@@ -20257,22 +20268,34 @@ class ShipMotion {
 
 class ShipWake {
   static MOST = 48;   // points kept
-  constructor(u, k) { Object.assign(this, { pts: [], now: 0, gap: Math.max(5, u.T.len * 0.1), life: lerp(22, 75, k), half: u.T.w * 0.3, grow: lerp(0.1, 0.22, k), stern: u.T.len * 0.46, run: 0, head: null }); }
+  static KELVIN = 0.354;   // tan 19.5°: how fast the arms of its Kelvin wedge open behind it, for each metre it has gone
+  constructor(u, k) { Object.assign(this, { pts: [], now: 0, gap: Math.max(5, u.T.len * 0.1), life: lerp(22, 75, k), half: u.T.w * 0.3, grow: lerp(0.1, 0.22, k), stern: u.T.len * 0.46, stem: u.T.len * 0.48, beam: u.T.w * 0.5, len: u.T.len, run: 0, head: null, bow: null }); }
   update(u, dt, g) {
     const j = u.jet; this.now += dt; const at = [j.p[0] - j.F[0] * this.stern, j.p[2] - j.F[2] * this.stern], water = u.alive && !u.sunk && g.world.isWater(at[0], at[1]) && j.p[1] > -2, last = this.pts.at(-1);
     if (!water) this.run++;   // over land, or gone: the strip breaks here
     else if (j.speed > 1.2 && (!last || last.run !== this.run || Math.hypot(at[0] - last.x, at[1] - last.z) >= this.gap)) this.pts.push({ x: at[0], z: at[1], t: this.now, v: j.speed, run: this.run });
     while (this.pts.length && (this.now - this.pts[0].t > this.life || this.pts.length > ShipWake.MOST)) this.pts.shift();
     this.head = water && j.speed > 1.2 ? { x: at[0], z: at[1], t: this.now, v: j.speed, run: this.run } : null;
+    const h = Math.hypot(j.F[0], j.F[2]) || 1;
+    this.bow = water && j.speed > 2 ? { x: j.p[0] + j.F[0] * this.stem, z: j.p[2] + j.F[2] * this.stem, f: [j.F[0] / h, j.F[2] / h], v: j.speed } : null;
   }
   shift(dx, dz) { for (const p of this.pts) { p.x += dx; p.z += dz; } }
-  // the strips: [ax, az, bx, bz, half-width at a, at b, strength at a, at b] for each stretch between two points
+  // the strips: [ax, az, bx, bz, half-width at a, at b, strength at a, at b]: the band behind it; close by also the two arms of its
+  // Kelvin wedge, opening as it goes, and the white bow wave either side of the stem
   collect(out, lines, near) {
     const L = this.head ? [...this.pts, this.head] : this.pts, W = p => this.half + (this.now - p.t) * this.grow * Math.min(1, p.v / 6), K = p => clamp(p.v / 8, 0.25, 1) * 0.8 * (1 - (this.now - p.t) / this.life) ** 1.6;
     for (let i = 1; i < L.length; i++) {
       const a = L[i - 1], b = L[i]; if (a.run !== b.run) continue; out.push(a.x, a.z, b.x, b.z, W(a), W(b), K(a), K(b));
-      if (near) { const da = (this.now - a.t) * a.v * 0.354, db = (this.now - b.t) * b.v * 0.354, dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;   // the two arms of its Kelvin wedge, 19.5° each side
-        for (const s of [-1, 1]) lines.seg([a.x + nx * s * (W(a) + da), 0.4, a.z + nz * s * (W(a) + da)], [b.x + nx * s * (W(b) + db), 0.4, b.z + nz * s * (W(b) + db)], [0.85, 0.92, 0.95], 0.28 * K(a)); }
+      if (!near) continue;
+      const da = (this.now - a.t) * a.v * ShipWake.KELVIN, db = (this.now - b.t) * b.v * ShipWake.KELVIN, dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
+      const th = p => 0.5 + (this.now - p.t) * 0.05;   // an arm's own half-width: a thin crest that spreads a little
+      for (const s of [-1, 1]) out.push(a.x + nx * s * (W(a) + da), a.z + nz * s * (W(a) + da), b.x + nx * s * (W(b) + db), b.z + nz * s * (W(b) + db), th(a), th(b), 0.32 * K(a), 0.32 * K(b));
+    }
+    const B = this.bow; if (!near || !B) return;
+    const k = clamp(B.v / 9, 0.3, 1), back = this.len * 0.4, f = B.f, r = [-f[1], f[0]];
+    for (const s of [-1, 1]) {   // from the stem along the bow's flare, out and back at the wedge's angle
+      const a = [B.x + r[0] * s * this.beam * 0.15, B.z + r[1] * s * this.beam * 0.15], b = [B.x - f[0] * back + r[0] * s * (this.beam + back * ShipWake.KELVIN), B.z - f[1] * back + r[1] * s * (this.beam + back * ShipWake.KELVIN)];
+      out.push(a[0], a[1], b[0], b[1], 1.1, 2.8, 0.95 * k, 0.3 * k);
     }
   }
 }
@@ -23383,8 +23406,8 @@ class PopUpThreats {
 }
 // =====================================================================
 // SEA PICKETS — each side's destroyer on station off its own coast, between its shore and the median line: its area air defence at sea
-// (aircraft over the water inside its zone) and its ballistic missile defence (it fires at missiles coming down on its own side's sites
-// further from it than a battery ashore could: WarMissiles.defend). The same for both sides: Seoul's is a destroyer with SM-2s, a different
+// (aircraft over the water inside its zone) and, where its class has it, ballistic missile defence (SM-3 and SM-6 from a KDX-III Batch II,
+// Melbourne's naval S-300: MissileShield, war_shield.js). The same for both sides: Seoul's is a destroyer with SM-2s, a different
 // class each sortie (the KDX-III Batch II ROKS Jeongjo the Great, the Batch I Sejong the Great, the KDX-II Chungmugong Yi Sun-sin),
 // Melbourne's a destroyer with the naval S-300 (SA-N-6); their game values are the same. One sunk is not replaced in the war
 // (NationState.DD).
@@ -24691,7 +24714,7 @@ class MissileBrigade {
 // the same rules. Korea: Hyunmoo-2B (500 km, 1,000 kg, 30 m circle of error) and Hyunmoo-3 (cruise, 500 kg). Melbourne:
 // Iskander-M's 9M723 (400-500 km, 480-700 kg, 2,100 m/s) and Iskander-K's 9M728 (cruise) — published figures, Wikipedia
 // (Hyunmoo; 9K720 Iskander). Reaching 50 km here instead of 500, a ballistic missile is about a minute on its way.
-//   Ballistic    up, over and steeply down: the batteries near the target have one try at it (M-SAM Block 2 is made for that)
+//   Ballistic    up, over and steeply down: the defender's layers try for it on the way (MissileShield, war_shield.js)
 //   Cruise       low over the sea and the roofs, slow enough to be caught: a target like an aircraft, the player's too
 //   Interceptor  the defender's missile on its way up to one of them
 //   Burning      what an impact leaves: flames and a column of smoke for some minutes
@@ -24766,9 +24789,8 @@ class WarMissiles {
   // each side's missile base, where its brigade's launchers hide (MissileBrigade)
   static base(side) { return side === 'seoul' ? [13800, 4200] : melbourneAt(2600, 9600); }
   static SITE = { ballistic: 0.03, cruise: 0.025 };     // of a site's whole strength, for a hit close by
-  static STOP = { ballistic: 0.42, cruise: 0.5 };       // a battery near the target brings one down
+  static STOP = { ballistic: 0.42, cruise: 0.5 };       // between sorties (pass): the share the defence brings down, all layers in one
   static SITES = 3;                                     // sites one salvo of ballistic missiles is shared between
-  static REACH = 11000;                                 // m from the target a battery can do that
   static MISS = { ballistic: 34, cruise: 16 };          // m
   static WIDE = 0.35; static ASTRAY = [350, 1300];      // some ballistic missiles go astray (jammed, or damaged on the way): m from the target, into the city round it
   constructor(op) { this.op = op; this.g = op.g; this.war = op.war; this.list = []; this.shots = []; this.wait = { ...WarMissiles.FIRST }; this.fired = { seoul: 0, melbourne: 0 }; this.hits = { seoul: 0, melbourne: 0 }; this.stopped = { seoul: 0, melbourne: 0 }; this.last = { seoul: -1e9, melbourne: -1e9 }; this.brigades = { seoul: new MissileBrigade(op, 'seoul', WarMissiles.base('seoul')), melbourne: new MissileBrigade(op, 'melbourne', WarMissiles.base('melbourne')) }; this.fires = new Burning(op.scene); }
@@ -24793,12 +24815,9 @@ class WarMissiles {
     }
     B.fired(went); this.fired[side] += count; if (count) this.war.tell('missiles', null, { side, n: count }); return count;
   }
-  // the defender's batteries near the target, one try at each missile
-  defend(m) {
-    const net = this.op.field.side(m.side === 'seoul' ? 'melbourne' : 'seoul').net, left = m.left; if (m.tried || left > (m.kind === 'ballistic' ? 11 : 16) || left < 4) return; m.tried = true;
-    const B = (net?.batteries || []).filter(b => b.radar.alive && !b.hidden && flatDist(b.radar.p, m.to) < (b.reach || WarMissiles.REACH)); if (!B.length) return; const b = B[Math.floor(Math.random() * B.length)];   // (a destroyer on station reaches further: war_pickets.js)
-    for (let i = 0; i < 2; i++) this.shots.push(new Interceptor(add(b.radar.p, [rnd(-20, 20), 4, rnd(-20, 20)]), m, left * rnd(0.45, 0.62) + i * 0.5, i === 0 && Math.random() < WarMissiles.STOP[m.kind]));
-  }
+  // the defender's missile defence, layer by layer (war_shield.js)
+  get shield() { return this._shield ||= new MissileShield(this); }
+  defend(m) { this.shield.defend(m); }
   gone(m) { m.dead = true; m.close?.(); }
   stop(m, p) { this.gone(m); this.stopped[m.side]++; const x = p[0] + rnd(-500, 500), z = p[2] + rnd(-500, 500); if (!this.g.world.isWater(x, z)) this.fires.add([x, Math.max(0, this.g.world.surface(x, z)), z]); this.g.bus.emit('impact', { p, air: true, charge: 60, crater: 0, dist: vlen(sub(p, this.g.jet.p)) }); if (vlen(sub(p, this.g.jet.p)) < 14000) this.g.impacts.addWreck(p, [rnd(-60, 60), -80, rnd(-60, 60)]); }   // what is left of it comes down burning
   hit(m) {
@@ -24822,6 +24841,63 @@ class WarMissiles {
   // between two sorties: what so many salvos come to, without flying them (smaller with launchers lost: MissileBrigade)
   static pass(war, rand) {
     for (const n of Object.values(war.nations)) { const foe = war.foe(n.id), S = n.data.missiles, list = foe.standing; if (!list.length) continue; for (const kind of ['ballistic', 'cruise']) { const k = Math.min(Math.floor(S[kind]), Math.round((kind === 'ballistic' ? 4 : 3) * (n.data.tel ?? NationState.TEL) / NationState.TEL)), site = list[Math.floor(rand() * list.length)]; S[kind] -= k; for (let i = 0; i < k; i++) if (rand() > WarMissiles.STOP[kind]) war.bombard(foe.id, site.id, WarMissiles.SITE[kind] * 100); } }
+  }
+}
+// =====================================================================
+// MISSILE DEFENCE IN LAYERS — who fires at a missile coming down on a nation's sites, from where, when and with what. Both nations
+// under the same rules; what each one has decides the layers it has (published capabilities, read 2026-12-19):
+//   upper   midcourse, around the top of the arc: SM-3 Block IB from a KDX-III Batch II destroyer on station (Aegis Baseline 9.C2
+//           "KII": ROKS Jeongjo the Great, Naval News 2023; TWZ). The Batch I (Baseline 7.1) and the KDX-II carry SM-2, which
+//           cannot (the Batch I's upgrade for SM-3/SM-6 is planned for 2025-2035). L-SAM, the land-based upper layer, is not in
+//           service yet (first units 2027-28: Korea Times 2026; Aviation Week). Melbourne's destroyer (S-300F) has no such layer.
+//   lower   terminal, coming down: Cheongung-II (M-SAM Block 2, hit-to-kill, KAMD's lower tier: Korea Times 2026; Army
+//           Recognition 2025) at Seoul's M-SAM sites, and SM-6 from a Batch II; Melbourne's S-300 batteries (SA-10) and its
+//           destroyer's naval S-300 (SA-N-6). Not SM-2, Cheonma, Buk or Tor.
+// Each layer has one try at a missile, from the one launcher of its kind best placed for it (the nearest with two rounds left): two
+// interceptors (shoot-shoot), from the launcher itself, and the rounds are spent. A missile let through meets the next layer.
+// Cruise missiles fly like aircraft: any battery near the target may fire at them (the nearest).
+// The chances of a kill are game values (the war's balance), not the systems' test records.
+// =====================================================================
+class MissileShield {
+  static LAYERS = [
+    { id: 'upper', from: 36, to: 18, pk: 0.5, reach: 40000, fly: [7, 10] },      // s before impact it may be tried in; m from the launcher to the missile
+    { id: 'lower', from: 11, to: 4, pk: 0.42, reach: 11000, fly: null },         // (the shot meets it halfway to the ground: WarMissiles)
+  ];
+  static CRUISE = { from: 16, to: 4, pk: 0.5, reach: 11000 };
+  // which interceptor a launcher has for a layer (null: none)
+  static ARMS = {
+    seoul: { upper: b => b.picket && MissileShield.batchII(b) ? 'SM-3' : null, lower: b => b.picket ? (MissileShield.batchII(b) ? 'SM-6' : null) : b.weapon === 'M-SAM' ? 'Cheongung-II' : null },
+    melbourne: { upper: () => null, lower: b => b.picket ? 'SA-N-6' : b.weapon === 'SA-10' ? 'S-300' : null },
+  };
+  static batchII(b) { return b.ship?.T?.equipment === 'jeongjo'; }
+  constructor(missiles) { this.M = missiles; this.log = []; }
+  net(side) { return this.M.op.field.side(side)?.net; }
+  launcher(b) { return (b.launchers || []).find(u => u.alive)?.p || b.radar.p; }
+  // the launchers of one side that can fire this kind of interceptor, nearest to p first, with rounds for a shot. own: a launcher's
+  // own reach for a missile coming down (a destroyer's: PicketBattery.REACH) instead of the layer's
+  can(side, arm, p, reach, own = true) {
+    return (this.net(side)?.batteries || []).map(b => [b, arm(b)]).filter(([b, w]) => w && b.radar.alive && !b.hidden && (b.ammo ?? 2) >= 2)
+      .map(([b, w]) => [flatDist(this.launcher(b), p), b, w]).filter(q => q[0] < (own && q[1].reach || reach)).sort((a, b) => a[0] - b[0]);
+  }
+  defend(m) {
+    const side = m.side === 'seoul' ? 'melbourne' : 'seoul', left = m.left; m.tried ||= {};
+    if (m.kind === 'cruise') {
+      const L = MissileShield.CRUISE; if (m.tried.cruise || left > L.from || left < L.to) return; m.tried.cruise = true;
+      const q = this.can(side, b => b.weapon, m.to, L.reach)[0]; if (q) this.fire(q[1], q[2], m, left * rnd(0.45, 0.62), L.pk, 'cruise');
+      return;
+    }
+    for (const L of MissileShield.LAYERS) {
+      if (m.tried[L.id] || left > L.from || left < L.to) continue; m.tried[L.id] = true;
+      const where = L.id === 'upper' ? m.p : m.to, q = this.can(side, MissileShield.ARMS[side][L.id], where, L.reach, L.id === 'lower')[0]; if (!q) continue;
+      this.fire(q[1], q[2], m, L.fly ? rnd(...L.fly) : left * rnd(0.45, 0.62), L.pk, L.id);
+    }
+  }
+  // two interceptors from the launcher, the first with the layer's chance; the rounds are spent
+  fire(b, weapon, m, T, pk, layer) {
+    const from = this.launcher(b), hit = Math.random() < pk; if (b.ammo !== undefined) b.ammo -= 2;
+    for (let i = 0; i < 2; i++) { const s = new Interceptor(add(from, [rnd(-6, 6), 4, rnd(-6, 6)]), m, T + i * 0.5, i === 0 && hit); s.weapon = weapon; s.layer = layer; s.site = b.label; this.M.shots.push(s); }
+    this.log.push({ t: this.M.op.t, side: m.side === 'seoul' ? 'melbourne' : 'seoul', layer, weapon, site: b.label, kind: m.kind, hit });
+    if (this.log.length > 60) this.log.shift();
   }
 }
 // =====================================================================
