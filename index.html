@@ -5806,6 +5806,10 @@ const MPS2KT = 1.94384, M2FT = 3.28084;
 // =====================================================================
 // ENVIRONMENT — time of day and weather, packed into shader uniforms.
 //     Add a new look by adding an entry here; every shader reads it through Environment.uniforms().
+//     Two settings go by the real world instead of a fixed look: the LIVE clock (SkyClock: the sun over Seoul at the player's own time,
+//     the sky between the four looks by how high it stands) and RANDOM weather (WeatherSchedule: one state after another through the
+//     hours, a front moving from the last into the next; the same for everyone at the same moment). The four named times and the
+//     named weathers stay what they were: a fixed look.
 // =====================================================================
 const TIMES_OF_DAY = {
   day: { name: 'Clear daylight', sun: [205, 48], disc: 1, stars: 0, night: 0, fog: 0.00009, shadowEl: 48,
@@ -5825,46 +5829,144 @@ const TIMES_OF_DAY = {
     sunC: '#eef2fa #c0cae0 #6a7898', fogC: '#1a2237 #232d45', lit: [0.3, 0.36, 0.55], shade: [0.17, 0.21, 0.38],
     cloud: '#141826 #1e2436 #2a3248 #3a445e #4e5a76' },
 };
+// haze: how much thicker the air is for the fog (0: as clear as the time of day makes it; 1.6: two and a half times the fog)
 const WEATHERS = {
-  clear: { name: 'Clear', cover: -0.55, base: 1150, overcast: 0, rain: 0 },
-  light: { name: 'Light clouds', cover: -0.22, base: 1050, overcast: 0, rain: 0 },
-  heavy: { name: 'Heavy clouds', cover: 0.42, base: 820, overcast: 0.65, rain: 0 },
-  rain: { name: 'Light rain', cover: 0.5, base: 760, overcast: 0.8, rain: 1 },
+  clear: { name: 'Clear', cover: -0.55, base: 1150, overcast: 0, rain: 0, haze: 0 },
+  light: { name: 'Light clouds', cover: -0.22, base: 1050, overcast: 0, rain: 0, haze: 0 },
+  heavy: { name: 'Heavy clouds', cover: 0.42, base: 820, overcast: 0.65, rain: 0, haze: 0 },
+  overcast: { name: 'Overcast', cover: 0.62, base: 700, overcast: 0.92, rain: 0, haze: 0.3 },
+  rain: { name: 'Light rain', cover: 0.5, base: 760, overcast: 0.8, rain: 1, haze: 0.2 },
+  storm: { name: 'Thunderstorm', cover: 0.72, base: 560, overcast: 1, rain: 1, haze: 0.7 },
+  haze: { name: 'Hazy', cover: -0.3, base: 1000, overcast: 0.25, rain: 0, haze: 1.6 },
 };
 
+// the sun over Seoul by the player's own clock, and the sky it makes: between the four looks of TIMES_OF_DAY by how high the sun is
+class SkyClock {
+  static LAT = 37.5;                 // degrees north: the world's Seoul
+  static ZONE = 135;                 // degrees east of the meridian the clock is kept by (Korea Standard Time): Seoul is 8 degrees west of it
+  static LON = 127;
+  // the looks at their sun heights (degrees): night below the first, full day above the last, mixed between
+  static KEYS = [[-10, 'night'], [-1, 'dusk'], [8, 'golden'], [28, 'day']];
+  static MOON = [140, 34];           // where the night's moon stands: the night look's light
+  // the sun's compass azimuth and its height (degrees) for a date: the local clock reads Seoul's time, the date gives the day of the year
+  static solar(date = new Date()) {
+    const start = new Date(date.getFullYear(), 0, 0), doy = Math.floor((date - start) / 864e5), hours = date.getHours() + date.getMinutes() / 60 + date.getSeconds() / 3600 + date.getMilliseconds() / 3.6e6;
+    const B = (doy - 81) * 360 / 364 * DEG, eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);   // the equation of time, minutes
+    const decl = 23.44 * DEG * Math.sin((doy + 284) * 360 / 365 * DEG), lat = SkyClock.LAT * DEG, H = (hours + (SkyClock.LON - SkyClock.ZONE) / 15 + eot / 60 - 12) * 15 * DEG;
+    const el = Math.asin(clamp(Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(H), -1, 1));
+    const A = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(lat) - Math.tan(decl) * Math.cos(lat));   // from the south, to the west
+    return { az: (A / DEG + 180 + 360) % 360, el: el / DEG, hours, doy };
+  }
+  // which of the four looks a sun height is nearest to (what the game's other rules read as the time of day)
+  static phase(el) { return el >= 18 ? 'day' : el >= 3.5 ? 'golden' : el >= -5.5 ? 'dusk' : 'night'; }
+  static hex(c) { return '#' + c.map(v => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0')).join(''); }
+  static mix(A, B, f) { const b = B.split(' '); return A.split(' ').map((h, i) => SkyClock.hex(hexRGB(h).map((c, j) => lerp(c, hexRGB(b[i])[j], f)))).join(' '); }
+  // the look for a sun at (az, el): the two looks round its height, mixed
+  static look(az, el) {
+    const K = SkyClock.KEYS; let a = K[0], b = K[0], f = 0;
+    if (el >= K.at(-1)[0]) a = b = K.at(-1); else if (el > K[0][0]) { let i = 1; while (el > K[i][0]) i++; a = K[i - 1]; b = K[i]; f = smoothstep(a[0], b[0], el); }
+    const A = TIMES_OF_DAY[a[1]], B = TIMES_OF_DAY[b[1]], num = k => lerp(A[k], B[k], f), arr = k => A[k].map((v, i) => lerp(v, B[k][i], f));
+    const night = smoothstep(K[1][0], K[0][0], el), dir = SkyClock.dir(az, el, night), sun = [az, Math.max(el, 2.5)];
+    return { name: 'Live clock', sun, sunVec: dir, disc: el > 0.5 || el < K[0][0] + 1 ? 1 : 0, stars: num('stars'), night: num('night'), fog: num('fog'), shadowEl: num('shadowEl'),
+      skyA: SkyClock.mix(A.skyA, B.skyA, f), skyS: SkyClock.mix(A.skyS, B.skyS, f), sunC: SkyClock.mix(A.sunC, B.sunC, f), fogC: SkyClock.mix(A.fogC, B.fogC, f), cloud: SkyClock.mix(A.cloud, B.cloud, f), lit: arr('lit'), shade: arr('shade') };
+  }
+  // the light's direction: the sun (no lower than the dusk look's 2.5 degrees), moving over to the moon as the night comes in
+  static dir(az, el, night) {
+    const S = sunDir(az, Math.max(el, 2.5)), M = sunDir(SkyClock.MOON[0], SkyClock.MOON[1]), v = S.map((c, i) => lerp(c, M[i], night)), l = Math.hypot(...v);
+    return v.map(c => c / l);
+  }
+}
+
+// the weather through the hours: a state for each stretch of EPOCH seconds, each following the one before it (never a jump from a clear
+// sky to a storm, but at the turn of the year, when a new chain begins); a front takes the first part of a stretch to move the sky from the old state to the new. Computed from the date alone,
+// so a moment always has the same sky (the game can be closed and opened again, and a test can ask for any moment). The odds follow Korea's year, roughly: a dry clear
+// winter, the haze of spring, the monsoon rains of June and July, summer storms in the afternoon, a clear autumn (estimates, not records)
+class WeatherSchedule {
+  static EPOCH = 1800;                // s one state holds (30 minutes)
+  static BLEND = 0.4;                 // of a stretch the front takes to arrive (twelve minutes)
+  static STAY = 0.3;                  // the chance a state simply goes on into the next stretch (it also stays when it is picked again: about half the time in all)
+  static LADDER = ['clear', 'light', 'heavy', 'overcast', 'rain', 'storm'];   // neighbours on it follow one another; haze goes with the clear skies
+  static ODDS = {                    // by season: clear light heavy overcast rain storm haze
+    winter: [40, 25, 15, 10, 4, 0, 6], spring: [25, 25, 15, 10, 10, 1, 14], monsoon: [8, 14, 20, 20, 28, 8, 2], august: [15, 20, 18, 12, 20, 12, 3], autumn: [38, 28, 12, 8, 8, 2, 4], november: [34, 26, 14, 10, 6, 0, 10],
+  };
+  static NAMES = ['clear', 'light', 'heavy', 'overcast', 'rain', 'storm', 'haze'];
+  static season(month) { return [0, 1, 11].includes(month) ? 'winter' : month < 5 ? 'spring' : month < 7 ? 'monsoon' : month === 7 ? 'august' : month < 10 ? 'autumn' : 'november'; }
+  // the chances of each state for a stretch that begins at `date`: the season's, with haze likelier at dawn and storms in a summer afternoon
+  static odds(date) {
+    const o = WeatherSchedule.ODDS[WeatherSchedule.season(date.getMonth())].slice(), h = date.getHours(), summer = date.getMonth() >= 5 && date.getMonth() <= 7;
+    if (h >= 4 && h < 9) o[6] *= 2.5; else if (h >= 11 && h < 17) o[6] *= 0.5;
+    if (summer && h >= 13 && h < 19) o[5] *= 2;
+    return o;
+  }
+  static rng(n) { let t = (Math.imul(n | 0, 0x9e3779b1) ^ 0x85ebca6b) >>> 0; t = Math.imul(t ^ (t >>> 15), 0x2c1b3c6d) >>> 0; t = Math.imul(t ^ (t >>> 12), 0x297a2d39) >>> 0; return ((t ^ (t >>> 15)) >>> 0) / 4294967296; }
+  static pick(list, weights, r) { const sum = list.reduce((a, id) => a + weights[id], 0); let x = r * sum; for (const id of list) { x -= weights[id]; if (x < 0) return id; } return list.at(-1); }
+  // the state of stretch n: the year's chain from its first stretch (a state of its own picking), each stretch following the one before it;
+  // kept as far as it has been worked out, so asking for the stretches in turn costs one step each
+  static state(n) {
+    const W = WeatherSchedule, N = W.NAMES, year = new Date(n * W.EPOCH * 1000).getFullYear(), first = Math.ceil(new Date(year, 0, 1).getTime() / (W.EPOCH * 1000));
+    const chain = (W.chains ||= new Map()).get(year) || (W.chains.set(year, { first, ids: [] }), W.chains.get(year));
+    for (let k = first + chain.ids.length; k <= n; k++) {
+      const date = new Date(k * W.EPOCH * 1000), o = W.odds(date), weights = Object.fromEntries(N.map((c, i) => [c, o[i]])), r = W.rng(k * 7 + 3), id = chain.ids.at(-1);
+      if (!id) { chain.ids.push(W.pick(N, weights, r)); continue; }
+      const i = W.LADDER.indexOf(id), near = i < 0 ? ['haze', 'clear', 'light'] : [id, W.LADDER[i - 1], W.LADDER[i + 1], ...(i === 0 ? ['haze'] : [])].filter(Boolean);
+      chain.ids.push(W.rng(k * 13 + 5) < W.STAY ? id : W.pick(near, weights, r));
+    }
+    return chain.ids[n - first];
+  }
+  // the sky at a moment: { id: the state the sky is nearer to, from, to, k: how far the front has come, w: the weather's numbers }
+  static at(date = new Date()) {
+    const W = WeatherSchedule, ms = date.getTime(), n = Math.floor(ms / (W.EPOCH * 1000)), p = (ms / 1000 - n * W.EPOCH) / W.EPOCH, k = smoothstep(0, W.BLEND, p);
+    const to = W.state(n), from = W.state(n - 1), A = WEATHERS[from], B = WEATHERS[to], w = { name: B.name };
+    for (const key of ['cover', 'base', 'overcast', 'rain', 'haze']) w[key] = lerp(A[key], B[key], k);
+    return { id: k > 0.5 ? to : from, from, to, k, w };
+  }
+}
+
 class Environment {
-  constructor(time = 'golden', weather = 'light') { this.set(time, weather); }
-  set(time, weather) {
-    this.timeId = TIMES_OF_DAY[time] ? time : 'golden';
-    this.weatherId = WEATHERS[weather] ? weather : 'light';
-    this.front = null;
-    this._build(WEATHERS[this.weatherId]);
+  // time: one of TIMES_OF_DAY, or 'live' (the sun by the clock); weather: one of WEATHERS, or 'random' (WeatherSchedule). A named one stays
+  // as it is; the other two follow the date: refresh() moves them on
+  constructor(time = 'golden', weather = 'light', date = new Date()) { this.set(time, weather, date); }
+  set(time, weather, date = new Date()) {
+    this.live = time === 'live'; this.auto = weather === 'random';
+    this.timeSetting = this.live || TIMES_OF_DAY[time] ? time : 'golden'; this.weatherSetting = this.auto || WEATHERS[weather] ? weather : 'light';
+    this.front = null; this._follow(date); this._build(this._base());
+  }
+  // the live sun and the random weather at a date; the others are as they were set
+  _follow(date) {
+    if (this.live) { this.sun = SkyClock.solar(date); this.look = SkyClock.look(this.sun.az, this.sun.el); this.timeId = SkyClock.phase(this.sun.el); } else { this.sun = null; this.look = null; this.timeId = this.timeSetting; }
+    if (this.auto) { this.sky = WeatherSchedule.at(date); this.weatherId = this.sky.id; } else { this.sky = null; this.weatherId = this.weatherSetting; }
+  }
+  // the weather's numbers before any passing front: the random weather's of the moment, or the named weather's
+  _base() { return this.sky ? this.sky.w : WEATHERS[this.weatherId]; }
+  // the live clock and the random weather moved on to `date` (the look is built again only when one of them is on); true if they were
+  refresh(date = new Date()) {
+    if (!this.live && !this.auto) return false;
+    this._follow(date); this._build(this.front ? this._front(this.front.id, this.front.k) : this._base()); return true;
   }
   // a passing weather front: the sky drifts from the chosen weather toward `toward` (k = 0..1) without changing
   // the setting itself; k = 0 (or null) clears it
   blend(toward, k) {
     k = clamp(k || 0, 0, 1);
-    if (!WEATHERS[toward] || k === 0) { if (this.front) { this.front = null; this._build(WEATHERS[this.weatherId]); } return; }
+    if (!WEATHERS[toward] || k === 0) { if (this.front) { this.front = null; this._build(this._base()); } return; }
     if (this.front?.id === toward && Math.abs(this.front.k - k) < 0.01) return;
-    const a = WEATHERS[this.weatherId], b = WEATHERS[toward], w = { name: b.name };
-    for (const key of ['cover', 'base', 'overcast', 'rain']) w[key] = lerp(a[key], b[key], k);
-    this.front = { id: toward, k }; this._build(w);
+    this.front = { id: toward, k }; this._build(this._front(toward, k));
   }
+  _front(toward, k) { const a = this._base(), b = WEATHERS[toward], w = { name: b.name }; for (const key of ['cover', 'base', 'overcast', 'rain', 'haze']) w[key] = lerp(a[key] ?? 0, b[key] ?? 0, k); return w; }
   get weatherNow() { return this.front && this.front.k > 0.5 ? this.front.id : this.weatherId; }
   _build(w) {
-    const t = this.t = TIMES_OF_DAY[this.timeId]; this.w = w;
-    const L = sunDir(t.sun[0], t.sun[1]);
+    const t = this.t = this.look || TIMES_OF_DAY[this.timeId]; this.w = w;
+    const L = t.sunVec || sunDir(t.sun[0], t.sun[1]);
     SUN[0] = L[0]; SUN[1] = L[1]; SUN[2] = L[2];
     // shadows are baked from a sun no lower than shadowEl so dusk bakes stay quick
     this.shadowSun = sunDir(t.sun[0], Math.max(t.sun[1], t.shadowEl));
     const vec = hexes => new Float32Array(hexes.split(' ').flatMap(h => hexRGB(h)));
     const grey = (arr, k) => { const o = new Float32Array(arr); for (let i = 0; i < o.length; i += 3) { const m = (o[i] + o[i + 1] + o[i + 2]) / 3; for (let c = 0; c < 3; c++) o[i + c] = lerp(o[i + c], m * 0.92, k); } return o; };
-    const oc = w.overcast;
+    const oc = w.overcast, haze = w.haze || 0;
     this.u = {
       skyA: grey(vec(t.skyA), oc * 0.8), skyS: grey(vec(t.skyS), oc * 0.85), sunC: vec(t.sunC), fogC: grey(vec(t.fogC), oc * 0.75),
       lit: new Float32Array(t.lit.map(v => v * (1 - oc * 0.22))), shade: new Float32Array(t.shade.map(v => v * (1 - oc * 0.12))),
       cloudC: grey(vec(t.cloud), oc * 0.55),
-      env: new Float32Array([t.fog * (1 + oc * 0.9 + w.rain * 0.8), t.night, oc, w.rain]),
+      env: new Float32Array([t.fog * (1 + oc * 0.9 + w.rain * 0.8 + haze * 0.8), t.night, oc, w.rain]),
       env2: new Float32Array([t.disc * (oc > 0.5 ? 0 : 1), clamp(-w.cover * 1.6, 0, 1) * (1 - oc), t.stars * (1 - oc), this.timeId === 'night' ? 1 : 0]),
       cloud: new Float32Array([w.base, w.cover, 1 + oc * 0.4, 1]),
     };
@@ -7345,6 +7447,7 @@ I18N.add('ko', {
   // time of day and weather
   'Clear daylight': '맑은 낮', 'Golden hour': '해 질 녘', 'Dusk': '황혼', 'Night': '밤',
   'Clear': '맑음', 'Light clouds': '구름 조금', 'Heavy clouds': '구름 많음', 'Light rain': '약한 비',
+  'Live clock': '지금 시각', 'Random': '무작위', 'Overcast': '흐림', 'Thunderstorm': '뇌우', 'Hazy': '연무',
 });
 // =====================================================================
 // 한국어 — the aircraft: roles, engines, the published specification rows, categories and paint schemes.
@@ -27432,9 +27535,12 @@ class MenuArt {
 // =====================================================================
 // SAVE — settings, selections and campaign progress in localStorage (best effort)
 // =====================================================================
+// The sky a new player gets: the clock's own time and random weather (Environment: SkyClock, WeatherSchedule). A browser driven by a program
+// (the tests) gets the fixed golden hour with light clouds instead, so that a picture or a pixel is the same each time it is taken.
+const AUTOMATED = typeof navigator !== 'undefined' && navigator.webdriver === true;
 const DEFAULT_SAVE = {
   settings: { quality: 'high', res: 'auto', visualStyle: 'clean', sens: 1, invertY: false, sfx: 0.8, engine: 0.6, music: false, sound: false,
-    device: 'mouse', boostToggle: false, keyboardSens: 0.8, bindings: {...DEFAULT_BINDINGS}, difficulty: 'normal', time: 'golden', weather: 'light', traffic: true, assist: 'safe',
+    device: 'mouse', boostToggle: false, keyboardSens: 0.8, bindings: {...DEFAULT_BINDINGS}, difficulty: 'normal', time: AUTOMATED ? 'golden' : 'live', weather: AUTOMATED ? 'light' : 'random', traffic: true, assist: 'safe',
     dynamic: true, eventRate: 'normal', chains: true, rare: true, radio: true, voice: true, radioVol: 0.8, autoDismiss: 30, combatEvents: true, groundBattle: false, groundUnits: 'normal', freeTank: 'k2' },
   selected: { aircraft: 'f16', livery: {} },
   campaign: { completed: {}, scores: {}, fought: {}, stats: { kills: 0, flights: 0, time: 0 } },
@@ -27452,15 +27558,22 @@ class SaveStore {
     s.bindings=normalizeBindings(s.bindings);
     if(!['mouse','trackpad','keyboard'].includes(s.device))s.device='mouse';
     s.keyboardSens=Number.isFinite(s.keyboardSens)?clamp(s.keyboardSens,0.3,1):0.8;
-    for(const [k,values] of Object.entries({quality:['low','medium','high'],visualStyle:['clean','classic'],res:['auto','fine','standard','coarse'],difficulty:['easy','normal','hard'],time:Object.keys(TIMES_OF_DAY),weather:Object.keys(WEATHERS),eventRate:['low','normal','high'],autoDismiss:[15,30,0],groundBattle:[true,false],groundUnits:['low','normal','high']}))if(!values.includes(s[k]))s[k]=DEFAULT_SAVE.settings[k];
+    for(const [k,values] of Object.entries({quality:['low','medium','high'],visualStyle:['clean','classic'],res:['auto','fine','standard','coarse'],difficulty:['easy','normal','hard'],time:['live',...Object.keys(TIMES_OF_DAY)],weather:['random',...Object.keys(WEATHERS)],eventRate:['low','normal','high'],autoDismiss:[15,30,0],groundBattle:[true,false],groundUnits:['low','normal','high']}))if(!values.includes(s[k]))s[k]=DEFAULT_SAVE.settings[k];
     s.freeTank=FreeTank.of(s);   // free flight's friendly tank: the K2 unless the M1A2 was chosen
     for(const k of ['sens','sfx','engine','radioVol'])s[k]=Number.isFinite(s[k])?clamp(s[k],0,k==='sens'?2:1):DEFAULT_SAVE.settings[k];
     // one-time: radio voice reading became the default (older saves had it off without anyone choosing it)
     const m=this.data.migrated=(this.data.migrated&&typeof this.data.migrated==='object')?this.data.migrated:{};if(!m.radioVoice){s.voice=true;m.radioVoice=true;}
+    // one-time: the sky follows the clock and the weather is random (older saves have the golden hour and light clouds, the old defaults, unless the player picked others)
+    SaveStore.liveSky(this.data);
     // one-time: free flight's standing ground battle became optional and off (the war's operations fight it now)
     if(!m.westCoastBattle){s.groundBattle=false;m.westCoastBattle=true;}
     if(!AIRCRAFT_ORDER.includes(this.data.selected.aircraft))this.data.selected.aircraft='f16';
     this.data.unlocks=this.data.unlocks.filter(x=>typeof x==='string');
+  }
+  static liveSky(data, automated = AUTOMATED) {
+    const m = data.migrated = (data.migrated && typeof data.migrated === 'object') ? data.migrated : {};
+    if (!m.liveSky) { const s = data.settings; if (!automated) { if (s.time === 'golden') s.time = 'live'; if (s.weather === 'light') s.weather = 'random'; } m.liveSky = true; }   // (a look chosen on purpose stays)
+    return data;
   }
   static merge(base, over) {
     if (!over || typeof over !== 'object' || Array.isArray(over)) return base;
@@ -27932,7 +28045,7 @@ function registerCoreScreens(menu, app) {
         field(tr('Radio voice'),'voice',[[true,tr('Read calls aloud')],[false,tr('Subtitles only')]],tr('Speaks each call in the browser\'s English voice while sound is on; subtitles follow your language.')),field(tr('Music'),'music',[[false,tr('Off')],[true,tr('On')]])
       ]:[
         field(tr('Difficulty'),'difficulty',[['easy',tr('Easy')],['normal',tr('Normal')],['hard',tr('Hard')]]),field(tr('Flight assist'),'assist',[['safe',tr('Safe — no collisions')],['standard',tr('Standard — mistakes crash')],['off',tr('Off — manual')]],tr('Applies to every mode. Safe and Standard both level the wings and help with taxi and landing; only Safe pulls up from the ground and buildings. Off is fully manual. On Standard and Off a collision destroys the aircraft and ejects the pilot.')),
-        field(tr('Time of day'),'time',Object.entries(TIMES_OF_DAY).map(([k,t])=>[k,tr(t.name)])),field(tr('Weather'),'weather',Object.entries(WEATHERS).map(([k,w])=>[k,tr(w.name)])),
+        field(tr('Time of day'),'time',[['live',tr('Live clock')],...Object.entries(TIMES_OF_DAY).map(([k,t])=>[k,tr(t.name)])]),field(tr('Weather'),'weather',[['random',tr('Random')],...Object.entries(WEATHERS).map(([k,w])=>[k,tr(w.name)])]),
         field(tr('Background traffic'),'traffic',[[true,tr('On')],[false,tr('Off')]])];
       body.replaceChildren(h('div',{class:'settings-grid'},fields));
     };
@@ -28570,6 +28683,7 @@ class Game {
 // =====================================================================
 // APP — bootstrap, sizing and the main loop
 // =====================================================================
+const SKY_STEP = 5;   // s between the moves of the live clock and the random weather (Environment.refresh)
 class App {
   constructor() {
     this.bus = new EventBus();
@@ -28592,7 +28706,8 @@ class App {
         { genHeight: window.genHeight, genFeatures: window.genFeatures, regionFeatures: window.regionFeatures, genShadow: window.genShadow, genCloud: window.genCloud });
       this.gen = gen;
       this.env = new Environment(this.save.settings.time, this.save.settings.weather);
-      const data = await gen.generate(f => this.ui.progress(f, f < 0.58 ? tr('SHAPING THE LAND') : tr('CASTING LONG SHADOWS')));
+      this.bakedSun = this.env.shadowSun.slice();   // the light the shadows are cast in; rebaked when the live clock has moved it on (bakeShadows)
+      const data = await gen.generate(f => this.ui.progress(f, f < 0.58 ? tr('SHAPING THE LAND') : tr('CASTING LONG SHADOWS')), 'seoul', this.bakedSun.slice());
       this.ui.progress(0.98, tr('LIGHTING THE SKY'));
       await new Promise(r => setTimeout(r, 0));
       const gl = this.renderer.gl;
@@ -28632,7 +28747,7 @@ class App {
       this.bus.on('cmd:assist',()=>{if(this.game.state!=='play')return;const on=ASSIST.next(this.game.assistLevel);this.save.settings.assist=on;this.save.save();this.game.setAssist(on);this.input.clear();this.game.controls.cursor=[this.W/2,this.game.centerY];document.activeElement?.blur();this.game.combat.message(ASSIST.message[on]);});
       this.bus.on('cmd:fullscreen', () => this.toggleFullscreen());
       this.bus.on('cmd:sound', () => { this.save.settings.sound=this.audio.on;this.save.save(); });
-      this.bus.on('structures:changed',()=>{this.shadowRequest=(this.shadowRequest||0)+1;clearTimeout(this.structureShadowTimer);this.structureShadowTimer=setTimeout(()=>this.setEnvironment(this.env.timeId,this.env.weatherId,true).catch(console.error),700);});
+      this.bus.on('structures:changed',()=>{this.shadowRequest=(this.shadowRequest||0)+1;clearTimeout(this.structureShadowTimer);this.structureShadowTimer=setTimeout(()=>this.bakeShadows(true).catch(console.error),700);});
       this.applySettings();
       this.ui.ready();
       this.game.step(0.016);
@@ -28648,17 +28763,25 @@ class App {
       this.ui.error(String(e.message || e).split('\n')[0]);
     }
   }
-  // switch time of day / weather; a new sun direction re-bakes the long shadows in the workers
+  // switch time of day / weather ('live' and 'random' follow the clock: Environment); a new sun direction re-bakes the long shadows in the workers
   async setEnvironment(time, weather, forceShadow=false) {
-    const sunChanged = time !== this.env.timeId;
     this.env.set(time, weather);
-    if (sunChanged || forceShadow) {
-      const sun=this.env.shadowSun.slice(), request=(this.shadowRequest||0)+1;this.shadowRequest=request;
-      // every generated region's sun shadows, rebaked (queued with the other jobs of the one worker pool)
-      await this.queue(async()=>{
-        for(const r of this.world.regions){if(!r.ready)continue;const shadow=await this.gen.bakeShadow(r.data,sun);if(request===this.shadowRequest)this.worldPass.setShadow(shadow,r.id);}
-      });
-    }
+    await this.bakeShadows(forceShadow);
+  }
+  // every generated region's sun shadows, rebaked when the light has moved on (more than 4 degrees from the one they were cast in: a quarter of an hour of sun) or on demand
+  async bakeShadows(force=false) {
+    const sun=this.env.shadowSun.slice(), was=this.bakedSun;
+    if (!force && was && sun[0]*was[0]+sun[1]*was[1]+sun[2]*was[2] > Math.cos(4*DEG)) return;
+    this.bakedSun=sun; const request=(this.shadowRequest||0)+1;this.shadowRequest=request;
+    // (queued with the other jobs of the one worker pool)
+    await this.queue(async()=>{
+      for(const r of this.world.regions){if(!r.ready)continue;const shadow=await this.gen.bakeShadow(r.data,sun);if(request===this.shadowRequest)this.worldPass.setShadow(shadow,r.id);}
+    });
+  }
+  // the live clock and the random weather move on with the date: every few seconds, and the shadows follow the sun
+  followSky(dt) {
+    this.skyT=(this.skyT||0)+dt; if (this.skyT<SKY_STEP) return; this.skyT=0;
+    if (this.env.refresh()) this.bakeShadows().catch(console.error);
   }
   // the worker pool serves one job at a time: region generation and shadow bakes run in turn
   queue(job) { this.jobs=(this.jobs||Promise.resolve()).catch(()=>{}).then(job); return this.jobs; }
@@ -28710,6 +28833,7 @@ class App {
     this.tick(dt);
   }
   tick(dt) {
+    this.followSky(dt);
     if (this.hangar?.active) { this.audio.update({...this.game.jet,rpm:[0,0],ab:0,speed:0,rolling:false},false); this.hangar.render(dt); this.overlay.ctx.clearRect(0,0,this.W,this.H); return; }
     this.input.update();
     if(['play','ejecting'].includes(this.game.state)||this.preview)this.game.step(dt);
@@ -28783,7 +28907,7 @@ class App {
     CFG.render.targetHeight={auto:900,fine:900,standard:540,coarse:360}[s.res]||900;
     CFG.world.drawDist={low:5500,medium:7500,high:9000}[s.quality]||9000;
     this.resize();
-    if(this.env.timeId!==s.time||this.env.weatherId!==s.weather)this.setEnvironment(s.time,s.weather).catch(e=>this.game.combat.message(e.message));
+    if(this.env.timeSetting!==s.time||this.env.weatherSetting!==s.weather)this.setEnvironment(s.time,s.weather).catch(e=>this.game.combat.message(e.message));
     if(this.audio.on!==s.sound && (s.sound||this.audio.ctx))this.audio.toggle();
     this.ui.sound(this.audio.on);
     g.setAssist(s.assist);
@@ -28803,7 +28927,7 @@ class App {
       ready: true,
       start: () => this.launch({mode:'free',start:'airborne'}),
       launch: options => this.launch(options),
-      defs: { AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, BrevityCalls, PopUpBattery, PopUpThreats, MapDefences, MissileBrigade, ShipDecks, SeaPickets, PicketBattery, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
+      defs: { SkyClock, WeatherSchedule, Environment, SaveStore, SKY_STEP, AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, BrevityCalls, PopUpBattery, PopUpThreats, MapDefences, MissileBrigade, ShipDecks, SeaPickets, PicketBattery, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
       i18n: I18N,   // the language: lang, set(), t(), missing (the English text that had no translation)
       app: app,
       sim: g,
