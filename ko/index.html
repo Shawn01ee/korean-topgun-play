@@ -6111,6 +6111,73 @@ class EventBus {
 }
 
 // =====================================================================
+// EVENTS — what one part of the game tells the others through the EventBus, named in one place with what comes with each. A system
+// that has to act when something happens subscribes to the event instead of looking for it every frame. New code uses these names;
+// older code still writes the same strings out.
+// =====================================================================
+const EV = Object.freeze({
+  // the world and the fight
+  IMPACT: 'impact',                     // { p, air, charge, crater, dist }: a blast, in the air or on the ground
+  KILL: 'kill',                         // { e, by }: an aircraft or unit destroyed
+  PLAYER_HIT: 'player:hit',             // { dmg, by }
+  STRUCTURE_DOWN: 'structure:down',     // { b }: a building brought down
+  STRUCTURES_CHANGED: 'structures:changed',
+  GUN_HIT: 'gun:hit', GUN_IMPACT: 'gun:impact',
+  MISSILE_FIRED: 'missile:fired', MISSILE_ARMED: 'missile:armed', MISSILE_EMPTY: 'missile:empty', MISSILE_CHARGING: 'missile:charging',
+  FLARE: 'flare', COOKOFF: 'cookoff', THUNDER: 'thunder', REGION_READY: 'region:ready', BORDER_CROSSED: 'border:crossed', CARGO_LANDED: 'cargo:landed',
+  SAM_POPUP: 'sam:popup',               // { battery, target, team }: a pop-up SAM switches on
+  RAID_WARNING: 'raid:warning',         // { raid }: a raid on Seohan lifts off (free flight)
+  RAID_OVER: 'raid:over',               // { raid, hits, cuts, released, lost }
+  // the ground battle
+  GROUND_ARRIVED: 'ground:arrived',     // { unit }: a ground unit at the end of its route
+  GROUND_DOWN: 'ground:down', GROUND_SPOTTED: 'ground:spotted', GROUND_WAVE: 'ground:wave',
+  UNIT_SENT: 'unit:sent',               // { unit, home, post }: a unit leaves its home for a post (DeploymentSystem)
+  UNIT_POSTED: 'unit:posted',           // { unit, post }: it is there
+  // the pilot and the aircraft
+  ROLL: 'roll', HARDTURN: 'hardturn', WEAPON_SELECTED: 'weapon:selected', INPUT_MOVED: 'input:moved',
+  EJECT_CANOPY: 'eject:canopy', EJECT_CATAPULT: 'eject:catapult', EJECT_ROCKET: 'eject:rocket', EJECT_CHUTE: 'eject:chute', EJECT_LAND: 'eject:land',
+  // the radio
+  RADIO_OFFER: 'radio:offer', RADIO_TICK: 'radio:tick', RADIO_CLEAR: 'radio:clear',
+  // the player's commands: cmd:<name> (cmd:fire, cmd:pause, cmd:target, cmd:flare, cmd:view, ...)
+  cmd: name => `cmd:${name}`,
+  // the total war's own notices (WarState.tell), passed on in flight by TotalWarOp: war:seen { op }, war:launched { op },
+  // war:loss { op, craft }, war:delivery { op } ...
+  war: what => `war:${what}`,
+});
+// =====================================================================
+// ENTITIES, COMPONENTS, SYSTEMS — an entity's data kept apart from what is done with it. An entity is any of the game's objects
+// (a ground unit, an aircraft, a missile): it keeps its own class. A component is plain data put on it, kept here by its kind;
+// a system does one thing to every entity that has the components it needs, whatever its class. Behaviour that many kinds of
+// entity share (going from home to a post, ...) goes into a component and a system, not into each class.
+//   EcsWorld    the components, by kind; query() gives the entities that have every kind asked for
+//   EcsSystem   one system: its query (needs), run every frame; a GameSystem to the game (update, collect, shift, reset)
+// =====================================================================
+class EcsWorld {
+  constructor() { this.stores = new Map(); }
+  store(C) { let s = this.stores.get(C); if (!s) this.stores.set(C, s = new Map()); return s; }
+  add(e, c) { this.store(c.constructor).set(e, c); return c; }
+  get(e, C) { return this.stores.get(C)?.get(e) ?? null; }
+  has(e, C) { return !!this.stores.get(C)?.has(e); }
+  remove(e, C) { this.stores.get(C)?.delete(e); }
+  drop(e) { for (const s of this.stores.values()) s.delete(e); }   // an entity gone: all its components with it
+  // the entities that have all these kinds (a list made now: a system may add or drop components as it goes)
+  query(...Cs) {
+    const S = Cs.map(C => this.store(C)), first = S.reduce((a, b) => (b.size < a.size ? b : a));
+    return [...first.keys()].filter(e => S.every(s => s.has(e)));
+  }
+  count(C) { return this.stores.get(C)?.size || 0; }
+  clear() { this.stores.clear(); }   // a new flight
+}
+
+class EcsSystem {
+  static needs = [];
+  constructor(g) { this.g = g; }
+  get world() { return this.g.ecs; }
+  update(dt, g) { if (g.state !== 'play' && g.state !== 'ejecting') return; for (const e of this.world.query(...this.constructor.needs)) this.tick(dt, e); }
+  tick(dt, e) {}
+  collect(frame, g) {} shift(dx, dz) {} reset() {}
+}
+// =====================================================================
 // LANGUAGE — the game in English or Korean (한국어).
 //   tr(text, vars)  the text in the player's language. The English text is the key; the Korean tables (i18n/ko_*.js)
 //                   are transcreations, written to read naturally in Korean rather than word for word. Live values go
@@ -9194,6 +9261,9 @@ void main() {
   else if (vMat == 13) c = F3(#1a1820, #24222c, #33303c, t);
   else if (vMat == 14) { c = #ff4a3a; emissive = true; }
   else if (vMat == 15) { c = #5aff8a; emissive = true; }
+  else if (vMat == 16) c = F3(#6a5418, #c8a032, #f2d05a, t);   // a warhead's yellow band
+  else if (vMat == 17) c = F3(#2a2016, #54422c, #7e6446, t);   // a rocket motor's brown band
+  else if (vMat == 18) c = F3(#262e20, #445034, #66764c, t);   // olive drab
   else c = F3(#54506a, #8a8698, #b4b0bc, t);
   if (!emissive) c *= uTint;
   oC = vec4(c, 1.0);
@@ -10357,7 +10427,7 @@ class CompositePass {
 // =====================================================================
 // material ids understood by the mesh shader
 const MAT = { PAINT: 0, RADOME: 1, CANOPY: 2, ACCENT: 3, DARK: 4, METAL: 5, GLOW: 6, MSL: 7, SEEKER: 8, GREY: 9,
-  GEAR: 10, TIRE: 11, PAINT2: 12, FRAME: 13, NAVRED: 14, NAVGREEN: 15 };
+  GEAR: 10, TIRE: 11, PAINT2: 12, FRAME: 13, NAVRED: 14, NAVGREEN: 15, BAND_Y: 16, BAND_B: 17, OLIVE: 18 };   // (bands: a warhead's yellow, a rocket motor's brown; OLIVE: army missiles' paint)
 
 class MeshBuilder {
   constructor() { this.v = []; }
@@ -13007,28 +13077,28 @@ WEAPONS['SA-10'] = {
   published: [['Role', 'Long-range surface-to-air missile system'], ['Guidance', 'Command with track-via-missile (the battery\'s engagement radar guides it)'], ['Range', '5V55R: 47–75 km'], ['Ceiling', 'About 27 km (25–30 km cited)'], ['Lowest target', '25 m'], ['Missile', '7 m long, 0.45 m across, about 1,450 kg; 100 kg warhead']],
   sources: [['CSIS Missile Threat: S-300', 'https://missilethreat.csis.org/defsys/s-300/'], ['FAS: S-300PMU', 'https://nuke.fas.org/guide/russia/airdef/s-300pmu.htm'], ['Wikipedia: S-300 missile system', 'https://en.wikipedia.org/wiki/S-300_missile_system']],
   sim: { speed: 1700, accel: 700, burn: 8, drag: 0.00007, g: 40, life: 22, lockRange: 6200, cone: 3.1, lockTime: 0, blast: 22, damage: 140, crater: 0.8, charge: 100, smoke: 0.6, mez: 6200, ceiling: 27000, floor: 25, track: 4, reload: 9, rounds: 8 },
-  model: { ...WEAPONS['AIM-120C'].model, len: 7.0, dia: 0.45 },
+  model: { ...WEAPONS['AIM-120C'].model, len: 7.25, dia: 0.45, bands: false },   // the 5V55R: 7.25 m (CSIS Missile Threat), 0.45 m
 };
 WEAPONS['SA-11'] = {
   name: '9K37M1 Buk-M1 (SA-11 Gadfly), 9M38 missile', kind: 'sam', guidance: 'sarh', label: 'SA-11', side: 'enemy', rwr: '11',
   published: [['Role', 'Medium-range surface-to-air missile system'], ['Guidance', 'Semi-active radar homing (the launcher\'s own radar illuminates the target)'], ['Range', '3–35 km'], ['Ceiling', '22 km'], ['Lowest target', '15 m'], ['Missile', 'About 690 kg; about 70 kg warhead']],
   sources: [['Wikipedia: Buk missile system', 'https://en.wikipedia.org/wiki/Buk_missile_system'], ['Army Recognition: SA-11 Gadfly', 'https://armyrecognition.com/military-products/army/air-defense-systems/air-defense-vehicles/sa-11-gadfly-9k37-buk-m1-russia-uk'], ['Air Power Australia: 9K37 Buk', 'https://ausairpower.net/APA-9K37-Buk.html']],
   sim: { speed: 1000, accel: 450, burn: 7, drag: 0.00008, g: 32, life: 20, lockRange: 4200, cone: 3.1, lockTime: 0, blast: 17, damage: 125, crater: 0.7, charge: 70, smoke: 0.55, mez: 4200, ceiling: 22000, floor: 15, track: 3, reload: 7, rounds: 8 },
-  model: { ...WEAPONS['AIM-120C'].model, len: 5.5, dia: 0.4 },
+  model: { ...WEAPONS['AIM-120C'].model, len: 5.5, dia: 0.4 , bands: false },
 };
 WEAPONS['SA-15'] = {
   name: '9K331 Tor-M1 (SA-15 Gauntlet), 9M331 missile', kind: 'sam', guidance: 'radar', label: 'SA-15', side: 'enemy', rwr: '15',
   published: [['Role', 'Short-range point-defence missile system'], ['Guidance', 'Radio command (the vehicle\'s tracking radar)'], ['Range', '1.5–12 km (15 km cited for the 9M331)'], ['Ceiling', '6 km'], ['Lowest target', '10 m'], ['Missile', '165 kg; Mach 2 and more']],
   sources: [['CSIS Missile Threat: Tor', 'https://missilethreat.csis.org/defsys/tor/'], ['Army Recognition: Tor-M1', 'https://armyrecognition.com/military-products/army/air-defense-systems/air-defense-vehicles/tor-m1-9a331-sa-15-gauntlet-russia-uk']],
   sim: { speed: 800, accel: 600, burn: 4, drag: 0.0001, g: 30, life: 14, lockRange: 2450, cone: 3.1, lockTime: 0, blast: 12, damage: 115, crater: 0.5, charge: 15, smoke: 0.5, mez: 2450, ceiling: 6000, floor: 10, track: 2, reload: 4, rounds: 8 },
-  model: { ...WEAPONS['AIM-9X'].model, len: 2.9, dia: 0.235 },
+  model: { ...WEAPONS['AIM-9X'].model, len: 2.9, dia: 0.235 , bands: false },
 };
 WEAPONS['SA-18'] = {
   name: '9K38 Igla (SA-18 Grouse), 9M39 missile', kind: 'sam', guidance: 'ir', label: 'SA-18', side: 'enemy', rwr: null,
   published: [['Role', 'Man-portable surface-to-air missile'], ['Guidance', 'Passive infrared homing (no radar: a radar warning receiver hears nothing before it flies)'], ['Range', '0.5–5.2 km'], ['Ceiling', '3.5 km'], ['Lowest target', '10 m'], ['Missile', '570 m/s peak; 1.17 kg warhead']],
   sources: [['Wikipedia: 9K38 Igla', 'https://en.wikipedia.org/wiki/9K38_Igla'], ['Army Recognition: SA-18 Grouse', 'https://armyrecognition.com/military-products/army/air-defense-systems/man-portable-air-defense-systems/sa-18-grouse-9k38-igla-russia-uk']],
   sim: { ccm: 0.4, speed: 570, accel: 450, burn: 2.5, drag: 0.00016, g: 28, life: 9, lockRange: 1600, cone: 3.1, lockTime: 0, blast: 7, damage: 90, crater: 0.3, charge: 1.2, smoke: 0.5, mez: 1600, ceiling: 3500, floor: 10, track: 1.5, reload: 20, rounds: 2 },
-  model: { ...WEAPONS['AIM-9X'].model, len: 1.57, dia: 0.072 },
+  model: { ...WEAPONS['AIM-9X'].model, len: 1.57, dia: 0.072 , bands: false },
 };
 // Seoul's K-SAM Cheonma, the missile of its pop-up SAM (ops/popup_sam.js; the vehicle: ground_equipment.js). Published figures (missilery.info; the Agency for Defense Development via Asia Business Daily; FAS). Its zone
 // on this compressed map follows the same rule: 4.5 km x sqrt(10 km / 40 km) = 2.25 km
@@ -13064,14 +13134,14 @@ WEAPONS['R-74M2'] = {
   published: [['Role', 'Short-range air-to-air, made for the Su-57\'s side bays'], ['Guidance', 'All-aspect infrared with inertial navigation'], ['Range', '40 km (R-74 family)'], ['Speed', 'Mach 2.5 (R-73 family)'], ['Warhead', '7.4 kg (R-73 family)'], ['Weight', '105 kg (R-73 family)'], ['Length', '2.93 m (R-73 family)'], ['Fin span', '434 mm']],
   sources: [['Wikipedia: R-73 (missile)', 'https://en.wikipedia.org/wiki/R-73_(missile)']],
   sim: { ccm: 0.65, speed: 830, accel: 410, burn: 5, drag: 0.00012, g: 48, life: 14, lockRange: 6500, cone: 1.2, lockTime: 0.8, acq: 0.2, track: 1.2, aspect: 0.55, blast: 13, damage: 105, crater: 0.6, charge: 4, smoke: 0.4 },
-  model: { len: 2.93, dia: 0.165, nose: 'seeker', wings: [0.17, 0.35, 0.4], tail: [0.22, 0.34] },
+  model: { len: 2.93, dia: 0.165, nose: 'seeker', wings: [0.17, 0.35, 0.4], tail: [0.22, 0.34] , bands: false },
 };
 WEAPONS['R-77M'] = {
   name: 'R-77M (izdeliye 180)', kind: 'aam', guidance: 'radar', label: 'MRM',
   published: [['Role', 'Beyond-visual-range air-to-air'], ['Guidance', 'Inertial with datalink, active radar terminal (AESA seeker)'], ['Range', '190 km'], ['Motor', 'Dual-pulse'], ['Speed', 'Mach 4 (R-77 family)'], ['Warhead', '22.5 kg (R-77-1)'], ['Weight', '190 kg (R-77-1)'], ['Length', '3.71 m (R-77-1)'], ['Diameter', '200 mm (R-77 family)']],
   sources: [['Wikipedia: R-77', 'https://en.wikipedia.org/wiki/R-77_(missile)']],
   sim: { speed: 1300, accel: 380, burn: 8, drag: 0.00009, g: 35, life: 23, lockRange: 13500, cone: 0.9, lockTime: 2.0, acq: 0.26, track: 0.7, blast: 18, damage: 120, crater: 0.7, charge: 8, smoke: 0.3 },
-  model: { len: 3.71, dia: 0.2, nose: 'radome', wings: [0.3, 0.5, 0.35], tail: [0.3, 0.34] },
+  model: { len: 3.71, dia: 0.2, nose: 'radome', wings: [0.3, 0.5, 0.35], tail: [0.3, 0.34] , bands: false },
 };
 WEAPONS['KAB-500S'] = {
   name: 'KAB-500S', kind: 'bomb', guidance: 'gps', label: 'KAB',
@@ -13083,7 +13153,7 @@ WEAPONS['Kh-58UShK'] = {
   name: 'Kh-58UShK', kind: 'arm', guidance: 'arm', label: 'KH-58',
   published: [['Role', 'Anti-radiation missile, folding fins for the Su-57\'s bays'], ['Guidance', 'Inertial with passive radar seeker'], ['Speed', 'Mach 3.6 (Kh-58 family)'], ['Range', 'Up to 250 km (Kh-58U)'], ['Warhead', '149 kg (Kh-58 family)'], ['Weight', '650 kg (Kh-58 family)'], ['Length', '4.8 m (Kh-58 family)'], ['Diameter', '38 cm (Kh-58 family)']],
   sources: [['Wikipedia: Kh-58', 'https://en.wikipedia.org/wiki/Kh-58']],
-  sim: { ...WEAPONS['AGM-88'].sim, speed: 860, lockRange: 8500, blast: 20, damage: 300, charge: 149 }, model: { ...WEAPONS['AGM-88'].model, len: 4.8, dia: 0.38 },
+  sim: { ...WEAPONS['AGM-88'].sim, speed: 860, lockRange: 8500, blast: 20, damage: 300, charge: 149 }, model: { ...WEAPONS['AGM-88'].model, len: 4.8, dia: 0.38 , bands: false },
 };
 // What the enemy's computer pilots fire: the same missiles, seen, flown and hitting so that a player can live through a
 // mistake (a third of an AMRAAM's damage, a shorter reach). Game values, the balance of every mode.
@@ -13122,25 +13192,59 @@ const WEAPON_DEFAULT = 'AIM-120C';   // spec for missiles created without one (b
 const weaponSpec = id => WEAPONS[id] || WEAPONS[WEAPON_DEFAULT];
 
 // Parametric weapon meshes: body, nose (IR seeker glass, radome or blunt bomb nose), wings, tail fins, ramjet intakes.
+// A weapon's model from its spec (WEAPONS[id].model, war_missiles.js WAR_MISSILE_MODELS): a round body (12 sides; four for a box
+// body) from a boattail round the nozzle to its nose - an infrared seeker's dome, a radar missile's long ogive radome, a bomb's blunt
+// ogive, a ballistic missile's cone - with the rocket motor's brown band and the warhead's yellow one (US practice), an umbilical
+// raceway along the top, a booster stepping down to the missile where it has one (SM-3, SM-6), wings and tail fins as plates with
+// clipped-delta planforms, intakes where it breathes air, and a bomb's tail cone with its guidance kit's fins.
+//   len, dia (m); nose: 'seeker' | 'radome' | 'blunt' | 'cone'; wings: [position from the tail (share of len), span, chord];
+//   tail: [span, chord]; bomb, box, intakes; boost: { len, dia } (m); color: 'olive'; bands: false for none
 const WeaponMeshes = {
+  SIDES: 12,
   build(m) {
-    const mb = new MeshBuilder(), L = m.len, r = m.dia / 2, n = m.box ? 4 : 6, z0 = -L / 2, z1 = L / 2;
-    const ring = (z, rr) => Array.from({ length: n }, (_, k) => [rr * Math.cos((k + 0.5) / n * TAU), rr * Math.sin((k + 0.5) / n * TAU), z]);
-    const noseLen = m.nose === 'blunt' ? L * 0.08 : L * 0.12, body = m.bomb ? MAT.GREY : MAT.MSL;
-    const rs = [ring(z0, r * (m.bomb ? 0.7 : 1)), ring(z0 + L * 0.12, r), ring(z1 - noseLen, r), ring(z1 - noseLen * 0.4, r * 0.55)];
-    mb.loft(rs, [body, body, body], () => [0, 0, 0]);
-    mb.fan([0, 0, z1], rs[3], m.nose === 'seeker' ? MAT.SEEKER : m.nose === 'radome' ? MAT.RADOME : body, [0, 0, z1 - 1]);
-    mb.fan([0, 0, z0], rs[0], MAT.METAL, [0, 0, 0]);
-    const fins = (zc, span, chord, mat) => {
+    const mb = new MeshBuilder(), L = m.len, r = m.dia / 2, n = m.box ? 4 : WeaponMeshes.SIDES, z0 = -L / 2, z1 = L / 2, sq = m.box ? 0.8 : 1;
+    const ring = (z, rr) => Array.from({ length: n }, (_, k) => { const a = (k + 0.5) / n * TAU; return [rr * Math.cos(a), rr * Math.sin(a) * sq, z]; });
+    const body = m.bomb ? MAT.GREY : m.color === 'olive' ? MAT.OLIVE : MAT.MSL;
+    const N = L * ({ blunt: 0.1, radome: 0.17, cone: 0.24, seeker: 0.035 }[m.nose] ?? 0.12), zb = z0 + (m.boost?.len || 0);
+    // the profile, tail to nose: [z, radius, the material from here to the next]
+    const P = [];
+    if (m.bomb) P.push([z0, r * 0.32, body], [z0 + L * 0.2, r * 0.9, body], [z0 + L * 0.3, r, body]);
+    else if (m.boost) { const rb = m.boost.dia / 2; P.push([z0, rb * 0.84, MAT.METAL], [z0 + 0.04, rb, body], [zb - 0.1, rb, MAT.METAL], [zb, r, body]); }
+    else P.push([z0, r * 0.8, body], [z0 + Math.min(0.12, L * 0.04), r, body]);
+    if (!m.bomb && m.bands !== false && !m.box) {
+      const zm = zb + L * 0.1, zw = z1 - N - L * 0.2;
+      P.push([zm, r, MAT.BAND_B], [zm + L * 0.022, r, body], [zw, r, MAT.BAND_Y], [zw + L * 0.022, r, body]);
+    }
+    const nose = m.nose === 'seeker' ? MAT.SEEKER : m.nose === 'radome' ? MAT.GEAR : body;   // (a radome light grey: MAT.RADOME takes the aircraft's paint)
+    P.push([z1 - N, r, nose]);
+    const tip = m.nose === 'seeker' ? [0.45, 0.78, 0.95].map(k => [k, Math.sqrt(1 - k * k)])                    // a hemispherical dome
+      : m.nose === 'cone' ? [0.5].map(k => [k, 1 - k])                                                          // a straight cone
+      : [0.3, 0.55, 0.75, 0.9].map(k => [k, Math.pow(1 - k, m.nose === 'blunt' ? 0.4 : 0.6)]);                   // an ogive
+    for (const [k, f] of tip) P.push([z1 - N + N * k, r * f, nose]);
+    P.sort((a, b) => a[0] - b[0]);
+    const radAt = z => { for (let i = 1; i < P.length; i++) if (z <= P[i][0]) { const [za, ra] = P[i - 1], [zb2, rb] = P[i], k = zb2 > za ? (z - za) / (zb2 - za) : 0; return ra + (rb - ra) * k; } return P.at(-1)[1]; };
+    const rings = P.map(([z, rr]) => ring(z, rr));
+    mb.loft(rings, s => P[s][2], s => [0, 0, (P[s][0] + P[s + 1][0]) / 2]);
+    mb.fan([0, 0, z1], rings.at(-1), nose, [0, 0, z1 - N]);
+    // the nozzle: a metal lip, dark inside
+    const lip = rings[0], throat = ring(z0 + Math.min(0.15, L * 0.03), P[0][1] * 0.55);
+    mb.loft([lip, throat], [MAT.METAL], () => [0, 0, z0 - 1]); mb.fan([0, 0, z0 + Math.min(0.2, L * 0.04)], throat, MAT.DARK, [0, 0, z0 - 1]);
+    // the raceway along the top (not on a bomb or a box body)
+    if (!m.bomb && !m.box && L > 1.2) mb.box(-r * 0.12, r * 0.12, r * 0.92, r * 1.12, zb + L * 0.06, z1 - N - L * 0.04, MAT.GREY);
+    // fins: plates of a clipped-delta planform, root on the body, swept back to a shorter tip
+    const fins = (zc, span, chord, mat, t = Math.max(0.006, r * 0.06), rot = 0) => {
       for (let k = 0; k < 4; k++) {
-        const a = (k + 0.5) / 4 * TAU, d = [Math.cos(a), Math.sin(a), 0], pn = [-Math.sin(a), Math.cos(a), 0];
-        const A = [d[0] * r, d[1] * r, zc - chord / 2], Bq = [d[0] * r, d[1] * r, zc + chord / 2], C = [d[0] * (r + span), d[1] * (r + span), zc - chord * 0.35];
-        for (const sd of [1, -1]) { const o = p => madd(p, pn, 0.012 * sd); mb.tri(o(A), o(Bq), o(C), mat, madd([d[0] * 0.25, d[1] * 0.25, zc], pn, -sd)); }
+        const a = (k + 0.5) / 4 * TAU + rot, d = [Math.cos(a), Math.sin(a) * sq, 0], pn = [-Math.sin(a), Math.cos(a), 0], rr = m.box ? r * 0.95 : radAt(zc) * 0.97;
+        const le = zc + chord / 2, te = zc - chord / 2, tc = chord * 0.35, sweep = (chord - tc) * 0.85;
+        const at = (rad, z) => [d[0] * rad, d[1] * rad, z];
+        mb.panel([at(rr, le), at(rr, te), at(rr + span, le - sweep - tc), at(rr + span, le - sweep)], t, mat, pn);
       }
     };
     if (m.wings) fins(z0 + L * m.wings[0], m.wings[1], m.wings[2] * L * 0.4, MAT.GREY);
-    if (m.tail) fins(z0 + L * 0.06, m.tail[0], m.tail[1] * L * 0.25, MAT.GREY);
-    if (m.intakes) for (const s of [-1, 1]) mb.box(s * r * 0.9 - 0.05, s * r * 0.9 + 0.05, -r * 0.9, -r * 0.4, z0 + L * 0.25, z0 + L * 0.55, MAT.DARK);
+    if (m.tail) fins(z0 + (m.boost ? m.boost.len * 0.5 : L * 0.07), m.tail[0], m.tail[1] * L * 0.25, MAT.GREY);
+    if (m.bomb) for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + 0.5, d = [Math.cos(a), Math.sin(a), 0], pn = [-Math.sin(a), Math.cos(a), 0], zc = z0 + L * 0.55;   // a guidance kit's strakes along the body
+      mb.panel([[d[0] * r, d[1] * r, zc + L * 0.1], [d[0] * r, d[1] * r, zc - L * 0.1], [d[0] * r * 1.35, d[1] * r * 1.35, zc - L * 0.08], [d[0] * r * 1.35, d[1] * r * 1.35, zc + L * 0.04]], 0.008, MAT.GREY, pn); }
+    if (m.intakes) for (const s2 of [-1, 1]) mb.box(s2 * r * 0.9 - 0.05, s2 * r * 0.9 + 0.05, -r * 0.9, -r * 0.4, z0 + L * 0.25, z0 + L * 0.55, MAT.DARK);
     return mb.build();
   },
 };
@@ -13912,7 +14016,10 @@ class MissileSystem extends GameSystem {
       const j = g.jet;
       for (const st of this.loadout?.stations || []) if (st.ready) f.meshes.push({ mesh: this.mesh(st.w), model: M4.model(j.toWorld([st.p[0], st.p[1], st.p[2] - (1 - smoother(st.slide)) * 2.2]), j.R, j.U, j.F) });
     }
-    for (const m of this.flying) { const b = basisLook(m.F); f.meshes.push({ mesh: this.mesh(m.id), model: M4.model(m.p, b.R, b.U, b.F) }); }
+    for (const m of this.flying) {
+      const b = basisLook(m.F); f.meshes.push({ mesh: this.mesh(m.id), model: M4.model(m.p, b.R, b.U, b.F) });
+      const M = m.w?.model, S = m.w?.sim; if (M && S && m.w.kind !== 'bomb' && m.age < S.burn) { const r = M.dia / 2; f.plumes.push({ model: M4.model(madd(m.p, m.F, -M.len / 2), b.R, b.U, b.F), scale: [r * 1.5, r * 1.5, Math.max(0.8, M.len * 0.55)] }); }   // its motor's flame while it burns
+    }
   }
 }
 
@@ -22668,6 +22775,64 @@ class WarState {
   }
 }
 // =====================================================================
+// DEPLOYMENT — units go out on the ground from where they belong to where they are sent, and back, so none appears out of nowhere.
+// In ECS terms (core/ecs.js): a unit's Home (its garrison) and its Post (where it has been sent, and why); the DeploymentSystem
+// gives every unit that has both its road and tells the others on the bus (EV.UNIT_SENT, EV.UNIT_POSTED), taking the arrival from
+// the ground battle's own EV.GROUND_ARRIVED. Garrisons answers where a side's units may set out from, and whether dry ground leads
+// from there (ground vehicles do not cross water, bridges neither).
+//   Home, Post          the components
+//   Garrisons           a side's garrisons in the total war; dry(), from()
+//   DeploymentSystem    Home + Post: the road out, the arrival; send() a unit to a post, dispatch() a new one out of its garrison
+// =====================================================================
+class Home { constructor(at, name = '') { this.at = at.slice(0, 2); this.name = name; } }
+class Post { constructor(at, why = '') { this.at = at.slice(0, 2); this.why = why; this.sent = false; this.reached = false; } }
+
+class Garrisons {
+  static STEP = 150;   // m between the samples of a road
+  // where a side's units are kept, [x, z, name]: its army's compound first, then (sam) its SAM sites ashore and (sites) its other
+  // standing sites
+  static of(field, side, { sam = false, sites = false } = {}) {
+    const N = side.nation, out = N.sites.filter(s => s.kind === 'army' && N.up(s.id)).map(s => [s.at[0], s.at[1], s.id]);
+    if (sam) for (const b of side.net?.batteries || []) if (!b.mobile && !b.picket && b.radar.alive) out.push([b.radar.p[0], b.radar.p[2], b.label]);
+    if (sites) for (const s of N.standing) if (s.kind !== 'army' && s.kind !== 'rear') out.push([s.at[0], s.at[1], s.id]);
+    return out;
+  }
+  static dry(world, a, b) {
+    const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / Garrisons.STEP));
+    for (let i = 0; i <= n; i++) if (world.isWater(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)) return false;
+    return true;
+  }
+  // the nearest of `list` from which dry ground leads to `to` (but not `to` itself: a site's crews do not come from the site)
+  static from(world, list, to, away = 200) {
+    return list.filter(q => Math.hypot(q[0] - to[0], q[1] - to[1]) > away && Garrisons.dry(world, q, to)).sort((a, b) => Math.hypot(a[0] - to[0], a[1] - to[1]) - Math.hypot(b[0] - to[0], b[1] - to[1]))[0] || null;
+  }
+}
+
+class DeploymentSystem extends EcsSystem {
+  static needs = [Home, Post];
+  static NEAR = 90;   // m from its post: there
+  constructor(g) { super(g); g.bus.on(EV.GROUND_ARRIVED, ({ unit }) => this.arrived(unit)); }
+  // a unit on the ground sent to a post (a new one replaces the old)
+  send(u, at, why = '') { return this.world.add(u, new Post(at, why)); }
+  // a new unit out of its garrison: placed at `from` ([x, z], on dry ground), its Home there, on its way to `to`
+  // (hold: it stays where it is sent, as a SAM on its post; otherwise its own branch takes over there)
+  dispatch(team, type, from, to, { equip = null, name = '', why = '', hold = true, props = {} } = {}) {
+    const u = this.g.ground.place(team, type, from, Math.atan2(to[0] - from[0], -(to[1] - from[1])), 'DEFEND', true, equip); if (!u) return null;
+    Object.assign(u, props); if (hold) u.holdsPost = true; this.world.add(u, new Home(from, name)); this.send(u, to, why); return u;
+  }
+  tick(dt, u) {
+    if (u.health <= 0) { this.world.drop(u); return; }
+    const P = this.world.get(u, Post); if (P.sent) return;
+    Object.assign(u, { route: [P.at.slice()], leg: 0, arrived: false, goal: null }); P.sent = true;
+    this.g.bus.emit(EV.UNIT_SENT, { unit: u, home: this.world.get(u, Home), post: P });
+  }
+  arrived(u) {
+    const P = this.world.get(u, Post); if (!P?.sent || P.reached || Math.hypot(u.p[0] - P.at[0], u.p[2] - P.at[1]) > DeploymentSystem.NEAR) return;
+    P.reached = true; this.g.bus.emit(EV.UNIT_POSTED, { unit: u, post: P });
+  }
+  shift(dx, dz) { for (const C of [Home, Post]) for (const e of this.world.query(C)) { const c = this.world.get(e, C); c.at[0] += dx; c.at[1] += dz; } }
+}
+// =====================================================================
 // WAR PLANNING — a nation's staff: every THINK seconds it looks at what it has and what it knows, and orders the next
 // operation. It never looks at where the player is. Each PlanRule covers one kind of need, most pressing first; a new
 // kind of operation is a new rule in PLAN_RULES. A staff without its command post, or
@@ -23025,30 +23190,47 @@ class SiegeField {
 // =====================================================================
 // ENGINEERS AT THE SITES — each nation has a few engineer companies (NationState.ENGINEERS). They go where a site is
 // damaged, the ones out of action first, then by worth, and it is repaired faster while they are there. In flight a
-// company is a vehicle and a truck beside the site, which can be found and destroyed: the repairs are slow again until
-// another company is raised. Which sites they are at is the nation's (NationState.crews); this puts them on the ground.
+// company is a vehicle and a truck, which can be found and destroyed: the repairs are slow again until another company is
+// raised. Which sites they are at is the nation's (NationState.crews); this puts them on the ground, and they drive there from
+// a garrison - its army's compound or another of its sites, whichever dry ground leads from (Garrisons, DeploymentSystem) - and
+// set to work on arriving (EV.UNIT_POSTED); done, they drive home. Where no dry road leads, the work goes on unseen.
 // =====================================================================
 class EngineerField {
   static AT = [55, 110];      // m from the site
   static MARK = 14000;        // m: from here the enemy's are among the player's targets
-  constructor(field) { this.field = field; this.g = field.g; this.war = field.war; this.crews = {}; this.t = 0; }
-  _open(side, id) {
-    const own = side === 'seoul' ? 'friendly' : 'enemy', [x, z] = this.field.siege.at(id), a = Math.random() * TAU, r = rnd(...EngineerField.AT), G = this.g.ground, put = (type, b, q) => { const u = G.place(own, type, this.field.op.spot([x + Math.cos(a + b) * q, z + Math.sin(a + b) * q], false, 6), a + Math.PI, 'DEFEND', true); Object.assign(u, { crew: id, tag: 'ENGINEERS', state: 'REPAIR' }); return u; };
-    return { side, id, lead: put('engineer', 0, r), truck: put('truck', 0.35, r + 12) };
+  static GONE = 2500;         // m from the player: one that has gone home, or is this far off on its way, is taken off
+  constructor(field) {
+    this.field = field; this.g = field.g; this.war = field.war; this.crews = {}; this.t = 0;
+    this.onPosted = ({ unit, post }) => { if (unit.crew && post.why === unit.crew) { unit.route = null; unit.goal = null; unit.state = 'REPAIR'; } }; this.g.bus.on(EV.UNIT_POSTED, this.onPosted);
   }
-  _close(c) { const gone = new Set([c.lead, c.truck].filter(u => u.alive)), G = this.g.ground; G.units = G.units.filter(u => !gone.has(u)); this.g.combat.entities = this.g.combat.entities.filter(e => !gone.has(e)); if (gone.has(this.g.combat.target)) this.g.combat.target = null; }
+  close() { this.g.bus.off(EV.UNIT_POSTED, this.onPosted); }
+  _open(side, id) {
+    const own = side === 'seoul' ? 'friendly' : 'enemy', [x, z] = this.field.siege.at(id), a = Math.random() * TAU, r = rnd(...EngineerField.AT), w = this.g.world, op = this.field.op;
+    const at = (b, q) => op.spot([x + Math.cos(a + b) * q, z + Math.sin(a + b) * q], false, 6), to = [at(0, r), at(0.35, r + 12)];
+    const S = this.field.side(side), from = Garrisons.from(w, Garrisons.of(this.field, S, { sites: true }).filter(q => q[2] !== id), to[0]);
+    if (!from) return { side, id, lead: null, truck: null };
+    const home = op.spot([from[0], from[1]], false, 30), home2 = [home[0] + 14, home[1] + 9]; if (w.isWater(home[0], home[1])) return { side, id, lead: null, truck: null };
+    const go = (type, h, t) => this.g.deploy.dispatch(own, type, h, t, { name: from[2], why: id, hold: false, props: { crew: id, tag: 'ENGINEERS' } });
+    return { side, id, lead: go('engineer', home, to[0]), truck: go('truck', w.isWater(home2[0], home2[1]) ? home : home2, to[1]), home };
+  }
+  _close(c) { const gone = new Set([c.lead, c.truck].filter(u => u?.alive)), G = this.g.ground; G.units = G.units.filter(u => !gone.has(u)); this.g.combat.entities = this.g.combat.entities.filter(e => !gone.has(e)); for (const u of gone) this.g.ecs.drop(u); if (gone.has(this.g.combat.target)) this.g.combat.target = null; }
+  // the work done (or moved elsewhere): home again
+  _leave(c) { c.leaving = true; for (const u of [c.lead, c.truck]) if (u?.alive) { u.crew = undefined; u.state = 'MOVE'; this.g.deploy.send(u, c.home, 'home'); } }
   update(dt) {
     if ((this.t += dt) < 1) return; this.t = 0; const me = this.g.jet.p;
     for (const n of Object.values(this.war.nations)) for (const id of n.crews) { const k = `${n.id}:${id}`; if (!this.crews[k]) this.crews[k] = this._open(n.id, id); }
     for (const [k, c] of Object.entries(this.crews)) {
+      if (!c.lead) { if (!this.war.nations[c.side].crews.includes(c.id)) delete this.crews[k]; continue; }   // (unseen)
+      if (c.leaving) { const P = this.g.ecs.get(c.lead, Post); if (!c.lead.alive || flatDist(c.lead.p, me) > EngineerField.GONE || P?.reached) { this._close(c); delete this.crews[k]; } continue; }
       if (!c.lead.alive) {
         const mine = !!c.lead.byPlayer; delete this.crews[k]; this.war.engineersLost(c.side, c.id);
         if (mine && c.side === 'melbourne') this.field.op.credit('engineers', { worth: NationState.COMPANY });
-      } else if (!this.war.nations[c.side].crews.includes(c.id)) { if (flatDist(c.lead.p, me) > 2500 || this.war.nations[c.side].data.sites[c.id] >= 100) { this._close(c); delete this.crews[k]; } }
+      } else if (!this.war.nations[c.side].crews.includes(c.id) || this.war.nations[c.side].data.sites[c.id] >= 100) this._leave(c);
       else if (c.side === 'melbourne') c.lead.designated = flatDist(c.lead.p, me) < EngineerField.MARK;
     }
   }
 }
+
 // =====================================================================
 // THE WAR IN FLIGHT — an executor for WarState.step that carries operations out with real aircraft, wherever the player
 // is: every flight on both sides flies, fights, bombs and goes home in the world. What happens is reported to WarState,
@@ -23358,45 +23540,39 @@ class FieldExecutor {
     this.sites.update(dt); this.drops.update(dt); this.siege.update(dt); this.engineers.update(dt); this.popups.update(dt); this.pickets.update(dt);
   }
   // the sortie is over: every operation goes on from here as it is
-  close() { for (const f of [...this.flights, ...this.fleets]) f.write(); for (const f of this.fleets) f.close(); this.flights = []; this.fleets = []; }
+  close() { for (const f of [...this.flights, ...this.fleets]) f.write(); for (const f of this.fleets) f.close(); this.flights = []; this.fleets = []; this.popups.close(); this.engineers.close(); }
 }
 // =====================================================================
 // POP-UP THREATS — in the total war a strike on a site may meet a pop-up SAM (ops/popup_sam.js) on its way in: a self-propelled missile
 // vehicle waiting short of the site with its radar off. The same for both sides: Melbourne's Buk-M1 TELARs, Seoul's K-SAM Cheonmas.
 // None appears out of nowhere: each sortie a side's vehicles set out from their garrisons (its army's compound, its own SAM sites
-// ashore) and drive to posts in front of its most valuable sites, facing the enemy's main air base; a strike its surveillance has seen
-// sends the nearest one still waiting to a post across that strike's way in, if it can get there on dry ground (ground vehicles do
-// not cross water). It may be too late. Knocking one out scores like a battery and does what a battery does for the role being flown
-// (SEAD); they are not kept between sorties (they move on).
+// ashore: Garrisons) and drive to posts in front of its most valuable sites, facing the enemy's main air base (DeploymentSystem); when
+// the side's surveillance sees a strike (the war's EV.war('seen')), the nearest one still waiting drives to a post across that strike's
+// way in, if dry ground leads there. It may be too late. Knocking one out scores like a battery and does what a battery does for the
+// role being flown (SEAD); they are not kept between sorties (they move on).
 // =====================================================================
 class PopUpThreats {
   static AHEAD = [5000, 4000, 6000, 3200];   // m short of the site along the way in, tried in turn for open ground on the defender's side
   static ASIDE = [1000, -1000, 500, -500];   // m to one side of the line
   static UNITS = 3;                          // a side's vehicles in a sortie (a battery's fire units: game value)
   static LAST = 0.75;                        // a strike further on its way than this has passed where one would wait
-  static STEP = 150;                         // m between samples of a road out: dry all the way
   static EQUIP = { seoul: 'cheonma', melbourne: 'buk' };
-  constructor(field) { Object.assign(this, { field, op: field.op, g: field.g, war: field.war, list: [], met: new WeakSet(), t: 0, posted: false }); }
+  constructor(field) {
+    Object.assign(this, { field, op: field.op, g: field.g, war: field.war, list: [], met: new WeakSet(), t: 0, posted: false });
+    this.onSeen = ({ op }) => { if (op) this.seen(op); }; this.g.bus.on(EV.war('seen'), this.onSeen);
+  }
+  close() { this.g.bus.off(EV.war('seen'), this.onSeen); }
   update(dt) {
-    if (!this.posted) { this.posted = true; for (const side of this.field.sides) this.deploy(side); }
+    if (!this.posted) { this.posted = true; for (const side of this.field.sides) this.deploy(side); for (const o of this.war.ops) if (o.status === 'UP' && o.seen > 0) this.seen(o); }   // (seen before the sortie began)
     if ((this.t -= dt) > 0) return; this.t = 0.5;
     for (const b of this.list) {
       if (b.popped > (b.told || 0)) { b.told = b.popped; this.popped(b); }
       if (!b.radar.alive && !b.counted) { b.counted = true; this.field.battery(b.side.nation, b, !!b.radar.byPlayer); }
     }
-    for (const side of this.field.sides) {
-      const o = this.war.flying(side.foe.id).find(o => o.type === 'strike' && o.seen > 0 && !this.met.has(o) && o.progress < PopUpThreats.LAST && side.nation.up(o.target));
-      if (o) { this.met.add(o); this.respond(side, o); }
-    }
   }
   team(side) { return side.id === 'seoul' ? 'friendly' : 'enemy'; }
-  // where its vehicles are kept: its army's compound and its own SAM sites ashore, [x, z]
-  garrisons(side) {
-    const out = side.nation.sites.filter(s => s.kind === 'army' && side.nation.up(s.id)).map(s => [s.at[0], s.at[1]]);
-    for (const b of side.net?.batteries || []) if (!b.mobile && !b.picket && b.radar.alive) out.push([b.radar.p[0], b.radar.p[2]]);
-    return out;
-  }
-  dry(a, b) { const w = this.g.world, n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / PopUpThreats.STEP)); for (let i = 0; i <= n; i++) if (w.isWater(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)) return false; return true; }
+  garrisons(side) { return Garrisons.of(this.field, side, { sam: true }); }
+  dry(a, b) { return Garrisons.dry(this.g.world, a, b); }
   // the posts short of site (gx, gz) toward `from`, a little to one side, on open ground of its own side: the best first
   posts(side, [gx, gz], [fx, fz]) {
     const w = this.g.world, d = Math.hypot(fx - gx, fz - gz) || 1, u = [(fx - gx) / d, (fz - gz) / d], own = Math.sign(gx - w.median), out = [];
@@ -23413,27 +23589,30 @@ class PopUpThreats {
     let n = 0;
     for (const s of sites) {
       if (n >= PopUpThreats.UNITS) break;
-      for (const at of this.posts(side, s.at, base)) {
-        const from = G.filter(q => this.dry(q, at)).sort((a, b) => Math.hypot(a[0] - at[0], a[1] - at[1]) - Math.hypot(b[0] - at[0], b[1] - at[1]))[0];
-        if (from && this.set(side, from, at, s.id)) { n++; break; }
-      }
+      for (const at of this.posts(side, s.at, base)) { const from = Garrisons.from(this.g.world, G, at, 0); if (from && this.set(side, from, at, s.id)) { n++; break; } }
     }
   }
-  // a vehicle out of its garrison (from), on its way to its post (to)
+  // a vehicle out of its garrison (from: [x, z, name]) on its way to its post (to)
   set(side, from, to, guard) {
     const w = this.g.world, start = this.op.spot(from, false, 40); if (w.isWater(start[0], start[1]) || !this.dry(start, to)) return null;
-    const v = this.g.ground.place(this.team(side), 'tel', start, Math.atan2(to[0] - start[0], -(to[1] - start[1])), 'DEFEND', true, PopUpThreats.EQUIP[side.id]); if (!v) return null;
-    Object.assign(v, { holdsPost: true, route: [to], leg: 0, arrived: false });
+    const v = this.g.deploy.dispatch(this.team(side), 'tel', start, to, { equip: PopUpThreats.EQUIP[side.id], name: from[2], why: guard }); if (!v) return null;
     const b = new PopUpBattery(side.net, v); Object.assign(b, { side, guard, o: null, garrison: start.slice() }); side.net.elements.push(b); this.list.push(b);
     return b;
   }
-  // a strike seen coming: the nearest vehicle still waiting drives to a post across its way in, if dry ground leads there
+  // a strike the defender's surveillance has seen: the side it is coming at answers it, if it still can
+  // (one seen before the vehicles are out is answered when they are: update(); one nobody could answer may be at its next word)
+  seen(o) {
+    if (!this.posted || o.type !== 'strike' || this.met.has(o) || o.progress >= PopUpThreats.LAST) return;
+    const side = this.field.sides.find(s => s.id !== o.side); if (!side?.net || !side.nation.up(o.target)) return;
+    if (this.respond(side, o)) this.met.add(o);
+  }
+  // the nearest vehicle still waiting drives to a post across the strike's way in, if dry ground leads there
   respond(side, o) {
     const goal = StaffExecutor.goal(this.war, o), from = StaffExecutor.from(this.war, o), free = this.list.filter(b => b.side === side && b.radar.alive && b.hidden && !b.o);
     for (const at of this.posts(side, goal, from)) {
       const b = free.filter(q => this.dry([q.vehicle.p[0], q.vehicle.p[2]], at)).sort((p, q) => Math.hypot(p.vehicle.p[0] - at[0], p.vehicle.p[2] - at[1]) - Math.hypot(q.vehicle.p[0] - at[0], q.vehicle.p[2] - at[1]))[0];
       if (!b) continue;
-      Object.assign(b.vehicle, { route: [at], leg: 0, arrived: false }); Object.assign(b, { o, guard: o.target });
+      this.g.deploy.send(b.vehicle, at, o.target); Object.assign(b, { o, guard: o.target });
       return b;
     }
     return null;
@@ -24761,6 +24940,30 @@ class MissileBrigade {
 //   Burning      what an impact leaves: flames and a column of smoke for some minutes
 //   WarMissiles  when each side fires, at what, and what it does. A hit takes a share of the site, not the whole of it
 // =====================================================================
+// The war's missiles as they look (WeaponMeshes, weapons.js): published lengths and diameters where there are any, read 2026-12-20
+const WAR_MISSILE_MODELS = {
+  'HYUNMOO-2B': { len: 12, dia: 0.9, nose: 'cone', tail: [0.32, 0.1], color: 'olive', bands: false },                     // over 12 m, 0.9 m (CSIS Missile Threat)
+  '9M723': { len: 7.3, dia: 0.92, nose: 'cone', tail: [0.3, 0.16], color: 'olive', bands: false },                        // 7.3 m, 0.92 m (CSIS; Wikipedia)
+  'HYUNMOO-3': { len: 6.2, dia: 0.56, nose: 'blunt', wings: [0.5, 1.0, 0.14], tail: [0.28, 0.2], bands: false },          // about 6.2 m, 0.53-0.60 m (CSIS)
+  '9M728': { len: 6.2, dia: 0.51, nose: 'blunt', wings: [0.5, 1.0, 0.14], tail: [0.28, 0.2], color: 'olive', bands: false },   // not published: an estimate
+  'SM-3': { len: 6.55, dia: 0.343, nose: 'radome', boost: { len: 1.7, dia: 0.533 }, wings: [0.72, 0.08, 0.45], tail: [0.26, 0.3] },   // 6.55 m; 0.343 m, the Mk 72 booster 0.533 m (CSIS; its length an estimate)
+  'SM-6': { len: 6.55, dia: 0.343, nose: 'radome', boost: { len: 1.7, dia: 0.533 }, wings: [0.62, 0.1, 0.45], tail: [0.26, 0.3] },
+  'Cheongung-II': { len: 4.61, dia: 0.275, nose: 'radome', tail: [0.2, 0.3] },                                            // 4.61 m, 0.275 m (Wikipedia, KM-SAM)
+  'S-300': { len: 7.25, dia: 0.45, nose: 'radome', tail: [0.3, 0.3], bands: false },                                      // the 5V55R: 7.25 m, 0.45 m (CSIS; Wikipedia)
+  'SA-N-6': { len: 7.25, dia: 0.45, nose: 'radome', tail: [0.3, 0.3], bands: false },                                     // the naval 5V55RM, the same body
+};
+// a war missile drawn in 3D where it is, pointing where it goes, its motor's flame while it burns (a model of the same name in
+// WAR_MISSILE_MODELS, else a weapon's: WEAPONS)
+const WarMissileLook = {
+  meshes: {},
+  mesh(g, id) { return WAR_MISSILE_MODELS[id] ? (this.meshes[id] ||= new Mesh(g.renderer.gl, WeaponMeshes.build(WAR_MISSILE_MODELS[id]), [[0, 3], [1, 3], [2, 1]])) : g.missiles.mesh(id); },
+  model(id) { return WAR_MISSILE_MODELS[id] || WEAPONS[id]?.model || { len: 5, dia: 0.4 }; },
+  draw(f, g, id, p, F, burning) {
+    const M = this.model(id), b = basisLook(F); f.meshes.push({ mesh: this.mesh(g, id), model: M4.model(p, b.R, b.U, b.F) });
+    if (burning) { const r = (M.boost?.dia || M.dia) / 2; f.plumes.push({ model: M4.model(madd(p, F, -M.len / 2), b.R, b.U, b.F), scale: [r * 1.6, r * 1.6, Math.max(2, M.len * 0.75)] }); }
+  },
+};
+
 class Ballistic {
   static TIME = 58; static PEAK = 13500;      // s from launch to impact, m at the top of its arc
   constructor(side, site, from, to) { Object.assign(this, { side, site, from, to, t: 0, T: Ballistic.TIME * rnd(0.94, 1.08), kind: 'ballistic', tried: false }); this.yaw = Math.atan2(to[0] - from[0], -(to[2] - from[2])); }
@@ -24776,6 +24979,7 @@ class Ballistic {
   }
   collect(f, g) {
     const eye = g.rig.cam?.p || g.jet.p, p = this.p; if (vlen(sub(p, eye)) > 42000) return; const up = this.t < 14, down = this.left < 9;
+    if (vlen(sub(p, eye)) < 15000) WarMissileLook.draw(f, g, this.side === 'seoul' ? 'HYUNMOO-2B' : '9M723', p, norm(sub(this.at(this.t + 0.05), p)), this.t < 13);   // the missile itself, its motor burning on the way up
     if (up) { for (let i = 0; i < 9; i++) f.lines.seg(this.at(Math.max(0, this.t - i * 0.55)), this.at(Math.max(0, this.t - i * 0.55 - 0.5)), i ? [0.85, 0.82, 0.8] : [1, 0.85, 0.5], i ? 0.55 - i * 0.05 : 1); }
     else if (down) for (let i = 0; i < 6; i++) f.lines.seg(this.at(this.t - i * 0.16), this.at(this.t - i * 0.16 - 0.16), i ? [1, 0.55, 0.25] : [1, 0.95, 0.8], 1 - i * 0.14);
     else f.lines.seg(p, this.at(this.t - 0.25), [1, 0.9, 0.75], 0.5);
@@ -24801,7 +25005,7 @@ class Cruise {
     const vy = clamp((want - j.p[1]) * 0.9, -70, 60); j.p[0] += F[0] * Cruise.SPEED * dt; j.p[2] += F[2] * Cruise.SPEED * dt; j.p[1] = Math.max(j.p[1] + vy * dt, w.surface(j.p[0], j.p[2]) + 4); j.F = norm([F[0] * Cruise.SPEED, vy, F[2] * Cruise.SPEED]); j.R = [Math.cos(j.yaw), 0, Math.sin(j.yaw)]; j.vel = mul(j.F, Cruise.SPEED);
     return d < 45;
   }
-  collect(f, g) { const j = this.a.jet, d = vlen(sub(j.p, g.jet.p)); if (d > 9000) return; const b = basisLook(j.F); f.meshes.push({ mesh: g.missiles.mesh('AGM-158'), model: M4.model(j.p, b.R, b.U, b.F) }); f.lines.seg(madd(j.p, j.F, -2.5), madd(j.p, j.F, -7), [1, 0.7, 0.35], 0.9); }
+  collect(f, g) { const j = this.a.jet, d = vlen(sub(j.p, g.jet.p)); if (d > 9000) return; const b = basisLook(j.F); WarMissileLook.draw(f, g, this.side === 'seoul' ? 'HYUNMOO-3' : '9M728', j.p, j.F, false); f.lines.seg(madd(j.p, j.F, -2.5), madd(j.p, j.F, -7), [1, 0.7, 0.35], 0.9); }
   close() { this.over = true; this.g.combat.entities = this.g.combat.entities.filter(e => e !== this.a); if (this.g.combat.target === this.a) this.g.combat.target = null; }
 }
 
@@ -24810,7 +25014,11 @@ class Interceptor {
   _trail(dt, g) { if ((this.puff = (this.puff || 0) - dt) > 0) return; this.puff = 0.06; const P = g.particles; if (P.n > P.max * 0.8 || vlen(sub(this.p, g.rig.cam?.p || g.jet.p)) > 20000) return; const q = this.was || this.p, n = Math.min(6, Math.ceil(vlen(sub(this.p, q)) / 20) || 1); for (let i = 0; i < n; i++) P.spawn(...vlerp(q, this.p, (i + 1) / n), rnd(-1, 1), 0, rnd(-1, 1), rnd(8, 12), 18, rnd(40, 60), RAMP.SMOKE, SHAPE.DISC, 0.1, 0, 0.85); this.was = this.p.slice(); P.spawn(...this.p, 0, 0, 0, 0.14, 34, 18, RAMP.BLAZE, SHAPE.DISC); }
   constructor(from, target, T, hits) { Object.assign(this, { from, target, T, hits, t: 0, path: [from.slice()] }); }
   update(dt, g) { this.t += dt; const q = this.target.kind === 'ballistic' ? this.target.at(this.target.t + Math.max(0, this.T - this.t)) : madd(this.target.p, this.target.a.jet.vel, Math.max(0, this.T - this.t)), k = clamp(this.t / this.T, 0, 1); this.p = vlerp(this.from, q, k * k * 0.35 + k * 0.65); if (vlen(sub(this.p, this.path[this.path.length - 1])) > 90) this.path.push(this.p.slice()); this._trail(dt, g); return this.t >= this.T; }
-  collect(f) { const n = this.path.length; for (let i = Math.max(1, n - 16); i < n; i++) f.lines.seg(this.path[i - 1], this.path[i], [0.92, 0.92, 0.95], 0.12 + 0.6 * (i - n + 16) / 16); if (this.p && n) f.lines.seg(this.path[n - 1], this.p, [1, 0.9, 0.6], 1); }
+  collect(f, g) {
+    const n = this.path.length; for (let i = Math.max(1, n - 16); i < n; i++) f.lines.seg(this.path[i - 1], this.path[i], [0.92, 0.92, 0.95], 0.12 + 0.6 * (i - n + 16) / 16);   // its smoke
+    if (this.p && n && g && vlen(sub(this.p, g.rig.cam?.p || g.jet.p)) < 12000) { const d = sub(this.p, this.path[n - 1]); WarMissileLook.draw(f, g, this.weapon || 'Cheongung-II', this.p, vlen(d) > 0.05 ? norm(d) : [0, 1, 0], this.t < this.T * 0.85); }   // the interceptor, its motor burning
+    else if (this.p && n) f.lines.seg(this.path[n - 1], this.p, [1, 0.9, 0.6], 1);
+  }
 }
 
 class Burning {
@@ -24877,7 +25085,7 @@ class WarMissiles {
     for (const s of this.shots) if (s.update(dt, this.g)) { s.done = true; if (s.hits && !s.target.dead) this.stop(s.target, s.p); else if (s.p && !s.target.dead) this.g.particles.spawn(...s.p, 0, 0, 0, 0.12, 6, 12, RAMP.FLASH, SHAPE.DISC); }
     this.shots = this.shots.filter(s => !s.done); this.list = this.list.filter(m => !m.dead); this.fires.update(dt);
   }
-  collect(f) { for (const m of this.list) if (m.kind === 'cruise' || m.t > 0) m.collect(f, this.g); for (const s of this.shots) s.collect(f); }
+  collect(f) { for (const m of this.list) if (m.kind === 'cruise' || m.t > 0) m.collect(f, this.g); for (const s of this.shots) s.collect(f, this.g); }
   close() { for (const m of this.list) m.close?.(); this.list = []; this.shots = []; }
   // between two sorties: what so many salvos come to, without flying them (smaller with launchers lost: MissileBrigade)
   static pass(war, rand) {
@@ -25131,7 +25339,7 @@ class TotalWarOp extends GroundOperation {
     this.wrecks = { friendly: 0, enemy: 0 }; this.resorties = 0; this.quiet = 3; this.told = {}; this.score = 0; this.start = { seoul: w.endurance('seoul'), melbourne: w.endurance('melbourne') }; this.mark = w.clock;
     if (w.data.sortie === 1) this._opening();
     this.life = PilotRecord.fresh(); this.record = PilotRecord.fresh(); this.earned = new Set(); this.card = new RecordCard(); this.shot = this.guns = 0; this.own = { player: 0, ours: 0 };
-    this.hear = e => this._radio(e); w.on(this.hear);
+    this.hear = e => { this._radio(e); this.g.bus.emit(EV.war(e.what), e); }; w.on(this.hear);   // (the war's notices on the bus too: EV.war)
     this.fronts = new WarFronts(this); this.field = new FieldExecutor(this, w); this.role = new this.Role(this);
     this.scene = new WarScene(this); this.missiles = new WarMissiles(this); this.alerts = { seoul: new AirAlert(this, 'seoul'), melbourne: new AirAlert(this, 'melbourne') }; this.band = new AlertBand(); this.warned = {};
     this._go(); this.place();
@@ -28856,6 +29064,8 @@ class Game {
     this.scorchBuf = new Float32Array(32); this.foamBuf = new Float32Array(32);
     this.brevity = new BrevityCalls(this); this.systems.push(this.brevity);   // the player's own radio calls (ops/brevity.js)
     this.decks = new ShipDecks(this); this.systems.push(this.decks);   // ships' flight decks as ground for helicopters (ground/ship_decks.js)
+    this.ecs = new EcsWorld();   // entities' components, kept apart from their classes (core/ecs.js)
+    this.deploy = new DeploymentSystem(this); this.systems.push(this.deploy);   // units from their garrisons to their posts (war/deployment.js)
     this.homeAlarm = new HomeAlarm(this); this.systems.push(this.homeAlarm);   // the alarm outside the total war: raids, enemy aircraft on our side (war/home_alarm.js)
     this.weatherFx = new WeatherFx(); this.systems.push(this.weatherFx);   // lightning in a storm, and its thunder (combat/weather_fx.js)
     bus.on('cmd:center',()=>{this.controls.cursor=[this.W/2,this.centerY];this.keyStick={turn:0,climb:0};if(this.jet.assist&&!this.jet.grounded){this.jet.recover=5;this.combat.message('RECOVERY: WINGS LEVEL');}});
@@ -29245,7 +29455,7 @@ class App {
     g.setAircraft(options.aircraft||this.save.data.selected.aircraft,options.livery);g.cargo.reset();
     g.particles.n=0;g.missiles.flying=[];g.missiles.next=0;
     g.impacts.reset();
-    g.ejection.reset();g.combat.reset();g.director.reset();g.sites.reset();g.structures.reset();g.craters.reset();g.border?.reset();g.readyForce?.reset();g.qra?.reset();g.cap?.reset();g.raids?.reset();g.homeAlarm?.reset();g.kalert?.reset();g.iads?.reset();g.seoulDefence?.reset();g.siteDamage?.reset();g.rwr?.reset();g.flash=g.shake=g.gStress=0;g.shocks=[];g.waves.reset();g.keyStick=null;
+    g.ejection.reset();g.combat.reset();g.director.reset();g.sites.reset();g.structures.reset();g.craters.reset();g.border?.reset();g.readyForce?.reset();g.qra?.reset();g.cap?.reset();g.raids?.reset();g.homeAlarm?.reset();g.ecs?.clear();g.kalert?.reset();g.iads?.reset();g.seoulDefence?.reset();g.siteDamage?.reset();g.rwr?.reset();g.flash=g.shake=g.gStress=0;g.shocks=[];g.waves.reset();g.keyStick=null;
     this.session=g.session=new MissionSession(this,options);
     // the western front: free flight's battle is laid out from the saved battlefield; an operation starts its own in setup
     if(options.mode==='free'||this.session.def?.op)g.battlefield.newSortie();   // a sortie: the front settles, Melbourne repairs
@@ -29311,7 +29521,7 @@ class App {
       ready: true,
       start: () => this.launch({mode:'free',start:'airborne'}),
       launch: options => this.launch(options),
-      defs: { SkyClock, WeatherSchedule, Environment, SaveStore, SKY_STEP, AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, BrevityCalls, PopUpBattery, PopUpThreats, MapDefences, MissileBrigade, ShipDecks, SeaPickets, PicketBattery, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
+      defs: { EV, EcsWorld, Home, Post, Garrisons, DeploymentSystem, SkyClock, WeatherSchedule, Environment, SaveStore, SKY_STEP, AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, BrevityCalls, PopUpBattery, PopUpThreats, MapDefences, MissileBrigade, ShipDecks, SeaPickets, PicketBattery, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
       i18n: I18N,   // the language: lang, set(), t(), missing (the English text that had no translation)
       app: app,
       sim: g,
