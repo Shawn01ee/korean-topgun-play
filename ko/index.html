@@ -455,6 +455,64 @@
     .war-actions { margin-top:3px; }
     .plane-plate b { font-size:17px; }
   }
+  /* ---- the prologue (app/intro.js): the start card, the letterbox and its captions, the lesson card, the title ---- */
+  #intro { position:absolute; inset:0; z-index:8; color:var(--ink); font-family:'JetBrains Mono',monospace; pointer-events:none; }
+  #intro button { pointer-events:auto; }
+  body.cinema #strip, body.cinema #snd, body.cinema #flight-assist, body.cinema #flight-menu, body.cinema #radio-card, body.cinema #title, body.cinema #menu, body.cinema #flight-text, body.cinema #war-alert { display:none; }
+  #intro.hold { pointer-events:auto; }   /* a film over a running sortie keeps the mouse off the aircraft (WarOpening) */
+  #intro[data-phase="start"] { background:#05070c; display:flex; align-items:center; justify-content:center; pointer-events:auto; }
+  .intro-start { display:flex; flex-direction:column; align-items:center; gap:18px; text-align:center; padding:24px; max-width:640px; }
+  .intro-note { margin:0; color:var(--dim); font-size:13px; letter-spacing:.06em; }
+  .intro-actions { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  .intro-actions .mbtn { text-align:center; min-width:220px; }
+  .intro-link { background:none; border:0; color:var(--dim); font:inherit; font-size:12px; letter-spacing:.08em; text-decoration:underline; text-underline-offset:3px; cursor:pointer; padding:6px; }
+  .intro-link:hover, .intro-link:focus-visible { color:var(--ink); }
+  .intro-fiction { margin:8px 0 0; color:rgba(255,236,222,.5); font-size:11px; line-height:1.6; max-width:460px; }
+  .intro-card { position:absolute; inset:0; background:#05070c; display:none; flex-direction:column; align-items:center; justify-content:center; gap:22px; padding:0 8vw; text-align:center; }
+  #intro.carded .intro-card { display:flex; }
+  #intro.carded .intro-caption { display:none; }
+  .intro-card .big { margin:0; font-family:'Silkscreen',monospace; font-weight:700; font-size:clamp(24px,4.4vw,60px); color:#fff3dc; letter-spacing:.05em; text-shadow:4px 4px 0 #6a1f1f; }
+  .intro-card .big:empty { display:none; }
+  #intro.slam .intro-card .big { animation:intro-slam .55s cubic-bezier(.2,1.5,.4,1) both; }
+  @keyframes intro-slam { from { transform:scale(1.3); opacity:0; } }
+  .intro-card .lines p { margin:0 0 14px; font-size:clamp(14px,1.7vw,19px); line-height:1.6; color:#e9dccd; min-height:1.6em; }
+  .intro-bar { position:absolute; left:0; right:0; height:11vh; background:#05070c; animation:intro-bar .9s ease-out both; }
+  .intro-bar.top { top:0; transform-origin:top; }
+  .intro-bar.bottom { bottom:0; transform-origin:bottom; }
+  @keyframes intro-bar { from { transform:scaleY(0); } }
+  .intro-skip { position:absolute; right:16px; top:50%; transform:translateY(-50%); background:none; border:1px solid rgba(255,236,222,.25); color:var(--dim); font:inherit; font-size:11px; letter-spacing:.12em; padding:5px 10px; cursor:pointer; }
+  .intro-skip:hover, .intro-skip:focus-visible { color:var(--ink); border-color:var(--peach); }
+  .intro-caption { position:absolute; left:max(28px,4vw); top:calc(11vh + 20px); text-shadow:0 2px 0 #05070c, 0 0 12px rgba(5,7,12,.85); }
+  .intro-caption p { margin:0; min-height:1.3em; }
+  .intro-caption .kicker { color:#ffbf82; font-size:12px; letter-spacing:.2em; }
+  .intro-caption .place { font-family:'Silkscreen',monospace; font-size:clamp(15px,2vw,24px); letter-spacing:.06em; color:#fff3dc; margin-top:4px; }
+  .intro-sub { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(11vh + 18px); width:max-content; max-width:min(680px,80vw); margin:0; text-align:center; font-size:14px; line-height:1.5; background:rgba(5,7,12,.6); padding:6px 12px; }
+  .intro-sub:empty { display:none; }
+  .intro-sub .call { color:#ffbf82; }
+  .intro-sub .call.green, .intro-sub .call.hud { color:#9df0a8; }
+  .intro-sub .call.red { color:#ff8a7a; }
+  .intro-lesson { position:absolute; left:16px; top:132px; width:min(440px,calc(100vw - 32px)); padding:10px 14px; background:rgba(20,14,32,.88); border:2px solid rgba(255,217,166,.4); box-shadow:4px 4px 0 rgba(10,6,18,.6); pointer-events:auto; }
+  .intro-lesson.ok { border-color:#9df0a8; }
+  .lesson-head { display:flex; align-items:center; gap:10px; font-size:11px; letter-spacing:.14em; color:#ffbf82; }
+  .lesson-head .lesson-count { color:var(--dim); margin-right:auto; }
+  .lesson-head .chip { font-size:10px; padding:3px 8px; }
+  .lesson-title { margin:8px 0 4px; font-family:'Silkscreen',monospace; font-size:17px; color:#fff3dc; }
+  .intro-lesson.ok .lesson-title { color:#9df0a8; }
+  .lesson-text { margin:0; font-size:13px; line-height:1.55; }
+  .lesson-dots { display:flex; gap:5px; margin-top:9px; }
+  .lesson-dots i { width:22px; height:4px; background:rgba(255,236,222,.2); }
+  .lesson-dots i.on { background:#ffb56b; }
+  .lesson-dots i.ok { background:#9df0a8; }
+  #intro[data-phase="title"] { pointer-events:auto; cursor:pointer; background:linear-gradient(rgba(8,10,20,.1),rgba(8,10,20,.5) 70%,rgba(8,10,20,.85)); }
+  .intro-title { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; animation:intro-fade 1.6s ease-out both; }
+  .intro-title h1 { margin:0; width:min(72vw,860px); filter:drop-shadow(5px 5px 0 var(--plum)) drop-shadow(5px 5px 0 rgba(24,14,38,.55)); }
+  .intro-title h1 svg { width:100%; height:auto; display:block; }
+  .intro-title .eyebrow { display:flex; align-items:center; gap:8px; margin:0; font-size:12px; }
+  .intro-title .eyebrow svg { width:14px; height:14px; }
+  .intro-title .sub { margin:0; color:#f3d6e6; font-size:clamp(11px,1.4vw,14px); letter-spacing:.1em; }
+  .intro-title .press { margin:26px 0 0; font-family:'Silkscreen',monospace; font-size:clamp(13px,1.6vw,18px); color:#ffe6c4; animation:blink 1.1s steps(1) 1.6s infinite; }
+  @keyframes intro-fade { from { opacity:0; transform:translateY(8px); } }
+  html[lang="ko"] .intro-card .big, html[lang="ko"] .intro-caption .place, html[lang="ko"] .lesson-title { letter-spacing:0; word-break:keep-all; }
   @media (prefers-reduced-motion:reduce) {
     *,*::before,*::after { transition:none !important; animation:none !important; }
   }
@@ -6138,6 +6196,8 @@ const EV = Object.freeze({
   EJECT_CANOPY: 'eject:canopy', EJECT_CATAPULT: 'eject:catapult', EJECT_ROCKET: 'eject:rocket', EJECT_CHUTE: 'eject:chute', EJECT_LAND: 'eject:land',
   // the radio
   RADIO_OFFER: 'radio:offer', RADIO_TICK: 'radio:tick', RADIO_CLEAR: 'radio:clear',
+  // the prologue (IntroFlow, app/intro.js)
+  INTRO: 'intro',                       // { phase }: 'start', 'film', 'lesson', 'title', then 'lobby'
   // the player's commands: cmd:<name> (cmd:fire, cmd:pause, cmd:target, cmd:flare, cmd:view, ...)
   cmd: name => `cmd:${name}`,
   // the total war's own notices (WarState.tell), passed on in flight by TotalWarOp: war:seen { op }, war:launched { op },
@@ -7736,17 +7796,18 @@ I18N.add('ko', {
   'Land beside {site} and wait for the squad to get out': '{site} 옆에 착륙해 분대가 내릴 때까지 기다려라', 'Take your squad to {site}: {km} km, stay low': '분대를 {site}까지 수송: {km} km, 낮게 날아라',
   'Hold {site}: our {a} squads are inside': '{site} 사수: 아군 {a}개 분대가 안에 있다', 'Help our squads take {site}: {a} against {d}': '{site} 점령 지원: 아군 {a}개 분대 대 적 {d}개 분대', 'Clear the landing zone at {site}: {km} km, stay low': '{site} 착륙장 확보: {km} km, 낮게 날아라',
   'SQUAD OUT - LIFT OFF': '분대 하차 완료 - 이륙하라',
-  // special forces insertion (war/war_special.js)
-  'Special forces insertion': '특수부대 침투', 'Take a special forces team low across the sea in a KUH-1, land short of a SAM site and let it out. It blows the radar and walks back: land again at the zone to take it home.': 'KUH-1 수리온에 특수부대 팀을 태우고 바다를 낮게 건너, 지대공 미사일 기지 앞에 내려 주세요. 팀은 레이더를 폭파하고 걸어서 돌아옵니다. 착륙장에 다시 내려 팀을 태워 오세요.',
+  // special forces insertion (war/war_special.js): a parachute drop from the C-130J
+  'Special forces insertion': '특수부대 침투', 'Fly a special forces team low across the sea in a C-130J and drop it by parachute short of a SAM site: open the ramp below 175 kt, then drop over the zone. The team blows the radar and makes its own way out.': 'C-130J에 특수부대 팀을 태우고 바다를 낮게 건너, 지대공 미사일 기지 앞 강하 지점에 낙하산으로 투입하세요. 175노트 아래에서 램프를 열고 강하 지점 위에서 투하합니다. 팀은 레이더를 폭파하고 스스로 빠져나옵니다.',
   'No SAM site left to go for: the way is open': '노릴 지대공 기지가 없다: 길이 열렸다',
-  'Land at the zone and wait for the team to get out: {site} is {km} km on': '착륙장에 내려 팀이 내릴 때까지 기다려라: {site}까지 {km} km',
-  'Take the team to the zone short of {site}: {km} km, stay low': '{site} 앞 착륙장으로 팀을 수송: {km} km, 낮게 날아라',
+  'Over the zone, {n} m up or more: {key} opens the ramp below 175 kt, {key2} drops the team': '강하 지점 위, {n} m 이상에서: 175노트 아래에서 {key}로 램프를 열고 {key2}로 팀을 투하하라',
+  'Fly the team low to the drop zone short of {site}: {km} km': '{site} 앞 강하 지점으로 낮게 비행: {km} km',
+  'The team is under its canopies': '팀이 낙하산을 펴고 내려가는 중',
   'The team is on its way to {site}: {m} m to go. Keep out of its range and wait': '팀이 {site}로 접근 중: {m} m 남았다. 사거리 밖에서 기다려라',
-  'The charges are blown. Land at the zone and take the team home: {km} km, it will wait {s} s': '폭약이 터졌다. 착륙장에 내려 팀을 태워 돌아가라: {km} km, 팀은 {s}초 더 기다린다',
-  'The team is home: land at base': '팀이 탑승했다: 기지로 돌아가 착륙하라',
-  'TEAM OUT - LIFT OFF AND STAND BY': '팀 하차 - 이륙해서 대기하라', 'TEAM ABOARD - COME HOME': '팀 탑승 - 귀환하라',
-  'DUSK 1, WATCHTOWER. The charges are blown: {site} is out. The team is going back to the zone. Pick it up.': 'DUSK 1, 워치타워. 폭약이 터졌다: {site} 레이더 파괴. 팀이 착륙장으로 돌아가고 있다. 태워 와라.',
-  'the team was lost': '팀을 잃었다', 'the team was left behind': '팀을 두고 왔다', 'Special forces teams brought home': '귀환시킨 특수부대 팀',
+  'The team is on its way out: fly home': '팀이 빠져나가는 중: 기지로 귀환하라',
+  'NOT OVER THE DROP ZONE - {n} M OFF': '강하 지점이 아니다 - {n} m 벗어남', 'CLIMB TO {n} M TO DROP THE TEAM': '팀을 투하하려면 {n} m까지 상승하라', 'TEAM AWAY': '팀 강하', 'RADAR DESTROYED - TEAM EXFILTRATING': '레이더 파괴 - 팀 철수 중',
+  'DUSK 1, WATCHTOWER. The team is down and moving on {site}. Stay clear of it.': 'DUSK 1, 워치타워. 팀이 착지해 {site}로 이동 중이다. 그쪽은 피해라.',
+  'DUSK 1, WATCHTOWER. The charges are blown: {site} is out. The team is on its way out. Good drop.': 'DUSK 1, 워치타워. 폭약이 터졌다: {site} 레이더 파괴. 팀은 빠져나가는 중이다. 투하 좋았다.',
+  'the team was lost': '팀을 잃었다', 'the team never came down': '팀이 착지하지 못했다', 'Special forces raids': '성공한 특수부대 작전',
 
   'Shoot down fighters {n}: nearest {km} km': '적 전투기 격추 {n}: 가장 가까운 적 {km} km', 'Shoot down fighters {n}: hold over the sea': '적 전투기 격추 {n}: 바다 위에서 대기',
   'Stop the strikers for {target} ({n}): {km} km out': '폭격기 저지 {n}: 목표 {target}, 남은 거리 {km} km', 'Stop strikers {n}: none seen yet, wait off the coast': '폭격기 저지 {n}: 아직 안 보임, 해안 앞에서 대기',
@@ -7922,6 +7983,61 @@ I18N.add('ko', {
   'Free flight\'s friendly tank': '자유 비행 아군 전차', 'K2 Black Panther': 'K2 흑표', 'M1A2 SEPv3 (US Army)': 'M1A2 SEPv3 (미 육군)', 'M1A2 SEPv3 Abrams': 'M1A2 SEPv3 에이브럼스',
   'Turn the west coast battle on to choose.': '서해안 전투를 켜야 고를 수 있습니다.',
   'From the next free flight: the friendly line\'s tanks at the start and in every wave. The total war, the campaign and the operations keep the K2.': '다음 자유 비행부터 아군 전선의 처음 배치와 증원 전차에 적용됩니다. 전면전, 캠페인, 작전은 K2 그대로입니다.',
+});
+// =====================================================================
+// 한국어 — the prologue (app/intro.js): the start card, the narration and captions, the radio, the first sortie's lessons,
+// the title. Callsigns stay as they are on the air (DUSK 1, WATCHTOWER).
+// =====================================================================
+I18N.add('ko', {
+  // ---- the start card ----
+  'Best with sound: sirens and the radio.': '소리를 켜면 더 좋습니다: 사이렌과 무전이 나옵니다.',
+  'START WITH SOUND': '소리 켜고 시작', 'START WITHOUT SOUND': '소리 없이 시작', 'SKIP TO THE MENU': '건너뛰고 메뉴로',
+  'A fictional war. Melbourne here is a made-up nation that borrows only a city\'s name.': '가상의 전쟁입니다. 이 게임의 멜버른은 도시 이름만 빌린 가상의 나라입니다.',
+  // ---- the film ----
+  'ESC  SKIP': 'ESC  건너뛰기',
+  'Seoul. Thirty-four kilometres west, across the sea, lies Melbourne.': '서울. 서쪽으로 바다 건너 34킬로미터, 그곳에 멜버른이 있다.',
+  'For years the two have watched each other across the water.': '두 나라는 오랫동안 바다를 사이에 두고 서로를 지켜보았다.',
+  'SEOUL · OVER THE HAN RIVER': '서울 · 한강 상공',
+  'MELBOURNE\'S EAST COAST · 34 KM ACROSS THE SEA': '멜버른 동해안 · 바다 건너 34km',
+  'AIR RAID RED': '공습경보', 'SEOUL · CHEONGUNG-II INTERCEPTORS': '서울 · 천궁-II 요격',
+  'SEOHAN AIRBASE · ALERT LINE': '서한 공군기지 · 비상대기', 'DUSK 1 · KF-21 BORAMAE': 'DUSK 1 · KF-21 보라매',
+  'THE WAR HAS BEGUN': '전쟁이 시작되었다',
+  'All stations, WATCHTOWER. Picture clean. Quiet over the median line.': '전 항공기, 워치타워. 공중 상황 이상 없음. 중간선 너머 조용하다.',
+  'Launch, launch, launch! Ballistic missiles out of Melbourne, inbound Seoul. Impact in under a minute!': '발사, 발사, 발사! 멜버른에서 탄도미사일 발사, 서울로 향한다. 1분 안에 탄착!',
+  'Air raid red, air raid red! All alert aircraft, scramble, scramble!': '공습경보, 공습경보! 비상대기 전 항공기 긴급 출격, 긴급 출격!',
+  'Splash two. Both missiles down. More launches on the scope.': '두 발 격추. 미사일 모두 요격. 레이더에 추가 발사 포착.',
+  'DUSK 1, airborne, buster.': 'DUSK 1, 이륙. 최대 추력.',
+  'DUSK 1, WATCHTOWER. Cruise missiles low over the sea, inbound. Weapons free.': 'DUSK 1, 워치타워. 순항미사일이 바다 위 저고도로 접근 중. 무기 사용 자유.',
+  // ---- the first sortie ----
+  'First Sortie': '첫 출격', 'FIRST SORTIE': '첫 출격', 'STEP {n} OF {total}': '{total}단계 중 {n}', 'SKIP': '건너뛰기', 'SPLASH ONE': '격추',
+  'SKIP THE FIRST SORTIE': '첫 출격 건너뛰기',
+  'TURN': '선회', 'CLIMB AND DIVE': '상승과 강하', 'AFTERBURNER': '애프터버너', 'THE VIEW': '시점', 'SHOOT IT DOWN': '격추하라',
+  'Move the pointer left or right of the centre to bank and turn. Turn {n} degrees either way.': '포인터를 화면 가운데에서 왼쪽이나 오른쪽으로 옮기면 기체가 기울며 선회한다. 어느 쪽이든 {n}도 선회하라.',
+  'Bank with {left} and {right} to turn. Turn {n} degrees either way.': '{left}·{right} 키로 기체를 기울여 선회한다. 어느 쪽이든 {n}도 선회하라.',
+  'Pointer above the centre climbs, below it dives. Climb or dive {n} m.': '포인터를 가운데보다 위에 두면 상승, 아래에 두면 강하한다. {n}m 오르거나 내려가라.',
+  '{climb} climbs, {dive} dives. Climb or dive {n} m.': '{climb} 키는 상승, {dive} 키는 강하. {n}m 오르거나 내려가라.',
+  'Hold the left mouse button or {boost} for the afterburner, {n} seconds.': '마우스 왼쪽 버튼이나 {boost} 키를 누르고 있으면 애프터버너가 켜진다. {n}초 동안 유지하라.',
+  'Hold {boost} for the afterburner, {n} seconds.': '{boost} 키를 누르고 있으면 애프터버너가 켜진다. {n}초 동안 유지하라.',
+  'Press {view} to change the view: behind the aircraft, the cockpit, the map. Come back to one of the first two.': '{view} 키로 시점을 바꾼다: 기체 뒤, 조종석, 지도. 앞의 두 시점 중 하나로 돌아와라.',
+  'A cruise missile is coming in on your nose. Turn toward its box, wait for the lock tone, then right-click or press {fire}.': '순항미사일이 정면에서 다가온다. 표적 상자 쪽으로 기수를 돌리고 락온 신호음을 기다린 뒤, 마우스 오른쪽 버튼이나 {fire} 키로 발사하라.',
+  'A cruise missile is coming in on your nose. Turn toward its box, wait for the lock tone, then press {fire}.': '순항미사일이 정면에서 다가온다. 표적 상자 쪽으로 기수를 돌리고 락온 신호음을 기다린 뒤, {fire} 키로 발사하라.',
+  'DUSK 1, WATCHTOWER. Check your controls on the way out. I will have work for you in a moment.': 'DUSK 1, 워치타워. 나가는 길에 조종을 점검하라. 곧 임무를 주겠다.',
+  'DUSK 1, WATCHTOWER. Cruise missile on your nose, {n} kilometres, inbound the city. Kill it.': 'DUSK 1, 워치타워. 순항미사일, 정면 {n}km, 도시로 향한다. 격추하라.',
+  'DUSK 1, WATCHTOWER. Another one, on your nose, {n} kilometres. Kill it.': 'DUSK 1, 워치타워. 한 발 더, 정면 {n}km. 격추하라.',
+  'Splash one. Good kill, DUSK 1. That was the first of many.': '격추 확인. 잘했다, DUSK 1. 이건 시작일 뿐이다.',
+  // ---- the total war: every sortie from our own base ----
+  '{key} THROTTLE UP / {key2} ROTATE': '{key} 추력 증가 / {key2} 기수 들기', '{key} LIFT OFF / {key2} CLIMB AWAY': '{key} 이륙 / {key2} 상승',
+  'SEOHAN CONTROL. DUSK 1, wind calm, runway clear, cleared for takeoff.': '서한 관제. DUSK 1, 바람 잔잔, 활주로 확보, 이륙을 허가한다.',
+  'SEOHAN CONTROL. DUSK 1, pads clear, lift when ready.': '서한 관제. DUSK 1, 이착륙장 확보, 준비되면 이륙하라.',
+  // ---- the war's opening (app/war_opening.js) ----
+  'Melbourne\'s landing fleet is at sea, bound for our west coast.': '멜버른의 상륙 함대가 우리 서해안을 향해 바다에 나와 있다.',
+  'Our own troops are ashore on Melbourne\'s east coast.': '우리 부대는 멜버른 동해안에 상륙해 있다.',
+  'Both air forces are putting up everything they have.': '양국 공군이 모든 전력을 띄우고 있다.',
+  'SEOHAN AIRBASE · OUR FIRST SWEEPS': '서한 공군기지 · 첫 소탕 편대', 'THE WEST SEA': '서해', 'MELBOURNE\'S LANDING FLEET · BOUND FOR OUR COAST': '멜버른 상륙 함대 · 우리 해안으로',
+  'THE ARMY\'S PADS': '육군 헬기 이착륙장', 'OUR HELICOPTER ASSAULT LIFTS OFF': '아군 헬기 강습 이륙',
+  // ---- the title and the menu ----
+  'PRESS ANY KEY': '아무 키나 누르세요',
+  'PROLOGUE': '프롤로그', 'The day the war began, and the first sortie.': '전쟁이 시작된 날, 그리고 첫 출격.',
 });
 // =====================================================================
 // WORLD — generation pipeline (Web Workers with a main-thread fallback) and gameplay queries
@@ -12800,7 +12916,8 @@ class CockpitCamera {
 }
 
 class CameraRig {
-  constructor(modes, start) { this.modes = modes; this.i = start; this.blend = 1; this.snap = null; this.cam = null; }
+  // shot: a scripted camera (the prologue's: ShotCamera, app/intro.js) in place of the views while it is set
+  constructor(modes, start) { this.modes = modes; this.i = start; this.blend = 1; this.snap = null; this.cam = null; this.shot = null; }
   get mode() { return this.modes[this.i].id; }
   cycle(jet) {
     const c = this.cam;
@@ -12824,6 +12941,7 @@ class CameraRig {
       const b = Q.toBasis(Q.slerp(a.q, Q.fromBasis(cam.R, cam.U, cam.F), s));
       cam = { p: vlerp(add(jet.p, a.rel), cam.p, s), R: b.R, U: b.U, F: b.F, fov: lerp(a.fov, cam.fov, s), shift: lerp(a.shift, cam.shift, s) };
     }
+    if (this.shot) cam = this.shot.compute(jet, dt, ctx);
     this.cam = cam;
     return cam;
   }
@@ -16223,6 +16341,7 @@ class CargoSystem extends GameSystem {
     if ((j.ramp || 0) < 0.95) { c.message(`RAMP CLOSED - ${g.key('weapon')} OPENS IT`); return true; }
     if (this.loads <= 0) { c.message('NO LOADS LEFT'); return true; }
     if (j.ralt < CARGO.minDropAgl) { c.message('TOO LOW TO DROP'); return true; }
+    if (this.jump?.(j)) return true;   // a team jumping instead of a bundle (the total war's special forces: SpecialOpsRole)
     const R = j.def.points.ramp, p = j.toWorld([0, R.y + 0.3, R.z - R.len - 1]);   // just behind the ramp's lip
     this.loads--; this.bundles.push(new CargoBundle(p, j.vel, g.director?.event instanceof AirdropTasking ? g.director.event.uid : null));
     c.message(`BUNDLE AWAY - ${this.loads} LEFT`); g.audio?.blip?.(260, 0.12);
@@ -18249,7 +18368,7 @@ class SeoulAirDefence extends AirDefenceNetwork {
     }
     g.combat.entities.push(...this.units);this.built=true;
   }
-  targets() { return this.g.combat.entities.filter(t=>t.team==='enemy'&&t.health>0&&!t.ground&&!t.jet.grounded); }
+  targets() { return this.g.combat.entities.filter(t=>t.team==='enemy'&&t.health>0&&!t.ground&&!t.jet.grounded&&!t.drill); }   // drill: left to the pilot (the prologue's lesson: FirstSortie)
   update(dt,g) {
     if(!this.built)this.build();
     if(this.off||g.state!=='play')return;
@@ -20421,7 +20540,7 @@ const NavalDraw = {
   swimmer(u, f, g, by) {
     const S = u.sea || (u.sea = new ShipMotion(u)), P = S.pose, m = u.T.model || u.type; if (u.sunk) return;
     (by[m] ||= []).push(P.o[0], P.o[1], P.o[2], P.yaw, P.pitch, P.roll, VehicleLook.scheme(m, u.team), u.alive ? 0 : 0.85);
-    if (u.alive && flatDist(u.p, g.jet.p) < 5000) S.wake.collect(NavalDraw.wakes, f.lines, true);
+    if (u.alive && flatDist(u.p, g.rig.cam?.p || g.jet.p) < 5000) S.wake.collect(NavalDraw.wakes, f.lines, true);
   },
   // a ship: its hull on the waves, its gate, ramp and fans, craft in its well, vehicles on its deck; lights at night
   add(u, f, g, eye) {
@@ -20430,7 +20549,7 @@ const NavalDraw = {
     NavalDraw.hull(id, P.o, P.A, sc, dmg); NavalDraw.parts(S, id, P.o, P.A, sc, dmg, u.team);
     for (const h of S.held) { const o = at3(P.o, P.A, h.at), A = yawed(P.A, h.yaw); NavalDraw.hull(h.id, o, A, VehicleLook.scheme(h.id, u.team), 0); NavalDraw.parts(h, h.id, o, A, VehicleLook.scheme(h.id, u.team), 0, u.team, S.near, S.mid); }
     for (const h of S.decked) { const o = at3(P.o, P.A, h.at), A = yawed(P.A, h.yaw); for (const part of aircraftParts(g.lib, h.id, M4.model(o, A.R, A.U, A.F), {})) f.meshes.push({ ...part, livery: h.livery }); }   // helicopters on its deck
-    if (u.alive && flatDist(u.p, g.jet.p) < 7000) S.wake.collect(NavalDraw.wakes, f.lines, px > 0.004);
+    if (u.alive && flatDist(u.p, g.rig.cam?.p || g.jet.p) < 7000) S.wake.collect(NavalDraw.wakes, f.lines, px > 0.004);
     if (u.alive && (g.env?.night || 0) > 0.3 && S.R?.lights) NavalDraw.lights(S.R.lights, P, g.env.night, S.near);
   },
   // what moves on a hull (and what it carries), by the same pose: s holds the state (gate, ramp, spin, cargo)
@@ -21041,13 +21160,13 @@ class GroundForceSystem extends GameSystem {
     const me = g.jet.p, by = {}, people = {}, D = f.drawDist || 9000, eye = g.rig.cam?.p || me; TankDraw.begin(); NavalDraw.begin(f, eye);
     for (const u of this.units) {
       if (!u.alive && u.T.kind === 'foot') continue;
-      const j = u.jet; if (Math.hypot(j.p[0] - me[0], j.p[2] - me[2]) > D) continue;
+      const j = u.jet; if (Math.hypot(j.p[0] - eye[0], j.p[2] - eye[2]) > D) continue;   // within the draw distance of the eye (in flight the camera is by the aircraft; a film's is not: WarOpening)
       if (u.T.kind === 'foot') Infantry.collect(u, f, g.world, by, people);
       else if (u.T.kind === 'ship') NavalDraw.add(u, f, g, eye);
       else if (u.swim) NavalDraw.swimmer(u, f, g, by);   // an amphibious vehicle in the water: low in it, on the waves   // on the waves, with what moves on it and what it carries (naval_motion.js)
       else if (u.rig) TankDraw.add(u, eye, f.cam?.tanY || 0.58);
       else { const m = u.T.model || u.type; (by[m] ||= []).push(j.p[0], j.p[1], j.p[2], j.yaw, j.pitch, j.roll, VehicleLook.scheme(m, u.team), u.alive ? 0 : 0.85); }   // (its paint: vehicle_fx.js)
-      if (u.trail.length > 1 && Math.hypot(j.p[0] - me[0], j.p[2] - me[2]) < 2500) MotionFx.draw(u, f);   // its tracks or tyre marks
+      if (u.trail.length > 1 && Math.hypot(j.p[0] - eye[0], j.p[2] - eye[2]) < 2500) MotionFx.draw(u, f);   // its tracks or tyre marks
     }
     for (const B of Object.values(this.branches)) B.collect(f);
     f.ground = Object.entries(by).map(([type, a]) => ({ type, data: new Float32Array(a), n: a.length / 8 }));
@@ -22309,7 +22428,7 @@ const CAMPAIGN_WAR = [
 // its points and grade (PilotScore), its honours (PilotHonours), and how it compares with the best one so far.
 // =====================================================================
 class PilotRecord {
-  static KINDS = { fighter: 'Fighters', striker: 'Strikers', transport: 'Transports', helo: 'Helicopters', missile: 'Cruise missiles', ship: 'Ships', battery: 'SAM radars', guns: 'Enemy guns', engineers: 'Engineer companies', launcher: 'Missile launchers', sof: 'Special forces teams brought home', ground: 'Ground targets', job: 'Jobs done' };
+  static KINDS = { fighter: 'Fighters', striker: 'Strikers', transport: 'Transports', helo: 'Helicopters', missile: 'Cruise missiles', ship: 'Ships', battery: 'SAM radars', guns: 'Enemy guns', engineers: 'Engineer companies', launcher: 'Missile launchers', sof: 'Special forces raids', ground: 'Ground targets', job: 'Jobs done' };
   static fresh() { return { fighter: 0, striker: 0, transport: 0, helo: 0, missile: 0, ship: 0, battery: 0, guns: 0, engineers: 0, launcher: 0, sof: 0, ground: 0, job: 0, sites: [], worth: 0, time: 0 }; }   // time: s in the air
   static valid(d) {
     const f = PilotRecord.fresh(); if (!d || typeof d !== 'object') return f;
@@ -22506,11 +22625,12 @@ class NationState {
   get pads() { return this.id === 'seoul' ? [2800, 10500] : melbourneAt(14184, 12000); }
   // where its landing ships gather: the roads off its own coast
   get roads() { return this.id === 'seoul' ? [-4500, 7000] : melbourneAt(20884, 7000); }
-  // the rear, where its transports load
-  get rear() { return this.id === 'seoul' ? [18500, 5000] : melbourneAt(-2100, 6000); }
+  // the rear, where its transports load: Seoul's at Osan (K-55), off this map to the south where it really is (geo: 37.09 N 127.03 E)
+  get rear() { return this.id === 'seoul' ? [10146, 23702] : melbourneAt(-2100, 6000); }
   get mainBase() { return this.sites.find(s => s.kind === 'airbase'); }
-  // where its flights leave from: the first air base still working, or fields far in the rear (no one can strike those)
-  get field() { return this.sites.find(s => s.kind === 'airbase' && this.up(s.id)) || { id: 'REAR FIELDS', kind: 'rear', at: this.id === 'seoul' ? [17500, 9000] : melbourneAt(-1600, 6000) }; }
+  // where its flights leave from: the first air base still working, or fields far in the rear (no one can strike those): Seoul's
+  // Suwon (K-13), off this map to the south where it really is (geo: 37.239 N 127.007 E); Melbourne's beyond its west edge
+  get field() { return this.sites.find(s => s.kind === 'airbase' && this.up(s.id)) || { id: 'REAR FIELDS', kind: 'rear', at: this.id === 'seoul' ? [9416, 18338] : melbourneAt(-1600, 6000) }; }
   // s the field needs between two flights: the main base is quick, the next one slower, the rear fields slowest
   get interval() { const f = this.field; return f.kind === 'rear' ? 75 : f === this.mainBase ? 18 : 40; }
   take(craft, supply, runway = true) { for (const c of craft) this.data.ready[NationState.stock(c.k)]--; this.data.supply = Math.max(0, this.data.supply - supply); if (runway) this.data.deck = this.interval; }
@@ -22975,7 +23095,7 @@ class StaffExecutor {
     if (o.type === 'supply') return war.nations[o.side].field.at;
     const dir = o.side === 'seoul' ? -1 : 1; return [CFG.world.median - dir * (o.type === 'guard' ? 13000 : 4500), 8000];
   }
-  static from(war, o) { return o.type === 'airdrop' ? (WAR_FRONTS[o.target].hold === teamOf(o.side) ? war.nations[o.side].rear : war.nations[o.side].field.at) : AirOperation.TYPES[o.type].own ? war.nations[o.side][AirOperation.TYPES[o.type].own] : o.type === 'supply' ? [o.side === 'seoul' ? 18500 : melbourneAt(-2100, 0)[0], 9000] : war.nations[o.side].field.at; }
+  static from(war, o) { return o.type === 'airdrop' ? (WAR_FRONTS[o.target].hold === teamOf(o.side) ? war.nations[o.side].rear : war.nations[o.side].field.at) : AirOperation.TYPES[o.type].own ? war.nations[o.side][AirOperation.TYPES[o.type].own] : o.type === 'supply' ? (o.side === 'seoul' ? war.nations.seoul.rear : [melbourneAt(-2100, 0)[0], 9000]) : war.nations[o.side].field.at; }
   static at(war, o) { const a = StaffExecutor.from(war, o), b = StaffExecutor.goal(war, o), k = clamp(o.progress, 0, 1); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; }
   static time(war, o) { const a = StaffExecutor.from(war, o), b = StaffExecutor.goal(war, o); return Math.max(30, Math.hypot(b[0] - a[0], b[1] - a[1]) / (StaffExecutor.SPEED[o.type] || StaffExecutor.SPEED.other)); }
   // the other side's picture: an operation is noticed (1) and its target worked out (2)
@@ -23073,6 +23193,8 @@ class ParaDrop {
         age: 0, p: null, v: null, t: 0, chute: 0, spin: Math.random() * TAU });
     }
   }
+  // a team out of the player's transport (SpecialOpsRole): n sticks from `at`, each calling land(p) where it comes down
+  jump(at, go, team, n, land) { for (let i = 0; i < n; i++) this.sticks.push({ a: null, at: at.slice(), go: go.slice(), team, role: 'squad', land, wait: 0.3 + i * ParaDrop.GAP, age: 0, p: null, v: null, t: 0, chute: 0, spin: Math.random() * TAU }); }
   falling(side, id) { return this.sticks.filter(s => !s.front && s.side === side && s.id === id).length; }
   update(dt) {
     const w = this.g.world, C = CARGO;   // the cargo parachutes' descent (cargo.js), a little slower: people, not crates
@@ -23082,7 +23204,7 @@ class ParaDrop {
       if (s.t < C.freeFall) s.v[1] -= 9.81 * dt;
       else { s.chute = Math.min(1, (s.t - C.freeFall) / C.inflate); s.v = vlerp(s.v, [C.wind[0], -6.5, C.wind[2]], expk(0.9 + 1.6 * s.chute, dt)); }
       s.p = madd(s.p, s.v, dt);
-      if (s.p[1] <= Math.max(0, w.surface(s.p[0], s.p[2])) + 1) { s.down = true; if (s.front) this.field.op.fronts.land(s.id, s.side, s.p, s.role); else this.field.siege.land(s.side, s.id, s.p); }
+      if (s.p[1] <= Math.max(0, w.surface(s.p[0], s.p[2])) + 1) { s.down = true; if (s.land) s.land(s.p); else if (s.front) this.field.op.fronts.land(s.id, s.side, s.p, s.role); else this.field.siege.land(s.side, s.id, s.p); }
     }
     this.sticks = this.sticks.filter(s => !s.down);
   }
@@ -23261,7 +23383,7 @@ class FieldSide {
   // where flights come home to, and where one climbs out
   get homePoint() { const [x, z] = this.nation.field.at; return [x, AirWar.ground(this.g, x, z) + 900, z]; }
   // the runway its flights take off from: the working airbase's own (Seoul AB's when Seohan is out). None for the rear fields,
-  // which are off the map: flights from there come in from its far edge, high
+  // which are off the map: flights from there come in over its edge, already at their height (WarFlight.start)
   get runway() { const f = this.nation.field; return f.kind === 'rear' ? null : f === this.nation.mainBase ? this.main : this.strip(f.id); }
   strip(id) { return null; }
   // a guided bomb or an anti-radiation missile from one of its aircraft
@@ -23281,9 +23403,9 @@ class SeoulField extends FieldSide {
   static TYPE = { fighter: 'kf21', sead: 'f16', striker: 'f15k', transport: 'c130j', helo: 'kuh1', gunship: 'ah64e' };
   get dir() { return -1; } get owner() { return 'ally'; } get bomb() { return 'GBU-38'; } get arm() { return 'AGM-88'; }
   get heloLivery() { return AIRCRAFT[SeoulField.TYPE.helo].liveries[0]; }
-  get main() { const r = AirWar.seohan(); return { x: r.x, z: r.z, hdg: -Math.PI / 2 }; }
+  get main() { const r = AirWar.seohan(); return { x: r.x, z: r.z, hdg: -Math.PI / 2, len: r.len }; }
   // another airbase's longest runway, taken off toward the west (the enemy): Seoul AB's 01/19 is flown as 19
-  strip(id) { const r = Runways.all().filter(q => q.field === id).sort((a, b) => b.len - a.len)[0]; return r ? { x: r.x, z: r.z, hdg: Math.sin(r.hdg) > 0 ? r.hdg + Math.PI : r.hdg } : null; }
+  strip(id) { const r = Runways.all().filter(q => q.field === id).sort((a, b) => b.len - a.len)[0]; return r ? { x: r.x, z: r.z, hdg: Math.sin(r.hdg) > 0 ? r.hdg + Math.PI : r.hdg, len: r.len } : null; }
   get jets() { return AirWar.korean(this.g); }
   get net() { return this.g.seoulDefence; }
   spawn(c, p, yaw) { const a = this.g.combat.spawn('friendly', p, SeoulField.TYPE[c.k]); Object.assign(a, { armor: SeoulField.FRAGILE[c.k], bvr: QuickReactionAlert.BVR, sure: SeoulField.SURE[this.field.op.diff] ?? SeoulField.SURE.normal }); a.jet.yaw = yaw; return a; }
@@ -23339,8 +23461,11 @@ class WarFlight {
   get alt() { return WarFlight.ALT; }
   way() { const [x, z] = StaffExecutor.from(this.war, this.o); return Math.max(1, flatDist([x, 0, z], this.goal)); }   // m from where it lifts off to its goal
   get runway() { return this.side.runway; }
-  // where the k-th aircraft is when the flight is taken over on its way: at (x, z) heading u, or over a field in the rear
-  start(k, { x, z, u, alt }) { return [x - u[0] * k * 170 - u[2] * (k % 2 ? 90 : -90), this.o.progress <= 0 ? AirWar.ground(this.g, x, z) + 900 + k * 40 : alt + k * 50, z - u[2] * k * 170 + u[0] * (k % 2 ? 90 : -90)]; }
+  // where the k-th aircraft is when the flight is taken over on its way: at (x, z) heading u; or, from a field off the map (the
+  // rear: no runway here), IN metres further back on its way and at its height, so that it flies in over the edge of the map
+  // out of anyone's sight, never appearing over it
+  static IN = 12000;   // m: beyond what is drawn (CFG.world.drawDist)
+  start(k, { x, z, u, alt }) { const back = (this.o.progress <= 0 ? WarFlight.IN : 0) + k * 170; return [x - u[0] * back - u[2] * (k % 2 ? 90 : -90), alt + k * 50, z - u[2] * back + u[0] * (k % 2 ? 90 : -90)]; }
   level(d) { return this.alt; }   // m: how high it is d metres short of its goal, for one taken over on the way
   aim() { const [x, z] = StaffExecutor.goal(this.war, this.o); return [x, this.alt, z]; }
   begin() {}
@@ -23482,9 +23607,10 @@ class ReconFlight extends WarFlight {
   fly() { const q = this.live[0]; if (q && flatDist(q.a.jet.p, this.goal) < 3500) { this.war.scouted(this.o); this.send(q); } }
 }
 
-// a transport from the rear to the air base
+// a transport from the rear to the air base: it comes in over the edge of the map (no runway of ours to leave from)
 class SupplyFlight extends WarFlight {
   get alt() { return 1500; }
+  get runway() { return null; }
   begin() { const a = this.lead; if (a) Object.assign(a, { route: [this.goal], leg: 0, legR: 900, cruise: 150, mapTag: 'SUPPLY' }); }
   fly() { const q = this.live[0]; if (q && flatDist(q.a.jet.p, this.goal) < 1500) { this.war.delivered(this.o); this.write(); this.war.homeward(this.o, q.c, 0); AirWar.remove(this.g, q.a); } }
 }
@@ -24361,8 +24487,8 @@ class AirdropFlight extends AssaultFlight {
   static BEFORE = 950;      // m short of the zone the first stick leaves: the sticks come down in a line, half of them either side of it
   static TOUGH = 0.15;      // × a computer pilot's chance of a clean hit on them: they come low, with jammers, in the middle of everything
   get tag() { return 'TROOPS'; }
-  get runway() { return null; }
   get home() { return WAR_FRONTS[this.o.target].hold === teamOf(this.side.id); }   // over our own coast
+  get runway() { return this.home ? null : this.side.runway; }   // from the rear (over the edge of the map) to our own coast; else off the working air base's runway
   begin() { super.begin(); for (const q of this.loaded) q.a.tough = AirdropFlight.TOUGH; }
   // straight to the zone from our own rear; over the sea by one of the lanes
   route() {
@@ -24627,73 +24753,82 @@ class AntiShipRole extends SortieRole {
 }
 const WAR_ROLES = [InterceptRole, CapRole, EscortRole, SeadRole, StrikeRole, AntiShipRole, CasRole, AirAssaultRole];
 // =====================================================================
-// SPECIAL FORCES INSERTION — a job for the transport helicopter (the KUH-1): take a special forces team across the sea at low level,
-// set it down short of one of Melbourne's SAM sites, and let it walk in. It blows the radar (the battery is out for the war, as if a
-// HARM had done it: war_field.js), walks back to the landing zone, and the helicopter comes in again to take it home. The team is a
-// squad of the ground battle (ground_forces.js): it can be killed, and it waits at the zone only so long. Nothing here is a new
-// operation of the staff: it is the player's job, like the suppression of air defence, and it counts as one when the radar goes.
-//   SpecialOpsRole   the job: the target and the zone, the helicopter on the ground for the team to get out and in, the phases
-// The distances and times are game values (the sources give none): the zone 1.7 km from the radar, the charges 25 s, the wait 10 minutes.
+// SPECIAL FORCES INSERTION — a job for the transport (the C-130J): take a special forces team across the sea, low under the radar,
+// and drop it by parachute on a zone short of one of Melbourne's SAM sites. The team walks in and blows the radar (the battery is
+// out for the war, as if a HARM had done it: war_field.js), then makes its own way out to be picked up; the transport flies home.
+// The jump goes as a cargo drop does (cargo.js): the ramp open (Select weapon, below 175 kt), then Fire, and the team goes out
+// instead of a bundle. The team is two squads of the ground battle (ground_forces.js): they can be killed on the way in. Nothing
+// here is a new operation of the staff: it is the player's job, like the suppression of air defence, and it counts as one when the
+// radar goes.
+//   SpecialOpsRole   the job: the target and the drop zone, the jump, the team's walk in, the phases
+// The distances and times are game values (the sources give none): the zone 2.4 km from the radar, the charges 25 s. A static-line
+// jump goes from a few hundred metres: here from 230 m above the ground or more, within 600 m of the zone.
 // =====================================================================
 class SpecialOpsRole extends SortieRole {
   static id = 'sof'; static label = 'Special forces insertion'; static joins = null; static stores = 'air';
-  static note = 'Take a special forces team low across the sea in a KUH-1, land short of a SAM site and let it out. It blows the radar and walks back: land again at the zone to take it home.';
-  static ZONE = 1700;       // m from the radar to the landing zone, on the side the helicopter comes from
-  static NEAR = 160;        // m of the zone the helicopter has to be on the ground within, to let the team out or take it aboard
-  static OUT = 5;           // s on the ground for that
+  static note = 'Fly a special forces team low across the sea in a C-130J and drop it by parachute short of a SAM site: open the ramp below 175 kt, then drop over the zone. The team blows the radar and makes its own way out.';
+  static ZONE = 2400;       // m from the radar to the drop zone, on the side the transport comes from
+  static NEAR = 600;        // m of the zone the team has to leave the aircraft within
+  static JUMP = 230;        // m above the ground at least, for the canopies to open in time
+  static STICKS = 2;        // the team: two squads
   static PLANT = 25;        // s the team spends at the radar before the charges go
   static AT = 70;           // m from the radar the team has to be to plant them
-  static WAIT = 600;        // s the team waits at the zone after the charges, then it is lost
-  static fits(def) { return Aircraft.category(def) === 'helicopter' && !Aircraft.armed(def); }
-  constructor(op) { super(op); this.reset(); }
-  reset() { Object.assign(this, { phase: 'in', t: 0, team: null, planted: 0, waited: 0, target: null, pad: null }); }
+  static fits(def) { return Aircraft.category(def) === 'transport'; }
+  constructor(op) { super(op); this.reset(); this.g.cargo.jump = j => this._jump(j); }
+  reset() { Object.assign(this, { phase: 'in', t: 0, team: [], target: null, pad: null }); }
   join() { this.o = null; this.n = 0; this.reset?.(); }
-  // the radar to go for: a battery ashore that is still up, the nearest to the helicopter
+  // the radar to go for: a battery ashore that is still up, the nearest to the transport
   get battery() { const j = this.g.jet.p; return (this.g.iads?.batteries || []).filter(b => b.radar.alive && !b.hidden && !b.mobile && !b.picket).sort((a, b) => flatDist(a.radar.p, j) - flatDist(b.radar.p, j))[0] || null; }
   get zone() {
     const b = this.target; if (!b) return null; if (this.pad) return this.pad;
     const r = b.radar.p, f = this.g.jet.p, d = Math.hypot(f[0] - r[0], f[2] - r[2]) || 1, c = [r[0] + (f[0] - r[0]) / d * SpecialOpsRole.ZONE, r[2] + (f[2] - r[2]) / d * SpecialOpsRole.ZONE];
-    return this.pad = LandingZone.find(this.op, c, [f[0], f[2]], []);
+    return this.pad = LandingZone.find(this.op, c, [f[0], f[2]], []);   // open, dry ground
   }
-  _near(p, r = SpecialOpsRole.NEAR) { const j = this.g.jet; return flatDist([p[0], 0, p[1]], j.p) < r && j.grounded && j.speed < 2; }
-  // the team on the ground at the zone: a squad, set off for the radar
-  _out() {
-    const j = this.g.jet, at = j.toWorld([6, 0, 0]), r = this.target.radar.p, u = this.g.ground.place('friendly', 'squad', [at[0], at[2]], Math.atan2(r[0] - at[0], -(r[2] - at[2])), 'MOVE', true);
-    if (!u) return false; Object.assign(u, { sof: true, objective: [r[0], r[2]] }); u.id = 'SOF TEAM'; this.team = u; this.phase = 'raid'; this.t = 0; this.g.combat.message('TEAM OUT - LIFT OFF AND STAND BY'); return true;
+  get alive() { return this.team.filter(u => u.alive); }
+  // the jump (cargo.js asks before it drops a bundle): over the zone and high enough, the team goes. false: not this job's drop
+  _jump(j) {
+    if (this.op.role !== this || this.phase !== 'in') return false;
+    const z = this.zone, c = this.g.combat; if (!z) return false;
+    const off = flatDist([z[0], 0, z[1]], j.p); if (off > SpecialOpsRole.NEAR) { c.message(`NOT OVER THE DROP ZONE - ${Math.round(off)} M OFF`); return true; }
+    if (j.ralt < SpecialOpsRole.JUMP) { c.message(`CLIMB TO ${SpecialOpsRole.JUMP} M TO DROP THE TEAM`); return true; }
+    const R = j.def.points.ramp, p = R ? j.toWorld([0, R.y + 0.3, R.z - R.len - 1]) : j.p;
+    this.op.field.drops.jump(p, j.vel, 'friendly', SpecialOpsRole.STICKS, q => this._down(q));
+    this.phase = 'jump'; this.t = 0; c.message('TEAM AWAY'); this.g.audio?.blip?.(260, 0.12);
+    return true;
+  }
+  // a squad of the team on the ground: off for the radar
+  _down(q) {
+    const b = this.target; if (this.phase === 'done' || !b) return;
+    const r = b.radar.p, u = this.g.ground.place('friendly', 'squad', [q[0], q[2]], Math.atan2(r[0] - q[0], -(r[2] - q[2])), 'MOVE', true); if (!u) return;
+    Object.assign(u, { sof: true, objective: [r[0], r[2]] }); u.id = `SOF TEAM ${this.team.length + 1}`; this.team.push(u);
+    if (this.phase === 'jump') { this.phase = 'raid'; this.t = 0; this.op.say('watch', `${RADIO_CAST.player.call}, WATCHTOWER. The team is down and moving on ${b.label}. Stay clear of it.`); }
   }
   _lost(why) { this.phase = 'done'; this.finish(false, why); }
   event(what, e) { if (what === 'battery' && e.mine && this.phase === 'raid') this._blown(); }
+  // the radar is out: the job is done; the team goes back to the zone to be picked up
   _blown() {
-    const z = this.zone, u = this.team; this.phase = 'out'; this.t = 0; this.waited = 0;
-    if (u?.alive) { u.objective = [z[0], z[1]]; u.state = 'MOVE'; u.goal = null; u.home = null; }
-    this.op.say('watch', `${RADIO_CAST.player.call}, WATCHTOWER. The charges are blown: ${this.target.label} is out. The team is going back to the zone. Pick it up.`);   // (the radar's own credit: war_field.js)
+    const z = this.zone;
+    for (const u of this.alive) { u.objective = [z[0], z[1]]; u.state = 'MOVE'; u.goal = null; u.home = null; }
+    this.op.say('watch', `${RADIO_CAST.player.call}, WATCHTOWER. The charges are blown: ${this.target.label} is out. The team is on its way out. Good drop.`);   // (the radar's own credit: war_field.js)
+    this.g.combat.message('RADAR DESTROYED - TEAM EXFILTRATING'); this.op.credit('sof'); this.finish(true);
   }
   update(dt) {
-    if (this.phase === 'done') return;
     if (!this.target || !this.target.radar.alive && this.phase === 'in') { this.target = this.battery; this.pad = null; if (!this.target) return; }
-    const z = this.zone, j = this.g.jet;
-    if (this.phase === 'in') {
-      this.t = this._near(z) ? this.t + dt : 0; if (this.t >= SpecialOpsRole.OUT && !this._out()) this.t = 0;
-    } else if (this.phase === 'raid') {
-      const u = this.team, b = this.target;
-      if (!u?.alive) return this._lost('the team was lost');
+    if (this.phase === 'jump') { if ((this.t += dt) > 60 && !this.team.length) this._lost('the team never came down'); return; }
+    if (this.phase === 'raid') {
+      const b = this.target; if (!this.alive.length) return this._lost('the team was lost');
       if (!b.radar.alive) return this._blown();   // somebody else's: the team goes home all the same
-      const d = flatDist(u.p, b.radar.p); this.t = d < SpecialOpsRole.AT ? this.t + dt : 0;
-      if (this.t >= SpecialOpsRole.PLANT) { this.t = 0; this.g.combat.damage(b.radar, 1e6, true, 'bomb'); b.radar.byPlayer = true; this.g.bus.emit('impact', { p: b.radar.p.slice(), air: false, charge: 40, crater: 0.6, dist: vlen(sub(b.radar.p, j.p)) }); }
-    } else if (this.phase === 'out') {
-      const u = this.team; if (!u?.alive) return this._lost('the team was lost');
-      this.waited += dt; if (this.waited > SpecialOpsRole.WAIT) return this._lost('the team was left behind');
-      const home = flatDist(u.p, [z[0], 0, z[1]]) < 90; this.t = home && this._near(z) ? this.t + dt : 0;
-      if (this.t >= SpecialOpsRole.OUT) { this.g.ground.units = this.g.ground.units.filter(q => q !== u); this.g.combat.entities = this.g.combat.entities.filter(q => q !== u); if (this.g.combat.target === u) this.g.combat.target = null; this.team = null; this.phase = 'done'; this.g.combat.message('TEAM ABOARD - COME HOME'); this.op.credit('sof'); this.finish(true); }
+      this.t = this.alive.some(u => flatDist(u.p, b.radar.p) < SpecialOpsRole.AT) ? this.t + dt : 0;
+      if (this.t >= SpecialOpsRole.PLANT) { this.t = 0; const j = this.g.jet; this.g.combat.damage(b.radar, 1e6, true, 'bomb'); b.radar.byPlayer = true; this.g.bus.emit('impact', { p: b.radar.p.slice(), air: false, charge: 40, crater: 0.6, dist: vlen(sub(b.radar.p, j.p)) }); }
     }
   }
   text() {
     const b = this.target || this.battery, z = this.zone, j = this.g.jet; if (!b || !z) return 'No SAM site left to go for: the way is open';
-    const km = p => (flatDist([p[0], 0, p[1] ?? p[2]], j.p) / 1000).toFixed(1), site = b.label;
-    if (this.phase === 'in') return flatDist([z[0], 0, z[1]], j.p) < 1500 ? `Land at the zone and wait for the team to get out: ${site} is ${(SpecialOpsRole.ZONE / 1000).toFixed(1)} km on` : `Take the team to the zone short of ${site}: ${km(z)} km, stay low`;
-    if (this.phase === 'raid') return `The team is on its way to ${site}: ${Math.round(flatDist(this.team?.p || z, b.radar.p))} m to go. Keep out of its range and wait`;
-    if (this.phase === 'out') return `The charges are blown. Land at the zone and take the team home: ${km(z)} km, it will wait ${Math.max(0, Math.round(SpecialOpsRole.WAIT - this.waited))} s`;
-    return 'The team is home: land at base';
+    const km = p => (flatDist([p[0], 0, p[1] ?? p[2]], j.p) / 1000).toFixed(1), site = b.label, K = id => this.g.key(id);
+    if (this.phase === 'in') return flatDist([z[0], 0, z[1]], j.p) < 3000 ? `Over the zone, ${SpecialOpsRole.JUMP} m up or more: ${K('weapon')} opens the ramp below 175 kt, ${K('fire')} drops the team` : `Fly the team low to the drop zone short of ${site}: ${km(z)} km`;
+    if (this.phase === 'jump') return 'The team is under its canopies';
+    if (this.phase === 'raid') { const u = this.alive[0]; return `The team is on its way to ${site}: ${Math.round(flatDist(u?.p || [z[0], 0, z[1]], b.radar.p))} m to go. Keep out of its range and wait`; }
+    return 'The team is on its way out: fly home';
   }
   at() { const z = this.zone, b = this.target; if (!z || !b) return null; return this.phase === 'raid' ? b.radar.p : this.op.ground(z[0], z[1]); }
 }
@@ -25382,7 +25517,11 @@ class TotalWarOp extends GroundOperation {
       const o = w.order(side, type, type === 'sweep' ? null : type === 'strike' ? id : TotalWarOp.FIRST[type][side], 0); w.launch(o); if (type === 'landing') o.progress = 0.66;   // (the ships already under way)
     }
   }
-  // where the sortie starts: with its package, behind the front, or off the coast; heading west
+  // where the sortie starts. Like every other aircraft in the war, at our own base: a jet lined up on the runway of the air base
+  // that is working (the one its package climbs out of: FieldSide.runway), the engine running; a helicopter on the army's pads, or
+  // a sea-going one on our flagship's deck when she is at sea; with no air base of ours working, from the rear fields off the map,
+  // coming in over its south edge. A start in the air is given only when asked for (start: 'airborne', as the tests fly): with
+  // its package, behind the front, or off the coast, heading west
   // a sea-going helicopter starts on our flagship's deck when she is at sea: the first spot, the engines running, the deck lock on
   _deckStart() {
     const j = this.g.jet, u = this.g.ground.units.find(u => u.alive && u.team === 'friendly' && u.T.model === 'dokdo'); if (!u || !j.rotor?.marine) return false;
@@ -25393,8 +25532,31 @@ class TotalWarOp extends GroundOperation {
   place() {
     const j = this.g.jet, heli = Aircraft.category(j.def) === 'helicopter', L = this.role.flight?.lead, cas = this.Role === CasRole;
     if (heli && this._deckStart()) return;
+    if (this.s.start !== 'airborne' && (heli ? this._padStart() : this._runwayStart() || this._rearStart())) return;
     const P = heli ? (this.Role === AirAssaultRole && L ? this._behind(L.jet) : TotalWarOp.HELI) : cas ? TotalWarOp.FRONT : this.Role === AntiShipRole ? AntiShipRole.at : L && L.jet.p[0] > this.g.world.median - 4000 ? [L.jet.p[0] - 2500, L.jet.p[1] + 300, L.jet.p[2] + 500] : TotalWarOp.COAST, yaw = heli && L && P !== TotalWarOp.HELI ? L.jet.yaw : -Math.PI / 2, b = basisYPR(yaw, 0, 0);
     j.teleport([P[0], heli ? this.g.world.surface(P[0], P[2]) + P[1] : P[1], P[2]], yaw); Object.assign(j, { R: b.R, bR: b.R, U: b.U, bU: b.U, F: b.F, bF: b.F, speed: j.cfg.cruise }); j.vel = mul(b.F, j.speed); j.trim();
+  }
+  // lined up at the start of the runway, the engine running, the brakes off: throttle up and go (LINE_UP: m from its end)
+  static LINE_UP = 160;
+  _runwayStart() {
+    const g = this.g, j = g.jet, b = this.field.side('seoul').runway; if (!b) return false;
+    const u = [Math.sin(b.hdg), 0, -Math.cos(b.hdg)], back = (b.len || 2700) / 2 - TotalWarOp.LINE_UP, x = b.x - u[0] * back, z = b.z - u[2] * back;
+    g.ops.reset('runway'); j.teleport([x, g.world.surface(x, z) + j.wheelHeight(), z], b.hdg); this._running();
+    return true;
+  }
+  // on the pads beside the assault's helicopters (theirs: HeliborneFlight), the rotor turning
+  _padStart() {
+    const g = this.g, j = g.jet, [px, pz] = this.war.nations.seoul.pads, x = px + 70, z = pz + 45;
+    g.ops.reset('runway'); j.teleport([x, g.world.surface(x, z) + j.wheelHeight(), z], -Math.PI / 2); Object.assign(j, { landed: true, cold: false, nr: 1 }); this._running();
+    return true;
+  }
+  _running() { const g = this.g, j = g.jet; Object.assign(j, { grounded: true, engine: true, throttle: 0, speed: 0 }); j.vel = [0, 0, 0]; g.parked?.claim(j.p); this.rolling = true; }
+  // from the rear fields: in over the south edge of the map (Suwon's side), at height, for the coast
+  static REAR = [9400, 2600, 16900];
+  _rearStart() {
+    const g = this.g, j = g.jet, [x, y, z] = TotalWarOp.REAR, yaw = AirWar.heading([x, 0, z], [TotalWarOp.COAST[0], 0, TotalWarOp.COAST[2]]), b = basisYPR(yaw, 0, 0);
+    g.ops.reset('airborne'); j.teleport([x, y, z], yaw); Object.assign(j, { R: b.R, bR: b.R, U: b.U, bU: b.U, F: b.F, bF: b.F, speed: j.cfg.cruise }); j.vel = mul(b.F, j.speed); j.trim();
+    return true;
   }
   _behind(L) { const F = [Math.sin(L.yaw), 0, -Math.cos(L.yaw)]; return [L.p[0] - F[0] * 420 - F[2] * 130, 45, L.p[2] - F[2] * 420 + F[0] * 130]; }   // beside and behind the helicopters it goes with
   // ---- the radio: what matters at once, the rest not more than one call every 12 s
@@ -25452,6 +25614,11 @@ class TotalWarOp extends GroundOperation {
   // ---- each frame
   check(dt) {
     const g = this.g, w = this.war, N = w.nations; this.quiet -= dt; for (const r of [this.life, this.record, w.data.record]) r.time += dt;
+    if (this.rolling) {   // started at the base (place): cleared to go
+      this.rolling = false; const heli = !!g.jet.rotorcraft;
+      g.combat.message(heli ? `${g.key('throttleUp')} LIFT OFF / ${g.key('climb')} CLIMB AWAY` : `${g.key('throttleUp')} THROTTLE UP / ${g.key('climb')} ROTATE`);
+      this.say('base', heli ? `SEOHAN CONTROL. ${RADIO_CAST.player.call}, pads clear, lift when ready.` : `SEOHAN CONTROL. ${RADIO_CAST.player.call}, wind calm, runway clear, cleared for takeoff.`);
+    }
     if (this.t > 1) this.once('open', 'watch', w.data.sortie === 1 ? 'ALL STATIONS, WATCHTOWER. This is not a drill. Melbourne is coming across the sea in strength. All flights, weapons free.' : `${RADIO_CAST.player.call}, WATCHTOWER. Good to have you back. The war has not waited.`);
     w.step(dt, this.field); if (!w.data.over) this.role.update(dt); this.scene.update(dt); this.missiles.update(dt); for (const A of Object.values(this.alerts)) A.update(dt);
     // the ground battle: vehicles lost cost a little, and the front is the war's
@@ -27881,6 +28048,199 @@ class AudioEngine {
   blip(f, d) { if (!this.ctx || !this.on) return; this._thump(f, f * 0.98, d, 0.05); }
 }
 // =====================================================================
+// THE SCORE — the prologue's music, made as it plays (Web Audio, no recordings): an original track in D minor at 130 beats a
+// minute in the manner of phonk (the player asked for that feel): an 808 cowbell riff, a distorted 808 bass that slides, a
+// clipped kick, claps and rolling hi-hats, all through one crunch; and over it what a war film's opening has: a drone, brass
+// hits, high strings trembling, a riser and one great hit. IntroFlow asks for a cue at each part:
+//   dread     the narration: a low drone, a slow heartbeat, the riff far off, as through a wall
+//   watch     Seoul: the riff nearer, the beat heard muffled through the wall, the hats; a riser into the drop
+//   launch    the drop: brass, the wall gone, the whole beat from the top of a bar
+//   raid      the beat, the chords moving bar by bar, hat rolls, high strings trembling, brass every four bars
+//   scramble  the beat, faster hats, a riser into the card
+//   war       one great hit and its echo dying away
+//   theme     the title: the riff slowed down and lower (as a slowed edit plays it), half-time drums, a pad, more room
+//   null      everything fades out
+// One beat runs on from the narration to the card without starting again; a cue changes only how much of each part is
+// heard (the riff, the drums, the hats: each its own level and filter, crossfaded) and what is laid over it. Notes are
+// scheduled a little ahead of the audio clock (AHEAD) on a grid of sixteenths.
+// =====================================================================
+class WarScore {
+  static BPM = 130; static STEP = 60 / WarScore.BPM / 4;   // s a sixteenth
+  static SLOW = 1.28; static DOWN = -4;                     // the title's slowed riff: that much longer a step, semitones lower
+  static AHEAD = 0.3;                                       // s scheduled ahead of the clock
+  static LEVEL = { dread: 0.8, watch: 0.85, launch: 0.85, raid: 0.6, scramble: 0.95, war: 1, theme: 0.6 };   // (the raid's under its sirens)
+  static DRONE = { dread: 0.55, watch: 0.45, launch: 0.22, raid: 0.25, scramble: 0.25, war: 0, theme: 0.2 };
+  static PAD = { theme: 0.12 };
+  static TREMOLO = { raid: 0.04, scramble: 0.03 };
+  static RIFF_OPEN = { dread: 420, watch: 1300, launch: 9000, raid: 9000, scramble: 9000, theme: 2600 };   // Hz: the riff's filter, far off to close by
+  static PARTS = {   // each part's level in each cue, and the drums' filter (Hz): the wall the beat is heard through before the drop
+    dread: { riff: 0.5, drums: 0, hats: 0, wall: 140 }, watch: { riff: 0.75, drums: 0.32, hats: 0.4, wall: 300 }, launch: { riff: 1, drums: 1, hats: 1, wall: 16000 },
+    raid: { riff: 1, drums: 1, hats: 1, wall: 16000 }, scramble: { riff: 1, drums: 1, hats: 1.1, wall: 16000 }, war: { riff: 0, drums: 0, hats: 0, wall: 16000 }, theme: { riff: 1, drums: 1, hats: 1, wall: 16000 } };
+  static FADE = 0.9;   // s: a part's crossfade (its time constant is a third of this)
+  static BEAT = new Set(['dread', 'watch', 'launch', 'raid', 'scramble']);   // the cues the one beat runs through
+  static WET = { theme: 0.6 };                              // the room: more of it under the title
+  // the cowbell riff, two bars of sixteenths: step -> MIDI note
+  static RIFF = new Map([[0, 74], [3, 74], [6, 77], [8, 76], [10, 74], [12, 69], [14, 72], [16, 74], [19, 74], [22, 77], [24, 79], [26, 77], [27, 76], [28, 74], [30, 69]]);
+  static ROOTS = [38, 38, 34, 33];                          // the 808 bar by bar: D D Bb A
+  static BASS = [0, 3, 6, 10];                              // its hits in a bar (three, three, four), a slide into the next bar from the last
+  static KICK = [0, 6, 10]; static CLAP = [4, 12];
+  static CHORDS = [[50, 53, 57], [50, 53, 57], [46, 50, 53], [45, 49, 52]];   // Dm Dm Bb A, for the pad
+  static hz(n) { return 440 * 2 ** ((n - 69) / 12); }
+  constructor(audio) { Object.assign(this, { audio, cue: null, bus: null, step: 0, next: 0, notes: 0, shots: [] }); }
+  get ctx() { const a = this.audio; return a?.ctx && a.on ? a.ctx : null; }
+  get stepLen() { return WarScore.STEP * (this.cue === 'theme' ? WarScore.SLOW : 1); }
+  get shift() { return this.cue === 'theme' ? WarScore.DOWN : 0; }
+  now() { return this.ctx.currentTime; }
+  // a new cue: its level, its held voices, and its first hits at once
+  play(cue) {
+    if (cue === this.cue) return; const was = this.cue, S = WarScore; this.cue = cue;
+    const c = this.ctx; if (!c || !cue && !this.bus) return; const fresh = !this.bus; this._wire(); const now = this.now();
+    // the beat goes on from one cue to the next; it starts afresh only out of silence, at the drop (the top of a bar) and for the title
+    const goOn = !fresh && S.BEAT.has(was) && S.BEAT.has(cue) && this.next > now;
+    if (!goOn) this.next = now + 0.05;
+    if (!goOn || cue === 'launch') this.step = 0;
+    const t = this.next;   // the next sixteenth: what a cue lays over the beat lands on it
+    this._levels(now);
+    if (cue !== 'scramble' && cue !== 'watch') this._cut(now);   // a riser stops where its cue does
+    if (cue === 'watch') this.riser(now + 5.8, 2.2, 0.09);       // into the drop
+    if (cue === 'launch') this.braam(t, 1);
+    if (cue === 'raid') this.braam(t, 1.1);
+    if (cue === 'scramble') this.riser(now + 3.3, 4.2);
+    if (cue === 'war') this.hit(now + 0.02);
+    if (!cue && was) this._rest(now);
+  }
+  // each frame: the sixteenths up to AHEAD, each with what its cue plays on it
+  update() {
+    const c = this.ctx; if (!c || !this.cue) return; const now = this.now();
+    if (!this.bus) { this._wire(); this._levels(now); }   // (the sound switched on in the middle of a cue)
+    if (this.next < now) this.next = now + 0.02;          // (fallen behind: a hidden tab, a long frame) no notes in the past
+    while (this.next < now + WarScore.AHEAD) { this._sixteenth(this.next, this.step++); this.next += this.stepLen; }
+  }
+  // the cue's level and its held voices
+  _levels(t) {
+    const S = WarScore, cue = this.cue, set = (p, v, k) => { p.cancelScheduledValues(t); p.setTargetAtTime(v, t, k); };
+    set(this.bus.gain, cue ? S.LEVEL[cue] ?? 1 : 0, cue ? 0.4 : 0.9);   // (out to silence over some seconds)
+    set(this.droneGain.gain, S.DRONE[cue] || 0, cue === 'war' ? 1.2 : 0.8);
+    set(this.padGain.gain, S.PAD[cue] || 0, 1.2); set(this.tremGain.gain, S.TREMOLO[cue] || 0, 0.5);
+    set(this.riffFilter.frequency, S.RIFF_OPEN[cue] || 9000, cue === 'launch' ? 0.02 : 0.6); set(this.wet.gain, S.WET[cue] ?? 0.32, 1);
+    const P = S.PARTS[cue] || { riff: 0, drums: 0, hats: 0, wall: 16000 }, k = cue === 'war' ? 0.05 : cue === 'launch' ? 0.02 : S.FADE / 3;   // (the hit and the drop cut at once)
+    set(this.riffGain.gain, P.riff, k); set(this.drumGain.gain, P.drums * 0.55, k); set(this.hatGain.gain, P.hats, k); set(this.wall.frequency, P.wall, cue === 'launch' ? 0.02 : S.FADE / 3);
+  }
+  _sixteenth(t, s) {
+    const S = WarScore, q = s % 16, bar = Math.floor(s / 16), root = S.ROOTS[bar % 4] + this.shift, riff = S.RIFF.get(s % 32);
+    switch (this.cue) {
+      case 'dread': case 'watch': case 'launch': case 'raid': case 'scramble': {   // one beat; the parts' levels say how much of it is heard
+        if (this.cue === 'dread' && s % 8 === 0) this.heart(t, 0.45);
+        const full = this.cue !== 'launch' || bar > 0;   // the drop's first bar: the riff, the kick and the 808 alone
+        if (riff) this.cowbell(t, riff, 1);
+        if (S.KICK.includes(q)) this.kick(t, 1);
+        const i = S.BASS.indexOf(q); if (i >= 0) { const nxt = S.BASS[i + 1] ?? 16; this.bass(t, root, nxt - q, 1, nxt === 16 ? S.ROOTS[(bar + 1) % 4] + this.shift : null); }
+        if (full && S.CLAP.includes(q)) this.clap(t, 1);
+        if (full) { const roll = (this.cue === 'scramble' || bar % 2 === 1) && q >= 14; if (roll) { this.hat(t, 0.5); this.hat(t + this.stepLen / 2, 0.4); } else if (q % 2 === 0 || this.cue === 'scramble') this.hat(t, q % 4 === 2 ? 0.6 : 0.4); }
+        if (this.cue === 'raid' && s > 0 && s % 64 === 0) this.braam(t, 0.9);
+        if (q === 0) this._chord(S.CHORDS[bar % 4], t);
+        break;
+      }
+      case 'theme': {   // slowed: half-time drums, the riff and the 808 lower, a pad
+        if (riff) this.cowbell(t, riff + this.shift, 0.8);
+        if (q === 0) { this.kick(t, 0.8); this.bass(t, root, 12, 0.55); this._chord(S.CHORDS[bar % 4].map(n => n + this.shift), t); }
+        if (q === 8) this.clap(t, 0.7);
+        if (q % 4 === 2) this.hat(t, 0.25);
+        break;
+      }
+    }
+  }
+  // ---- the room and the held voices
+  _wire() {
+    if (this.bus) return; const c = this.audio.ctx, out = this.audio.master;
+    this.bus = c.createGain(); this.bus.gain.value = 0;
+    const dry = c.createGain(), rev = c.createConvolver(); this.wet = c.createGain(); dry.gain.value = 0.85; this.wet.gain.value = 0.32; rev.buffer = WarScore.hall(c, 2.6);
+    this.bus.connect(dry); dry.connect(out); this.bus.connect(rev); rev.connect(this.wet); this.wet.connect(out);
+    // the crunch the drums and the 808 go through, and the riff's filter
+    // the drums and the 808 through the crunch, then the wall (a lowpass), then their level
+    this.crunch = c.createWaveShaper(); this.crunch.curve = WarScore.curve(3.2); this.wall = c.createBiquadFilter(); this.wall.type = 'lowpass'; this.wall.frequency.value = 16000; this.wall.Q.value = 0.8;
+    this.drumGain = c.createGain(); this.drumGain.gain.value = 0; this.crunch.connect(this.wall); this.wall.connect(this.drumGain); this.drumGain.connect(this.bus);
+    // the riff through its filter and a little grit, then its level; the hats their own level
+    this.riffFilter = c.createBiquadFilter(); this.riffFilter.type = 'lowpass'; this.riffFilter.frequency.value = 9000; this.riffFilter.Q.value = 0.9;
+    const bell = c.createWaveShaper(); bell.curve = WarScore.curve(1.6); this.riffGain = c.createGain(); this.riffGain.gain.value = 0; this.riffFilter.connect(bell); bell.connect(this.riffGain); this.riffGain.connect(this.bus);
+    this.hatGain = c.createGain(); this.hatGain.gain.value = 0; this.hatGain.connect(this.bus);
+    const held = this.held = [], osc = (type, f, detune = 0, level = 1, to = null) => {
+      const o = c.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = detune; o.start(); held.push(o);
+      if (to) { const g = c.createGain(); g.gain.value = level; o.connect(g); g.connect(to); } return o;
+    };
+    // the drone: D1 and D2, saws a little apart, under a low lowpass, and a sine under them
+    const dl = c.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 240; dl.Q.value = 0.7; this.droneGain = c.createGain(); this.droneGain.gain.value = 0;
+    for (const [n, d] of [[26, -7], [26, 6], [38, -4], [38, 5]]) osc('sawtooth', WarScore.hz(n), d, 0.16, dl);
+    osc('sine', WarScore.hz(26), 0, 0.3, this.droneGain); dl.connect(this.droneGain); this.droneGain.connect(this.bus);
+    // the pad: three voices for the chords
+    const pl = c.createBiquadFilter(); pl.type = 'lowpass'; pl.frequency.value = 900; this.padGain = c.createGain(); this.padGain.gain.value = 0; this.pad = [];
+    for (let i = 0; i < 3; i++) for (const d of [-8, 8]) this.pad.push(osc('sawtooth', WarScore.hz(50), d, 0.2, pl));
+    pl.connect(this.padGain); this.padGain.connect(this.bus);
+    // the high strings' tremolo: D5 and F5 under a fast swell
+    const tb = c.createBiquadFilter(); tb.type = 'bandpass'; tb.frequency.value = 1500; tb.Q.value = 0.6; const tr = c.createGain(); tr.gain.value = 0.5; const lfo = osc('sine', 13), depth = c.createGain(); depth.gain.value = 0.5; lfo.connect(depth); depth.connect(tr.gain);
+    this.tremGain = c.createGain(); this.tremGain.gain.value = 0; for (const [n, d] of [[74, -6], [74, 7], [77, -5], [77, 5]]) osc('sawtooth', WarScore.hz(n), d, 0.3, tb);
+    tb.connect(tr); tr.connect(this.tremGain); this.tremGain.connect(this.bus);
+  }
+  static curve(k) { return Float32Array.from({ length: 1024 }, (_, i) => Math.tanh((i / 511.5 - 1) * k) / Math.tanh(k)); }
+  _chord(notes, t) { this.pad.forEach((o, i) => o.frequency.setTargetAtTime(WarScore.hz(notes[Math.floor(i / 2)]), t, 0.25)); }
+  // the music has stopped: the held voices go quiet, then away (wired again when it is next wanted)
+  _rest(t) { const H = this.held || []; for (const o of H) try { o.stop(t + 4); } catch (e) { /* stopped */ } this._cut(t); this.bus = null; this.held = []; }
+  static hall(c, s) {
+    const n = Math.floor(c.sampleRate * s), b = c.createBuffer(2, n, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2.8; }
+    return b;
+  }
+  // ---- one-off voices: each a few nodes that stop themselves
+  _env(t, peak, attack, dur, out = this.bus) { const g = this.audio.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); g.connect(out); this.notes++; return g; }
+  _osc(type, f, t, dur, to, detune = 0) { const o = this.audio.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = detune; o.connect(to); o.start(t); o.stop(t + dur + 0.05); return o; }
+  _noise(kind, t, dur, to) { const s = this.audio.ctx.createBufferSource(); s.buffer = this.audio.noise[kind]; s.loop = true; s.connect(to); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05); return s; }
+  _filter(type, f, q = 0.7) { const fl = this.audio.ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; return fl; }
+  // the 808 cowbell, tuned: two square waves a little under a fifth apart through a band, a quick drop and a short tail
+  cowbell(t, n, k) {
+    const f = WarScore.hz(n), g = this.audio.ctx.createGain(), fl = this._filter('bandpass', f * 1.25, 1.6); this.notes++;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11 * k, t + 0.003); g.gain.exponentialRampToValueAtTime(0.03 * k, t + 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    fl.connect(g); g.connect(this.riffFilter); this._osc('square', f, t, 0.33, fl); this._osc('square', f * 1.48, t, 0.33, fl);
+  }
+  // the 808: a sine with a punch at the start, held for its sixteenths, sliding into the next bar's root when given one
+  bass(t, n, steps, k, slide = null) {
+    const f = WarScore.hz(n), len = steps * this.stepLen, g = this.audio.ctx.createGain(); this.notes++;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 * k, t + 0.006); g.gain.setValueAtTime(0.5 * k, t + Math.max(0.01, len - 0.07)); g.gain.exponentialRampToValueAtTime(0.0001, t + len); g.connect(this.crunch);
+    const o = this._osc('sine', f * 2.4, t, len, g); o.frequency.exponentialRampToValueAtTime(f, t + 0.045);
+    if (slide !== null) { o.frequency.setValueAtTime(f, t + Math.max(0.05, len - 0.16)); o.frequency.exponentialRampToValueAtTime(WarScore.hz(slide), t + len); }
+  }
+  kick(t, k) { const g = this._env(t, 0.75 * k, 0.002, 0.24, this.crunch), o = this._osc('sine', 165, t, 0.25, g); o.frequency.exponentialRampToValueAtTime(46, t + 0.07); const cg = this._env(t, 0.25 * k, 0.001, 0.012, this.crunch), fl = this._filter('highpass', 2500); fl.connect(cg); this._noise('white', t, 0.015, fl); }
+  clap(t, k) { const fl = this._filter('bandpass', 1500, 1.1); for (const [dt, a, d] of [[0, 0.3, 0.02], [0.011, 0.26, 0.02], [0.022, 0.3, 0.16]]) { const g = this._env(t + dt, a * k, 0.001, d, this.crunch); fl.connect(g); } this._noise('white', t, 0.2, fl); }
+  hat(t, k) { const g = this._env(t, 0.07 * k, 0.001, 0.035, this.hatGain), fl = this._filter('highpass', 7200); fl.connect(g); this._noise('white', t, 0.04, fl); }
+  // a war drum: a falling sine and a burst of low noise
+  taiko(t, k, pitch = 1) {
+    const g = this._env(t, 0.55 * k, 0.004, 0.5), o = this._osc('sine', 115 * pitch, t, 0.5, g); o.frequency.exponentialRampToValueAtTime(42 * pitch, t + 0.32);
+    const ng = this._env(t, 0.32 * k, 0.003, 0.16), fl = this._filter('lowpass', 520); fl.connect(ng); this._noise('brown', t, 0.17, fl);
+  }
+  // a brass hit: D in three octaves and the fifth, saws under a filter that opens at once and closes slowly, through a little grit
+  braam(t, k, dur = 2.6) {
+    const c = this.audio.ctx, g = this._env(t, 0.2 * k, 0.05, dur), sh = c.createWaveShaper(), fl = this._filter('lowpass', 160, 1.4);
+    sh.curve = WarScore.grit || (WarScore.grit = WarScore.curve(2.2)); sh.connect(g); fl.connect(sh);
+    fl.frequency.setValueAtTime(160, t); fl.frequency.exponentialRampToValueAtTime(2000, t + 0.14); fl.frequency.exponentialRampToValueAtTime(420, t + dur * 0.8);
+    for (const n of [26, 38, 45, 50]) for (const d of [-9, 9]) this._osc('sawtooth', WarScore.hz(n), t, dur, fl, d);
+  }
+  heart(t, k) { for (const [dt, a] of [[0, 1], [0.17, 0.7]]) { const g = this._env(t + dt, 0.45 * k * a, 0.005, 0.24); this._osc('sine', 62, t + dt, 0.25, g).frequency.exponentialRampToValueAtTime(38, t + dt + 0.2); } }
+  // the riser: noise and a saw both climbing to the card, louder all the way
+  riser(t, dur, peak = 0.16) {
+    const g = this._env(t, peak, dur * 0.95, dur + 0.02), fl = this._filter('bandpass', 400, 1.1); fl.connect(g); fl.frequency.setValueAtTime(400, t); fl.frequency.exponentialRampToValueAtTime(7000, t + dur);
+    this._noise('white', t, dur, fl); const sg = this._filter('lowpass', 2400); sg.connect(g); this._osc('sawtooth', 110, t, dur, sg).frequency.exponentialRampToValueAtTime(880, t + dur);
+    this.shots.push(g);
+  }
+  _cut(t) { for (const g of this.shots) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0.0001, t, 0.08); } this.shots = []; }
+  // the card's hit: the biggest brass, a sub-bass fall, a crash, a drum
+  hit(t) {
+    this.braam(t, 1.6, 5);
+    const g = this._env(t, 0.7, 0.01, 4), o = this._osc('sine', 62, t, 4, g); o.frequency.exponentialRampToValueAtTime(27, t + 2.4);
+    const cg = this._env(t, 0.14, 0.004, 1.8), fl = this._filter('highpass', 1500); fl.connect(cg); this._noise('white', t, 1.8, fl);
+    this.taiko(t, 1.3, 0.8);
+  }
+  stop() { if (this.ctx && this.cue) this.play(null); this.cue = null; }
+}
+// =====================================================================
 // UI — title card, hint strip, missile pips, sound toggle, desktop controls
 // =====================================================================
 class UiController {
@@ -28143,6 +28503,7 @@ const DEFAULT_SAVE = {
   selected: { aircraft: 'f16', livery: {} },
   campaign: { completed: {}, scores: {}, fought: {}, stats: { kills: 0, flights: 0, time: 0 } },
   unlocks: [],
+  intro: { seen: false, flown: false },   // the prologue (IntroFlow): shown once; flown: its first sortie finished
 };
 class SaveStore {
   constructor(key = 'airforce-simulator.v1') {
@@ -28663,6 +29024,7 @@ function registerCoreScreens(menu, app) {
       app.game.ground.active ? h('button', { type: 'button', class: 'mbtn', onclick: () => menu.show('battlefield', () => menu.show('pause')) }, tr('BATTLEFIELD STATUS'), h('span', { class: 'note' }, tr('Front at {front}', { front: app.game.battlefield.frontName }))) : null,
       app.session?.op?.change ? h('button', { type: 'button', class: 'mbtn', onclick: () => menu.show('warrole') }, tr('CHANGE ROLE'), h('span', { class: 'note' }, tr('Another job in the same war, without going back to the war room'))) : null,
       app.session && app.session.restart ? h('button', { type: 'button', class: 'mbtn', onclick: () => app.session.restart() }, tr('RESTART')) : null,
+      app.intro?.phase === 'lesson' ? h('button', { type: 'button', class: 'mbtn', onclick: () => app.intro.toTitle() }, tr('SKIP THE FIRST SORTIE')) : null,
       h('button', { type: 'button', class: 'mbtn', onclick: () => menu.show('settings', () => menu.show('pause')) }, tr('SETTINGS')),
       h('button',{type:'button',class:'mbtn',onclick:()=>menu.show('controls',()=>menu.show('pause'))},tr('CONTROLS & KEY BINDINGS')),
       h('button', { type: 'button', class: 'mbtn', onclick: () => app.quitToMenu() }, tr('QUIT TO MAIN MENU')))));
@@ -28755,7 +29117,8 @@ function registerModeScreens(menu,app) {
     h('div',{class:'mlist',style:'width:min(560px,92vw)'},
       button(tr('FORMATION FLIGHT'),()=>menu.show('setup','formation'),tr('Fly as a wingman and hold your slot, or lead a four-ship of your own.')),
       button(tr('BASIC COURSE · HAN RIVER SHIELD'),()=>menu.show('course'),tr('Six sorties over Seoul, one after another. {n}/{total} complete.',{n:CAMPAIGN.filter(c=>C().completed[c.id]).length,total:CAMPAIGN.length})),
-      button(tr('FLIGHT GUIDE'),()=>menu.show('controls',()=>menu.show('training'),'guide'),tr('Take-off, flying, fighting and landing, step by step.'))),
+      button(tr('FLIGHT GUIDE'),()=>menu.show('controls',()=>menu.show('training'),'guide'),tr('Take-off, flying, fighting and landing, step by step.')),
+      button(tr('PROLOGUE'),()=>app.intro.begin(true),tr('The day the war began, and the first sortie.'))),
     button(tr('BACK'),back)));
 
   // ---- the briefing: your job first, then the situation, support and threats, and the battlefield as it stands
@@ -28920,7 +29283,7 @@ function registerWarRoom(menu, app) {
   menu.register('warroom', () => {
     const w = app.war.state, S = w.nations.seoul.data, over = w.data.over, R = WAR_ROLES.find(r => r.id === role), ours = w.open('seoul'), raids = w.flying('melbourne').filter(o => AirOperation.CARRIER[o.type] && o.seen);
     const pick = v => { role = v; menu.show('warroom'); };
-    const fly = () => menu.show('select', tr('TOTAL WAR'), (aircraft, livery) => app.launch({ mode: 'mission', mission: 'totalwar', title: 'Total War', warRole: role, aircraft, livery, start: 'airborne', difficulty: app.save.settings.difficulty }), () => menu.show('warroom'), def => !def.hostile && R.fits(def), 1);
+    const fly = () => menu.show('select', tr('TOTAL WAR'), (aircraft, livery) => app.launch({ mode: 'mission', mission: 'totalwar', title: 'Total War', warRole: role, aircraft, livery, start: 'base', difficulty: app.save.settings.difficulty }), () => menu.show('warroom'), def => !def.hostile && R.fits(def), 1);
     const renew = () => { if (!sure) { sure = true; menu.show('warroom'); return; } sure = false; app.war.fresh(); menu.show('warroom'); };
     return h('div', { class: 'scr' }, h('h1', { class: 'mtitle', style: 'font-size:clamp(24px,4vw,46px)' }, tr('TOTAL WAR')),
       h('div', { class: 'panel scroll war-room' },
@@ -29186,7 +29549,8 @@ class Game {
     ctx.look = this.controls.look && this.combat.target?.health > 0 ? (this.combat.target.jet || this.combat.target).p : null;
     this._protection();
     this.jet.decks = this.decks;
-    this.jet.update(dt, this.ops.command(dt, this.boundaryCommand(this.stickCommand(ctx, dt))), this.controls.boost && this.state === 'play', this.world);
+    // the afterburner: the pilot's in flight; the prologue's own in its shots (burner: IntroFlow)
+    this.jet.update(dt, this.ops.command(dt, this.boundaryCommand(this.stickCommand(ctx, dt))), this.state === 'play' ? this.controls.boost : !!this.burner, this.world);
     this.jet.stores = this.jet.def.weapons.internal ? 0 : (this.missiles.loadout?.stations.filter(s => s.ready).length || 0);   // loaded external stations (RadarSignature)
     if(this.state==='play'&&this.jet.health<=0)this.ejection.start(this.jet.crash?.reason||'AIRCRAFT DESTROYED');
     for (const s of this.systems) s.update(dt, this);
@@ -29284,6 +29648,447 @@ class Game {
 }
 
 // =====================================================================
+// THE PROLOGUE — what a new player sees first: the day the war begins, shown in the game's own world; then the first
+// sortie, a short lesson in flying and fighting; then the title; then the lobby. Once (the save remembers it), again from
+// TRAINING, and every part of it can be skipped. A browser driven by a program (the tests) goes straight to the lobby.
+// The story is the game's own fiction: Melbourne, a made-up nation 34 km across the sea, strikes first (war_campaign.js).
+//   ShotCamera      one camera move: where it goes and what it looks at (a strategy for the camera rig: CameraRig.shot)
+//   PrologueFx      what the shots show that the world does not: ballistic missiles out of the west, the interceptors that
+//                   go up to meet them, the sirens
+//   IntroFlow.plan  the shots in order, each with its caption and its radio
+//   LessonStep      one thing to learn in the first sortie, and how the game knows it has been done
+//   DrillCruise     the lesson's target: a cruise missile at the pilot's height, above the hills
+//   FirstSortie     the lesson in flight: turn, climb, afterburner, the view, then a cruise missile to shoot down
+//   IntroScreens    the words on the screen: the start card, the letterbox and its captions, the lesson card, the title
+//   IntroFlow       the order of it all, skipping, and the way to the lobby; its music is WarScore's (audio/score.js)
+// =====================================================================
+
+// one camera move. view(k, t, jet) gives { p, look, fov (degrees) } at k, the move's eased progress 0..1, and t, its seconds
+class ShotCamera {
+  constructor() { this.id = 'shot'; this.view = null; this.dur = 1; this.t = 0; }
+  set(view, dur) { this.view = view; this.dur = Math.max(dur, 0.1); this.t = 0; return this; }
+  compute(jet, dt) {
+    this.t += dt || 0;
+    const v = this.view(smoother(clamp(this.t / this.dur, 0, 1)), this.t, jet), d = sub(v.look, v.p), b = basisLook(vlen(d) > 1e-3 ? norm(d) : [0, 0, -1]);
+    return { p: v.p.slice(), R: b.R, U: b.U, F: b.F, fov: (v.fov || 50) * DEG, shift: 0 };
+  }
+}
+
+// The prologue's missiles: the war's own (Ballistic, Interceptor: war_missiles.js) on a script. Each waits its turn, flies,
+// and meets what it meets; the first of the two interceptors fired at a missile kills it, the second bursts on its own
+// (two at a target, as the shield fires them: MissileShield).
+class PrologueFx {
+  static T = 42;   // s a missile is on its way across the sea here
+  constructor(g) { this.g = g; this.missiles = []; this.interceptors = []; this.sirens = new Sirens(g); this.splashes = 0; }
+  // missiles from launchers on Melbourne's coast: [from, to, s after the first]
+  salvo(list) { for (const [from, to, wait] of list) { const m = new Ballistic('melbourne', null, from, to); m.T = PrologueFx.T; m.wait = wait; this.missiles.push(m); } }
+  // the cut moves the story on: each missile `left` s from its impact, as far apart as they were fired
+  skip(left) { this.missiles.forEach((m, i) => { m.wait = 0; m.t = Math.max(m.t, m.T - left - i * 1.8); }); }
+  // a battery's pair at each missile: [missile, from, s before the first leaves, s each flies]
+  defend(list) { for (const [m, from, wait, T] of list) for (const k of [0, 1]) { const q = new Interceptor(madd(from, [1, 0, 0], k * 18), m, T + k * 0.5, k === 0); q.weapon = 'Cheongung-II'; q.wait = wait + k * 0.55; this.interceptors.push(q); } }
+  siren() { this.sirens.play('RED', [[2.4, 0], [1.5, 1.2], [1, 2.5]]); }   // close by: over the music (WarScore ducks under it)
+  update(dt, g) {
+    for (const m of this.missiles) { if (m.dead) continue; if (m.wait > 0) { m.wait -= dt; continue; } if (m.update(dt, g)) this._land(m); }
+    for (const q of this.interceptors) { if (q.done) continue; if (q.wait > 0) { q.wait -= dt; continue; } if (q.update(dt, g)) this._meet(q); }
+  }
+  collect(f, g) {
+    for (const m of this.missiles) if (!m.dead && !(m.wait > 0)) m.collect(f, g);
+    for (const q of this.interceptors) if (!q.done && !(q.wait > 0)) q.collect(f, g);
+  }
+  _meet(q) {
+    const g = this.g, m = q.target, p = q.p.slice(), hit = q.hits && !m.dead; q.done = true;
+    if (hit) { m.dead = true; this.splashes++; g.impacts.addWreck(p, [rnd(-60, 60), -80, rnd(-60, 60)]); }
+    g.bus.emit(EV.IMPACT, { p, air: true, charge: hit ? 60 : 6, crater: 0, dist: vlen(sub(p, g.rig.cam?.p || g.jet.p)) });
+  }
+  _land(m) { m.dead = true; const g = this.g, p = m.to.slice(); g.bus.emit(EV.IMPACT, { p, air: false, charge: 300, crater: 2, dist: vlen(sub(p, g.rig.cam?.p || g.jet.p)) }); }
+  clear() { this.missiles = []; this.interceptors = []; }
+  reset() { this.clear(); }
+}
+
+// one thing to learn: its title, its words (text(K, keys): K a key's label, keys true when the player steers with the keys),
+// where it starts from (begin) and when it is done (done: true)
+class LessonStep {
+  constructor(id, title, text, done, begin = null) { Object.assign(this, { id, title, text, done, begin, ok: false, started: false }); }
+}
+
+// The lesson's target: a Melbourne cruise missile (the war's 9M728 as it looks: WarMissileLook) at the pilot's own height,
+// and never less than a couple of hundred metres over the hills ahead. The war's own (Cruise) hugs the ground, and a first
+// shot from above at that flies into the ridges between; at the pilot's height the line to it is clear. It flies straight
+// for the city behind the pilot, left to the pilot (drill: the city's SAMs hold fire: SeoulAirDefence.targets).
+class DrillCruise {
+  static SPEED = 210; static LOW = 220; static HEALTH = 12;   // m/s, m over what is ahead, what brings it down
+  static N = 0;
+  constructor(g, from, to, alt) {
+    const S = DrillCruise.SPEED, u = norm([to[0] - from[0], 0, to[2] - from[2]]);
+    this.g = g; this.to = to; this.alt = alt;
+    this.a = { id: `9M728-${++DrillCruise.N}`, team: 'enemy', scenery: true, scripted: true, missile: true, drill: true, designated: true, linked: true, health: DrillCruise.HEALTH, armor: 1, state: 'CRUISE',   // linked: Watchtower has it and passes it on
+      jet: { p: from.slice(), vel: mul(u, S), F: u, R: [-u[2], 0, u[0]], U: [0, 1, 0], yaw: Math.atan2(u[0], -u[2]), pitch: 0, roll: 0, speed: S, health: DrillCruise.HEALTH, engine: true, ab: 0, def: { id: 'cruise', points: { nozzles: [] } } } };
+    g.combat.entities.push(this.a);
+  }
+  get p() { return this.a.jet.p; }
+  static over(w, x, z, F) { return [0, 500, 1200].reduce((m, s) => Math.max(m, w.obstacle(x + F[0] * s, z + F[2] * s)), 0) + DrillCruise.LOW; }
+  // true once at the city
+  update(dt) {
+    const j = this.a.jet, S = DrillCruise.SPEED, F = j.F, vy = clamp((Math.max(this.alt, DrillCruise.over(this.g.world, j.p[0], j.p[2], F)) - j.p[1]) * 0.6, -25, 40);
+    j.p[0] += F[0] * S * dt; j.p[2] += F[2] * S * dt; j.p[1] += vy * dt; j.vel = [F[0] * S, vy, F[2] * S];
+    return flatDist(j.p, this.to) < 60;
+  }
+  collect(f, g) { const j = this.a.jet; if (vlen(sub(j.p, g.jet.p)) > 9000) return; WarMissileLook.draw(f, g, '9M728', j.p, j.F, false); f.lines.seg(madd(j.p, j.F, -2.5), madd(j.p, j.F, -7), [1, 0.7, 0.35], 0.9); }
+  close() { const C = this.g.combat; C.entities = C.entities.filter(e => e !== this.a); if (C.target === this.a) C.target = null; }
+}
+
+// The first sortie: airborne over Seoul in a KF-21, Watchtower talks the pilot through the controls, then a cruise missile
+// comes in low and is theirs to shoot down. A missile that gets past is followed by another; a lost aircraft starts the
+// sortie again at the same lesson.
+class FirstSortie {
+  static TURN = 45; static CLIMB = 150; static BURN = 2;   // degrees, m, s of afterburner
+  static RANGE = 8000; static AGAIN = 3;                   // m ahead the cruise missile is first called, s before another
+  static CLEAR = 350;                                     // m it flies over the highest ground between the pilot and it
+  constructor(flow, from = 0) { Object.assign(this, { flow, app: flow.app, steps: FirstSortie.lessons(), i: from, wait: 0, over: 0, target: null, again: 0, killed: false, lost: 0 }); }
+  get step() { return this.steps[this.i] || null; }
+  get count() { return this.steps.length; }
+  static lessons() {
+    const S = FirstSortie;
+    return [
+      new LessonStep('turn', 'TURN', (K, keys) => keys ? tr('Bank with {left} and {right} to turn. Turn {n} degrees either way.', { left: K('left'), right: K('right'), n: S.TURN }) : tr('Move the pointer left or right of the centre to bank and turn. Turn {n} degrees either way.', { n: S.TURN }),
+        function (g) { if (g.auto || this.yaw === undefined) { this.yaw = g.jet.yaw; return false; } return Math.abs(wrapA(g.jet.yaw - this.yaw)) > S.TURN * DEG; }),   // (measured once the pilot has the aircraft, not the autopilot)
+      new LessonStep('climb', 'CLIMB AND DIVE', (K, keys) => keys ? tr('{climb} climbs, {dive} dives. Climb or dive {n} m.', { climb: K('climb'), dive: K('dive'), n: S.CLIMB }) : tr('Pointer above the centre climbs, below it dives. Climb or dive {n} m.', { n: S.CLIMB }),
+        function (g) { if (g.auto || this.alt === undefined) { this.alt = g.jet.p[1]; return false; } return Math.abs(g.jet.p[1] - this.alt) > S.CLIMB; }),
+      new LessonStep('burner', 'AFTERBURNER', (K, keys) => keys ? tr('Hold {boost} for the afterburner, {n} seconds.', { boost: K('boost'), n: S.BURN }) : tr('Hold the left mouse button or {boost} for the afterburner, {n} seconds.', { boost: K('boost'), n: S.BURN }),
+        function (g, dt) { this.burnt = (this.burnt || 0) + (g.jet.ab > 0.3 ? dt : 0); return this.burnt >= S.BURN; }),
+      new LessonStep('view', 'THE VIEW', K => tr('Press {view} to change the view: behind the aircraft, the cockpit, the map. Come back to one of the first two.', { view: K('view') }),
+        function (g) { if (g.rig.i !== this.from) this.changed = true; return !!this.changed && g.rig.mode !== 'top'; }, function (g) { this.from = g.rig.i; }),
+      new LessonStep('fight', 'SHOOT IT DOWN', (K, keys) => keys ? tr('A cruise missile is coming in on your nose. Turn toward its box, wait for the lock tone, then press {fire}.', { fire: K('fire') }) : tr('A cruise missile is coming in on your nose. Turn toward its box, wait for the lock tone, then right-click or press {fire}.', { fire: K('fire') }),
+        (g, dt, s) => s.killed, (g, s) => s.spawn(g, true)),
+    ];
+  }
+  update(dt, g) {
+    if (g.state !== 'play') return;
+    if (g.ejection.active) { if ((this.lost += dt) > 3) this.flow.relaunch(); return; }   // lost: the sortie again, from this lesson
+    this._target(dt, g);
+    const s = this.step;
+    if (!s) { if ((this.over += dt) > 4) this.flow.toTitle(); return; }
+    if (this.wait > 0) { if ((this.wait -= dt) <= 0) { this.i++; this.flow.screens.lesson(this); } return; }
+    if (!s.started) { s.started = true; s.begin?.call(s, g, this); this.flow.screens.lesson(this); }
+    if (s.done.call(s, g, dt, this)) { s.ok = true; this.wait = 1.4; this.app.audio.ui?.(); this.flow.screens.lesson(this); }
+  }
+  // a Melbourne cruise missile (DrillCruise) on the nose, for the city behind the aircraft
+  spawn(g, first) {
+    const j = g.jet, F = norm([j.F[0], 0, j.F[2]]), w = g.world, back = mul(F, -1), R = FirstSortie.RANGE;
+    let top = 0; for (let k = 0; k <= 32; k++) top = Math.max(top, w.obstacle(j.p[0] + F[0] * R * k / 32, j.p[2] + F[2] * R * k / 32));
+    const alt = Math.max(j.p[1], top + FirstSortie.CLEAR), at = (d, dir) => { const x = j.p[0] + F[0] * d, z = j.p[2] + F[2] * d; return [x, Math.max(alt, DrillCruise.over(w, x, z, dir)), z]; };   // the line to it clear of every ridge between
+    const c = this.target = new DrillCruise(g, at(R, back), at(-7000, back), alt), km = Math.round(R / 1000);
+    g.combat.target = c.a; g.combat.lock = 0;
+    g.director.radio.say('watch', first ? `DUSK 1, WATCHTOWER. Cruise missile on your nose, ${km} kilometres, inbound the city. Kill it.` : `DUSK 1, WATCHTOWER. Another one, on your nose, ${km} kilometres. Kill it.`, true);
+  }
+  _target(dt, g) {
+    const c = this.target;
+    if (!c) { if (this.again > 0 && (this.again -= dt) <= 0) this.spawn(g, false); return; }
+    if (c.a.health <= 0) { c.close(); this.target = null; if (c.a.byPlayer) { this.killed = true; g.director.radio.say('watch', 'Splash one. Good kill, DUSK 1. That was the first of many.', true); } else this.again = FirstSortie.AGAIN; return; }   // only the pilot's own kill counts
+    const past = dot(sub(c.p, g.jet.p), g.jet.F) < 0 && flatDist(c.p, g.jet.p) > 1800;   // gone by: another
+    if (c.update(dt) || past) { c.close(); this.target = null; this.again = FirstSortie.AGAIN; }
+  }
+  collect(f, g) { this.target?.collect(f, g); }
+  close() { this.target?.close(); this.target = null; }
+  reset() { this.close(); }
+}
+
+// The words on the screen, in the player's language (DOM, over the 3D view; head.html: #intro)
+class IntroScreens {
+  static CPS = 30;   // letters a second a caption is typed at
+  constructor(flow) { this.flow = flow; this.root = null; this.speech = new RadioSpeech(); this.typing = []; this.sub = null; }
+  open() { this.root?.remove(); this.root = h('div', { id: 'intro' }); document.body.append(this.root); this.phase = 'start'; }
+  close() { this.hush(); this.root?.remove(); this.root = null; this.typing = []; document.body.classList.remove('cinema'); }
+  set phase(p) { this.root.dataset.phase = p; document.body.classList.toggle('cinema', p !== 'lesson'); }
+  hush() { this.sub = null; try { if (this.speech.u && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); } catch (e) { /* no speech */ } }
+  // before anything moves: with the sound on (a click lets the browser play it) or without, or straight to the menu
+  start() {
+    const f = this.flow;
+    this.root.replaceChildren(h('div', { class: 'intro-start' },
+      h('p', { class: 'intro-note' }, tr('Best with sound: sirens and the radio.')),
+      h('div', { class: 'intro-actions' },
+        h('button', { type: 'button', class: 'mbtn primary', onclick: () => f.start(true) }, tr('START WITH SOUND')),
+        h('button', { type: 'button', class: 'mbtn', onclick: () => f.start(false) }, tr('START WITHOUT SOUND'))),
+      h('button', { type: 'button', class: 'intro-link', onclick: () => f.finish() }, tr('SKIP TO THE MENU')),
+      h('p', { class: 'intro-fiction' }, tr('A fictional war. Melbourne here is a made-up nation that borrows only a city\'s name.'))));
+    this.phase = 'start';
+    this.root.querySelector('.mbtn.primary')?.focus({ preventScroll: true });
+  }
+  // the letterbox: bars, the caption at the upper left, the radio's words above the lower bar, a black card between shots
+  film() {
+    this.root.replaceChildren(
+      this.card = h('div', { class: 'intro-card' }, this.big = h('p', { class: 'big' }), this.lines = h('div', { class: 'lines' })),
+      h('div', { class: 'intro-bar top' }, h('button', { type: 'button', class: 'intro-skip', onclick: () => this.flow.skip() }, tr('ESC  SKIP'))),
+      h('div', { class: 'intro-bar bottom' }),
+      this.cap = h('div', { class: 'intro-caption' }, this.kick = h('p', { class: 'kicker' }), this.place = h('p', { class: 'place' })),
+      this.subEl = h('p', { class: 'intro-sub', 'aria-live': 'polite' }));
+    this.phase = 'film';
+  }
+  type(el, text, at = 0) { el.textContent = ''; this.typing.push({ el, text, at, t: 0 }); }
+  beat(b) {
+    this.typing = []; this.root.classList.toggle('carded', !!b.card); this.root.classList.remove('slam');
+    if (b.card) {
+      this.big.textContent = b.big ? tr(b.big) : ''; this.lines.replaceChildren(...(b.lines || []).map(() => h('p', {})));
+      (b.lines || []).forEach((l, i) => this.type(this.lines.children[i], typeof l === 'string' ? tr(l) : l.text, b.at?.[i] ?? 0.3 + i * 3));
+      if (b.big) { void this.root.offsetWidth; this.root.classList.add('slam'); }
+    } else { this.type(this.kick, b.kicker, 0.2); this.type(this.place, tr(b.place), 0.6); }
+  }
+  // a transmission: the words on screen, the radio's clicks and, if the voice is on, read out
+  say(who, text) {
+    const app = this.flow.app, a = app.audio, from = RADIO_CAST[who] || RADIO_CAST.watch;
+    this.sub = { from, text, t: 0, dur: clamp(1.6 + text.length * 0.055, 2.2, 7) };
+    this.subEl.replaceChildren(h('b', { class: 'call ' + (from.color || '') }, from.call + ': '), I18N.show(text));
+    a.radio?.('in');
+    if (a.on && app.save.settings.voice) try { this.speech.speak(this.sub, a.radioVol ?? 0.8); } catch (e) { /* no speech */ }
+  }
+  // a line of the game's own radio (RadioChannel, which reads it out itself): only its words, for as long as it lasts
+  line(from, text, dur) { this.sub = { from, text, t: 0, dur }; this.subEl.replaceChildren(h('b', { class: 'call ' + (from.color || '') }, from.call + ': '), I18N.show(text)); }
+  tick(dt) {
+    for (const q of this.typing) { q.t += dt; const n = Math.max(0, Math.floor((q.t - q.at) * IntroScreens.CPS)); if (q.el.textContent.length !== Math.min(n, q.text.length)) q.el.textContent = q.text.slice(0, n); }
+    if (this.sub && (this.sub.t += dt) > this.sub.dur) { this.sub = null; this.subEl?.replaceChildren(); this.flow.app.audio.radio?.('out'); }
+  }
+  // the lesson card at the top of the flight: the step, what to do, a tick when it is done, and a way out
+  lesson(s) {
+    if (!this.root) return;
+    const step = s.step, K = id => this.flow.app.input.label(id), keys = this.flow.app.save.settings.device === 'keyboard';
+    this.root.replaceChildren(h('div', { class: 'intro-lesson' + (step?.ok ? ' ok' : '') },
+      h('div', { class: 'lesson-head' }, h('span', {}, tr('FIRST SORTIE')), h('span', { class: 'lesson-count' }, step ? tr('STEP {n} OF {total}', { n: s.i + 1, total: s.count }) : ''),
+        h('button', { type: 'button', class: 'chip', onclick: () => this.flow.toTitle() }, tr('SKIP'))),
+      step ? [h('p', { class: 'lesson-title' }, (step.ok ? '✓ ' : '') + tr(step.title)), h('p', { class: 'lesson-text' }, step.text(K, keys))] : h('p', { class: 'lesson-title' }, '✓ ' + tr('SPLASH ONE')),
+      h('div', { class: 'lesson-dots' }, s.steps.map((q, i) => h('i', { class: q.ok ? 'ok' : i === s.i ? 'on' : '' })))));
+    this.phase = 'lesson';
+  }
+  // the title over the aircraft flying on, then the lobby at a key or a click
+  title() {
+    this.root.replaceChildren(h('div', { class: 'intro-title', onclick: () => this.flow.finish() },
+      h('p', { class: 'eyebrow' }, MenuArt.icon('SEOUL AIR WAR'), tr('SEOUL AIR WAR')),
+      h('h1', {}, MenuArt.logo()),
+      h('p', { class: 'sub' }, tr('korean urban air combat & flight simulation')),
+      h('p', { class: 'press' }, tr('PRESS ANY KEY'))));
+    this.phase = 'title';
+  }
+}
+
+class IntroFlow {
+  static JET = 'kf21';   // the prologue's aircraft: the KF-21 Boramae of the alert line
+  constructor(app) {
+    Object.assign(this, { app, active: false, phase: null, beat: -1, bt: 0, said: 0, fx: null, sortie: null, jetShown: false, flown: false });
+    this.screens = new IntroScreens(this); this.camera = new ShotCamera(); this.score = new WarScore(app.audio);   // its music (audio/score.js)
+    document.addEventListener('keydown', e => this.key(e), true);
+  }
+  // shown once, never on its own to a browser driven by a program (the tests: SaveStore's AUTOMATED)
+  static due(save) { return !AUTOMATED && !save.data.intro?.seen; }
+  // from the first load (the start card asks about the sound first) or from the menu (a click: straight in)
+  begin(fromMenu = false) {
+    if (this.active) return;
+    const app = this.app;
+    this.active = true; this.flown = false; this.sortie = null;
+    app.menu.hide(); app.hangar.active = false; app.preview = false; app.input.clear(); app.game.state = 'intro';
+    this.screens.open();
+    if (fromMenu) this.film(); else { this.phase = 'start'; this.screens.start(); this._tell(); }
+  }
+  start(sound) {
+    const app = this.app, a = app.audio;
+    if (sound && !a.on) { a.toggle(); app.save.settings.sound = true; app.save.save(); app.ui.sound(true); }   // chosen here: kept
+    this.film();
+  }
+  key(e) {
+    if (!this.active || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    if (this.phase === 'title' && !['ShiftLeft', 'ShiftRight', 'Tab'].includes(e.code)) { e.preventDefault(); e.stopPropagation(); this.finish(); }
+    else if (e.code === 'Escape' && (this.phase === 'film' || this.phase === 'start')) { e.preventDefault(); e.stopPropagation(); this.phase === 'start' ? this.finish() : this.toLesson(); }
+  }
+  // ---- the film: the narration, four shots, the card
+  film() {
+    const app = this.app, g = app.game;
+    this.phase = 'film'; this._tell();
+    g.setAircraft(IntroFlow.JET); g.ops.reset('airborne'); g.auto = true;
+    g.particles.n = 0; g.missiles.flying = []; g.impacts.reset(); g.combat.reset(); g.trails?.reset();
+    this.fx = new PrologueFx(g); g.systems.push(this.fx);
+    this.shots = this.plan(g); g.rig.shot = this.camera.set(this.shots[1].view, 1); this.jetShown = false;
+    document.body.classList.remove('play'); this.screens.film();
+    this._beat(0);
+  }
+  // The shots. Seoul's places from their real coordinates (geo, generator/geometry.js); Melbourne's launchers just inside
+  // its east coast; the missiles for Seohan and for the middle of the city.
+  plan(g) {
+    const w = g.world, fx = this.fx, G = (x, z, up) => [x, Math.max(w.surface(x, z), 0) + up, z], clock = () => new Date().toTimeString().slice(0, 5) + ' KST';
+    const base = AirWar.seohan(), launch = [G(-35300, 8600, 3), G(-35450, 9150, 3)], aim = [[base.x, 0, base.z], [8400, 0, 7600]];
+    let meet = null, cam = null, bat = null, hd = null, run = [0, 0, 0], pass = [0, 0, 0];
+    return [
+      { card: true, cue: 'dread', dur: 7, lines: ['Seoul. Thirty-four kilometres west, across the sea, lies Melbourne.', 'For years the two have watched each other across the water.'], at: [0.3, 3.4] },
+      { id: 'city', cue: 'watch', dur: 8, kicker: clock(), place: 'SEOUL · OVER THE HAN RIVER',
+        view: k => ({ p: vlerp(G(5200, 8700, 210), G(6900, 8450, 250), k), look: vlerp(G(8800, 7100, 150), G(9300, 7300, 170), k), fov: 46 }),
+        radio: [[2.2, 'watch', 'All stations, WATCHTOWER. Picture clean. Quiet over the median line.']] },
+      { id: 'launch', cue: 'launch', dur: 8, kicker: clock(), place: 'MELBOURNE\'S EAST COAST · 34 KM ACROSS THE SEA',
+        enter: () => fx.salvo([[launch[0], aim[0], 1.2], [launch[1], aim[1], 2.6]]),
+        view: (k, t) => { const m = fx.missiles[0], from = launch[0], up = madd(from, [0, 1, 0], 500); return { p: vlerp([-30300, 38, 15300], [-30700, 55, 14900], k), look: vlerp(up, m && !(m.wait > 0) && !m.dead ? [m.p[0], m.p[1] * 0.5, m.p[2]] : up, clamp((t - 1.6) / 4, 0, 1) * 0.9), fov: 54 }; },   // (the sea's horizon kept low in the frame)
+        radio: [[2.6, 'watch', 'Launch, launch, launch! Ballistic missiles out of Melbourne, inbound Seoul. Impact in under a minute!']] },
+      { id: 'intercept', cue: 'raid', dur: 9.5, kicker: tr('AIR RAID RED'), place: 'SEOUL · CHEONGUNG-II INTERCEPTORS',
+        enter: () => {
+          fx.skip(13); const m = fx.missiles[0]; meet = m.at(m.T - 7.6);
+          cam = G(meet[0] + 8600, meet[2] + 1800, 30); hd = norm([meet[0] - cam[0], 0, meet[2] - cam[2]]); bat = G(cam[0] + hd[0] * 2200, cam[2] + hd[2] * 2200, 4);
+          fx.defend(fx.missiles.map((q, i) => [q, madd(bat, [0, 0, 1], i * 160), 0.8 + i * 1.8, 4.6])); fx.siren();
+        },
+        view: k => { const p = madd(cam, hd, 240 * k); return { p, look: add(madd(p, hd, 1000), [0, 360 + 60 * k, 0]), fov: 66 }; },   // looking up about 20 degrees: the roofs below, the sky where they meet
+        radio: [[0.6, 'base', 'Air raid red, air raid red! All alert aircraft, scramble, scramble!'], [7.2, 'watch', 'Splash two. Both missiles down. More launches on the scope.']] },
+      { id: 'scramble', cue: 'scramble', dur: 7.5, kicker: tr('SEOHAN AIRBASE · ALERT LINE'), place: 'DUSK 1 · KF-21 BORAMAE', jet: true,
+        enter: () => { const j = g.jet; run = G(5500, 8150, 400); j.teleport(run, 90 * DEG);   // (near the autopilot's height: it holds it, no climb)
+          Object.assign(j, { grounded: false, landed: false, engine: true, throttle: 1, speed: j.cfg.cruise * 1.1 }); g.trails?.reset(); g.rig.modes[1].rel = null; g.burner = true;
+          pass = add(run, [j.speed * 4.4, 22, 55]); },   // where it will be in a few seconds (climbing away), a little to the side
+        view: (k, t, jet) => ({ p: madd(pass, [1, 0, 0], 90 * k), look: jet.p, fov: 46 }),   // beside its track over the river, dollying the way it goes
+        radio: [[0.8, 'player', 'DUSK 1, airborne, buster.'], [3.2, 'watch', 'DUSK 1, WATCHTOWER. Cruise missiles low over the sea, inbound. Weapons free.']] },
+      { card: true, cue: 'war', dur: 5, big: 'THE WAR HAS BEGUN', enter: () => { g.burner = false; }, lines: [{ text: new Date().toISOString().slice(0, 10) + ' · ' + clock() }], at: [1.4] },
+    ];
+  }
+  _beat(i) {
+    const b = this.shots[i]; this.beat = i; this.bt = 0; this.said = 0;
+    if (!b) { this.toLesson(); return; }
+    b.enter?.(); if (b.view) this.camera.set(b.view, b.dur); if (!b.card) this.jetShown = !!b.jet; if (b.cue) this.score.play(b.cue);
+    this.screens.beat(b);
+  }
+  // each frame while the prologue shows (App.tick): true when it has drawn the frame itself
+  tick(dt) {
+    if (!this.active) return false;
+    this.screens.tick(dt); this.score.update();
+    if (this.phase === 'lesson') return false;   // a flight like any other
+    if (this.phase === 'start') return true;      // (the card covers the screen)
+    if (this.phase === 'film') {
+      const b = this.shots[this.beat], radio = b.radio || [];
+      this.bt += dt;
+      while (this.said < radio.length && radio[this.said][0] <= this.bt) { const [, who, text] = radio[this.said++]; this.screens.say(who, text); }
+      if (this.bt >= b.dur) { this._beat(this.beat + 1); if (this.phase !== 'film') return this.phase !== 'lesson'; }
+    }
+    const app = this.app, g = app.game;
+    g.rig.i = this.jetShown ? 1 : 2; g.rig.blend = 1;   // the chase view draws the aircraft; the cockpit's leaves it out of a shot
+    g.step(dt); g.renderer.render(g.frame()); app.overlay.ctx.clearRect(0, 0, app.W, app.H);
+    app.audio.update(this._heard(g), false, 0);
+    return true;
+  }
+  // the engines are heard only in a shot with the aircraft in it, close by
+  _heard(g) { const j = g.jet; return this.jetShown && vlen(sub(j.p, g.rig.cam?.p || j.p)) < 1800 ? j : { ...j, rpm: [0, 0], ab: 0, speed: 0, rolling: false }; }
+  skip() { this.toLesson(); }   // (the film's skip: IntroScreens)
+  // ---- the first sortie
+  toLesson() {
+    if (!this.active || this.phase === 'lesson' || this.phase === 'title') return;
+    this._closeFilm(); this.phase = 'lesson'; this._tell(); this.score.play(null);   // the flight has its own sound
+    this._fly(0);
+    this.app.game.director.radio.say('watch', 'DUSK 1, WATCHTOWER. Check your controls on the way out. I will have work for you in a moment.', true);
+  }
+  _fly(from) {
+    const app = this.app, g = app.game;
+    this._drop(this.sortie); this.sortie?.close();
+    app.launch({ mode: 'intro', start: 'airborne', aircraft: IntroFlow.JET, title: 'First Sortie' });
+    app.session.restart = null;   // (the pause menu: no restart; the lesson starts a lost sortie again itself)
+    g.rig.shot = null; this.jetShown = true;
+    this.sortie = new FirstSortie(this, from); g.systems.push(this.sortie);
+    this.screens.lesson(this.sortie);
+  }
+  relaunch() { this._fly(this.sortie?.i || 0); }
+  // ---- the title, over the aircraft flying on
+  toTitle() {
+    if (!this.active || this.phase === 'title') return;
+    const app = this.app, g = app.game;
+    this._closeFilm(); this.flown = !!this.sortie && !this.sortie.step;
+    this._drop(this.sortie); this.sortie?.close(); this.sortie = null;
+    if (app.menu.current) app.menu.hide();   // (from the pause menu)
+    if (!app.session) { g.setAircraft(IntroFlow.JET); g.ops.reset('airborne'); }   // (skipped from the start card's film)
+    g.state = 'intro'; g.auto = true; app.input.clear(); document.body.classList.remove('play');
+    g.rig.shot = this.camera.set((k, t, jet) => { const a = 2.3 + t * 0.07; return { p: madd(jet.p, [Math.sin(a), 0.16, Math.cos(a)], 44), look: add(madd(jet.p, jet.F, 6), [0, 11, 0]), fov: 40 }; }, 60);   // (the aircraft below the logo)
+    this.jetShown = true; this.phase = 'title'; this._tell(); this.score.play('theme');
+    this.screens.title();
+  }
+  // ---- to the lobby (App.quitToMenu calls end)
+  finish() { if (this.active) this.app.quitToMenu(); }
+  end() {
+    if (!this.active) return;
+    const app = this.app, g = app.game;
+    this.active = false; this._closeFilm(); this._drop(this.sortie); this.sortie?.close(); this.sortie = null; this.score.play(null);
+    g.rig.shot = null; g.burner = false; g.rig.i = 1; g.rig.blend = 1;
+    this.screens.close();
+    app.save.data.intro = { seen: true, flown: this.flown || !!app.save.data.intro?.flown }; app.save.save();
+    this.phase = null; this._tell('lobby');
+  }
+  _closeFilm() { if (this.fx) { this._drop(this.fx); this.fx.clear(); this.fx = null; } this.app.game.burner = false; this.screens.hush(); }
+  _drop(s) { const L = this.app.game.systems, i = s ? L.indexOf(s) : -1; if (i >= 0) L.splice(i, 1); }
+  _tell(phase = this.phase) { this.app.bus.emit(EV.INTRO, { phase }); }
+}
+// =====================================================================
+// THE WAR'S OPENING — when a new total war begins (its first sortie, from the war room), half a minute of film before the player has
+// the aircraft: how things stand, shot in the war as it really starts. The war runs on under it; what the camera finds is there: our
+// first sweeps climbing out of Seohan, Melbourne's landing fleet at sea for our coast, our helicopter assault lifting off its pads;
+// then the camera comes down to the player's own aircraft on the runway, and the sortie is theirs (cleared for takeoff). It uses the
+// prologue's camera, screens and music (app/intro.js, audio/score.js). The game stays in play (the war's aircraft, ships and troops move
+// as they do in flight) with the player's keys and mouse held off (cinema: App's input). Esc skips it. Never on its own in a browser
+// driven by a program.
+//   WarOpening   when it is due, the shots from the war's own aircraft and ships, the frames while it plays, and the hand-over
+// =====================================================================
+class WarOpening {
+  constructor(app) {
+    Object.assign(this, { app, active: false, beat: -1, bt: 0, said: 0, shots: [], heard: null, op: null });
+    this.screens = new IntroScreens(this); this.camera = new ShotCamera(); this.score = new WarScore(app.audio);
+    document.addEventListener('keydown', e => { if (this.active && e.code === 'Escape' && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); this.skip(); } }, true);
+  }
+  // the first sortie of a new war, started from the war room (at the base)
+  static due(session, automated = AUTOMATED) { const op = session?.op; return !automated && op instanceof TotalWarOp && session.start === 'base' && op.war.data.sortie === 1; }
+  begin(session) {
+    const app = this.app, g = app.game, op = this.op = session.op; if (this.active || !op) return;
+    this.active = true; this.shots = this.plan(g, op).filter(s => s.card || s.ok !== false); this.heard = null; op.rolling = false;   // (cleared for takeoff when the player has it)
+    g.cinema = true; app.input.clear();
+    this.screens.open(); this.screens.film(); this.screens.root.classList.add('hold'); g.rig.shot = this.camera.set(this.shots.find(b => b.view).view, 1);   // (behind the card: the first shot's place)
+    this._beat(0); app.bus.emit(EV.INTRO, { phase: 'war-opening' });
+  }
+  // the shots, from what the war has put in the air and at sea in its first minute (TotalWarOp._opening)
+  plan(g, op) {
+    const F = op.field, sweep = F.flights.find(f => f.side.id === 'seoul' && f.o.type === 'sweep' && f.lead), heli = F.flights.find(f => f.side.id === 'seoul' && f.o.type === 'heliborne' && f.lead),
+      fleet = F.fleets.find(f => f.side.id === 'melbourne' && f.lead), r = AirWar.seohan(), w = g.world, G = (x, z, up) => [x, Math.max(w.surface(x, z), 0) + up, z],
+      clock = () => new Date().toTimeString().slice(0, 5) + ' KST', jet = () => g.jet.p, role = op.Role?.label || 'Total war';
+    const lead = f => f?.lead ? (f.lead.jet || f.lead).p : null;
+    let ship = null, pads = null;
+    return [
+      { card: true, cue: 'dread', dur: 7, lines: ['Melbourne\'s landing fleet is at sea, bound for our west coast.', 'Our own troops are ashore on Melbourne\'s east coast.', 'Both air forces are putting up everything they have.'], at: [0.3, 2.6, 4.7] },
+      // our first sweeps climbing out of Seohan, westward over the camera
+      { id: 'sweeps', cue: 'launch', dur: 7, kicker: clock(), place: 'SEOHAN AIRBASE · OUR FIRST SWEEPS', ok: !!sweep,
+        view: (k, t) => { const L = lead(sweep) || G(r.x, r.z, 300); return { p: G(r.x - 900 - 500 * k, r.z + 1500, 210 + 40 * k), look: [L[0], Math.max(L[1] - 220, 60), L[2]], fov: 58 }; } },   // (the base below them in the frame)
+      // their landing ships, low over the water beside the leading one
+      { id: 'fleet', cue: 'raid', dur: 7, kicker: tr('THE WEST SEA'), place: 'MELBOURNE\'S LANDING FLEET · BOUND FOR OUR COAST', ok: !!fleet,
+        enter: () => { ship = lead(fleet); }, view: (k, t) => { const s = lead(fleet) || ship; return { p: [s[0] + 520 - 160 * k, 38, s[2] + 300], look: [s[0], 12, s[2]], fov: 46 }; } },
+      // our helicopters lifting off the army's pads
+      { id: 'helicopters', cue: 'raid', dur: 6, kicker: tr('THE ARMY\'S PADS'), place: 'OUR HELICOPTER ASSAULT LIFTS OFF', ok: !!heli,
+        enter: () => { pads = op.war.nations.seoul.pads; }, view: (k, t) => ({ p: G(pads[0] + 260 - 60 * k, pads[1] + 220, 25 + 20 * k), look: lead(heli) || G(pads[0], pads[1], 20), fov: 52 }) },
+      // down to the player's own aircraft, waiting on the runway
+      { id: 'you', cue: 'scramble', dur: 5, kicker: RADIO_CAST.player.call, place: role, jet: true,
+        view: (k, t, j) => { const F = norm([j.F[0], 0, j.F[2]]), far = madd(add(j.p, [0, 160, 0]), F, -420), near = add(madd(j.p, F, -26), [0, 7, 0]); return { p: vlerp(far, near, k), look: madd(j.p, F, 20), fov: 58 }; } },
+    ];
+  }
+  _beat(i) {
+    const b = this.shots[i]; this.beat = i; this.bt = 0; this.said = 0;
+    if (!b) { this.end(); return; }
+    b.enter?.(); if (b.view) this.camera.set(b.view, b.dur); if (b.cue) this.score.play(b.cue);
+    this.screens.beat(b);
+  }
+  // each frame while it plays (App.tick): the war goes on, the camera on its script; true: the frame is drawn here
+  tick(dt) {
+    if (!this.active) return false;
+    const app = this.app, g = app.game, b = this.shots[this.beat];
+    this.screens.tick(dt); this.score.update();
+    if ((this.bt += dt) >= b.dur) { this._beat(this.beat + 1); if (!this.active) return false; }
+    g.rig.i = 1; g.rig.blend = 1;
+    g.step(dt);   // the war, as in flight
+    const r = g.director.radio; r.enabled = true; r.update(dt); if (r.current && r.current !== this.heard) { this.heard = r.current; this.screens.line(r.current.from, r.current.text, r.current.dur); }
+    g.renderer.render(g.frame()); app.overlay.ctx.clearRect(0, 0, app.W, app.H);
+    return true;
+  }
+  skip() { if (this.active) this.end(); }
+  // the sortie is the player's: the view behind the aircraft, the screen as in flight, cleared for takeoff
+  end() {
+    if (!this.active) return; const app = this.app, g = app.game;
+    this.active = false; g.rig.shot = null; g.rig.i = 1; g.rig.blend = 1; this.screens.close(); this.score.play(null);
+    g.cinema = false; g.ui.view('chase');
+    if (this.op && this.op === g.session?.op) this.op.rolling = g.jet.grounded;   // (TotalWarOp.check: the clearance)
+    app.input.clear(); app.bus.emit(EV.INTRO, { phase: 'war-sortie' }); this.op = null;
+  }
+}
+// =====================================================================
 // APP — bootstrap, sizing and the main loop
 // =====================================================================
 const SKY_STEP = 5;   // s between the moves of the live clock and the random weather (Environment.refresh)
@@ -29328,7 +30133,7 @@ class App {
       this.audio = new AudioEngine(this.bus);
       this.game = new Game({ world: this.world, renderer: this.renderer, overlay: this.overlay, ui: this.ui, audio: this.audio, bus: this.bus, meshes, env: this.env });
       this.input = new InputManager(document.getElementById('stage'), this.bus, this.game.controls,
-        () => this.game.state === 'play', (x, y) => [x * this.dpr / this.scale, y * this.dpr / this.scale]);
+        () => this.game.state === 'play' && !this.game.cinema, (x, y) => [x * this.dpr / this.scale, y * this.dpr / this.scale]);
       this.game.input=this.input;
       this.game.director.attach(this.save);this.game.ground.attach(this.save);this.game.battlefield.attach(this.save);this.radioPanel=new RadioPanel(this.bus);
       this.input.overrides.push(code=>this.game.director.key(code));
@@ -29361,6 +30166,9 @@ class App {
       requestAnimationFrame(t => this.loop(t));
       this.regionsReady = this.loadRegions();   // Melbourne, in the background (the sea between is open until it is ready)
       this.exposeTestApi();
+      // the prologue: the war beginning, the first sortie and the title, the first time the game is opened (app/intro.js)
+      this.intro = new IntroFlow(this); if (IntroFlow.due(this.save)) this.intro.begin();
+      this.opening = new WarOpening(this);   // a new total war's first half-minute (app/war_opening.js)
     } catch (e) {
       console.error(e);
       this.ui.error(String(e.message || e).split('\n')[0]);
@@ -29437,6 +30245,7 @@ class App {
   }
   tick(dt) {
     this.followSky(dt);
+    if (this.intro?.tick(dt) || this.opening?.tick(dt)) return;   // the prologue and the war's opening draw their own frames (app/intro.js, app/war_opening.js)
     if (this.hangar?.active) { this.audio.update({...this.game.jet,rpm:[0,0],ab:0,speed:0,rolling:false},false); this.hangar.render(dt); this.overlay.ctx.clearRect(0,0,this.W,this.H); return; }
     this.input.update();
     if(['play','ejecting'].includes(this.game.state)||this.preview)this.game.step(dt);
@@ -29476,6 +30285,7 @@ class App {
     g.state='play';g.ui.start();g.ui.view('chase');g.ui.autopilot(g.auto);g.step(1/60);
     this.revealScene();
     if(this.save.settings.sound&&!this.audio.on)this.audio.toggle();
+    if(WarOpening.due(this.session))this.opening.begin(this.session);   // a new war: its opening first
   }
   pause() { this.resumeState=this.game.state;this.game.state='paused';this.input.clear();this.menu.show('pause'); }
   resume() {
@@ -29486,6 +30296,8 @@ class App {
     if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
   }
   quitToMenu() {
+    this.intro?.end();   // (the prologue's way to the lobby, or a quit from its first sortie)
+    this.opening?.skip();
     if (!this.hangar.active) this.revealScene();
     this.game.ejection.reset();this.preview=false;this.hangar.active=true;
     const {aircraft,livery}=this.save.data.selected;
@@ -29530,7 +30342,7 @@ class App {
       ready: true,
       start: () => this.launch({mode:'free',start:'airborne'}),
       launch: options => this.launch(options),
-      defs: { EV, EcsWorld, Home, Post, Garrisons, DeploymentSystem, SkyClock, WeatherSchedule, Environment, SaveStore, SKY_STEP, AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, BrevityCalls, PopUpBattery, PopUpThreats, MapDefences, MissileBrigade, ShipDecks, SeaPickets, PicketBattery, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
+      defs: { EV, IntroFlow, FirstSortie, PrologueFx, WarScore, AudioNoise, WarOpening, EcsWorld, Home, Post, Garrisons, DeploymentSystem, SkyClock, WeatherSchedule, Environment, SaveStore, SKY_STEP, AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, BrevityCalls, PopUpBattery, PopUpThreats, MapDefences, MissileBrigade, ShipDecks, SeaPickets, PicketBattery, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
       i18n: I18N,   // the language: lang, set(), t(), missing (the English text that had no translation)
       app: app,
       sim: g,
