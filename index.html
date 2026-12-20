@@ -24772,7 +24772,7 @@ class FrontGuns extends WarEffect {
   // a whole launcher's rockets, one after the other, from behind one line onto the other
   _rockets(dt, F) {
     const R = FrontGuns.ROCKETS; if ((this.salvo -= dt) <= 0) {
-      this.salvo = rnd(...R.every); const side = Math.random() < 0.5 ? 1 : -1, a = this.spot(F, -side * rnd(1000, 1500)), b = this.spot(F, side * rnd(160, 420)); if (this._clear(...a)) { const from = this.op.ground(...a), n = Math.round(rnd(...R.n)); for (let i = 0; i < n; i++) { const x = b[0] + rnd(-170, 170), z = b[1] + rnd(-260, 260); this.rockets.push({ from, to: this.op.ground(x, z), t: -i * R.gap }); } }
+      this.salvo = rnd(...R.every); const side = Math.random() < 0.5 ? 1 : -1, a = this.spot(F, -side * rnd(1000, 1500)), b = this.spot(F, side * rnd(160, 420)); if (this._clear(...a)) { const from = this.op.ground(...a), n = Math.round(rnd(...R.n)); const kind = this._army(from) === 'friendly' ? 'CHUNMOO' : 'GRAD'; for (let i = 0; i < n; i++) { const x = b[0] + rnd(-170, 170), z = b[1] + rnd(-260, 260); this.rockets.push({ from, to: this.op.ground(x, z), t: -i * R.gap, kind }); } }
     }
     const at = (q, t) => { const k = clamp(t / R.T, 0, 1); return [q.from[0] + (q.to[0] - q.from[0]) * k, q.from[1] + (q.to[1] - q.from[1]) * k + 4 * R.peak * k * (1 - k), q.from[2] + (q.to[2] - q.from[2]) * k]; };
     for (const q of this.rockets) {
@@ -24781,7 +24781,13 @@ class FrontGuns extends WarEffect {
     }
     this.rockets = this.rockets.filter(q => !q.done);
   }
-  collect(f) { for (const q of this.rockets) if (q.p) f.lines.seg(q.back, q.p, [1, 0.72, 0.35], 1); }
+  // whose launcher it is: the side whose ground units are nearest to where it fires from
+  _army(p) { let best = null, d = 1e12; for (const u of this.g.ground.units) { if (!u.alive) continue; const k = (u.p[0] - p[0]) ** 2 + (u.p[2] - p[2]) ** 2; if (k < d) { d = k; best = u.team; } } return best || 'friendly'; }
+  // close by each rocket in 3D, its motor burning for the first seconds; further off the streak it makes
+  collect(f) {
+    const eye = this.g.rig.cam?.p || this.g.jet.p;
+    for (const q of this.rockets) { if (!q.p) continue; const d = sub(q.p, q.back); if (vlen(sub(q.p, eye)) < 2500 && vlen(d) > 0.01) WarMissileLook.draw(f, this.g, q.kind || 'GRAD', q.p, norm(d), q.t < 2.4); else f.lines.seg(q.back, q.p, [1, 0.72, 0.35], 1); }
+  }
   // the rest of the barrage, for the eye and the ear only: as long as a side has guns standing at this front (ground_branches.js,
   // whose own shells do the damage), and the fewer there are the less of it
   tubes(F, team) { const P = this.op.fronts.plans[F.id]; return this.g.ground.units.filter(u => u.alive && u.type === 'spg' && u.team === team && u.front === P); }
@@ -24951,6 +24957,9 @@ const WAR_MISSILE_MODELS = {
   'Cheongung-II': { len: 4.61, dia: 0.275, nose: 'radome', tail: [0.2, 0.3] },                                            // 4.61 m, 0.275 m (Wikipedia, KM-SAM)
   'S-300': { len: 7.25, dia: 0.45, nose: 'radome', tail: [0.3, 0.3], bands: false },                                      // the 5V55R: 7.25 m, 0.45 m (CSIS; Wikipedia)
   'SA-N-6': { len: 7.25, dia: 0.45, nose: 'radome', tail: [0.3, 0.3], bands: false },                                     // the naval 5V55RM, the same body
+  // the fronts' rocket artillery (FrontGuns, war_scene.js)
+  CHUNMOO: { len: 3.96, dia: 0.239, nose: 'radome', tail: [0.12, 0.25], color: 'olive', bands: false },                   // CGR-080 239 mm: 3.96 m (Wikipedia, K239 Chunmoo)
+  GRAD: { len: 2.87, dia: 0.122, nose: 'radome', tail: [0.08, 0.25], color: 'olive', bands: false },                      // 9M22U 122 mm: 2.87 m (FAS)
 };
 // a war missile drawn in 3D where it is, pointing where it goes, its motor's flame while it burns (a model of the same name in
 // WAR_MISSILE_MODELS, else a weapon's: WEAPONS)
