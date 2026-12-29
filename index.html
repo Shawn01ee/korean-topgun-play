@@ -7800,17 +7800,17 @@ I18N.add('ko', {
   'Hold {site}: our {a} squads are inside': '{site} 사수: 아군 {a}개 분대가 안에 있다', 'Help our squads take {site}: {a} against {d}': '{site} 점령 지원: 아군 {a}개 분대 대 적 {d}개 분대', 'Clear the landing zone at {site}: {km} km, stay low': '{site} 착륙장 확보: {km} km, 낮게 날아라',
   'SQUAD OUT - LIFT OFF': '분대 하차 완료 - 이륙하라',
   // special forces insertion (war/war_special.js): a parachute drop from the C-130J
-  'Special forces insertion': '특수부대 침투', 'Fly a special forces team low across the sea in a C-130J and drop it by parachute short of a SAM site: open the ramp below 175 kt, then drop over the zone. The team blows the radar and makes its own way out.': 'C-130J에 특수부대 팀을 태우고 바다를 낮게 건너, 지대공 미사일 기지 앞 강하 지점에 낙하산으로 투입하세요. 175노트 아래에서 램프를 열고 강하 지점 위에서 투하합니다. 팀은 레이더를 폭파하고 스스로 빠져나옵니다.',
+  'Special forces insertion': '특수부대 침투', 'Fly a special forces team low across the sea in a C-130J and drop it by parachute short of a SAM site: open the ramp below 175 kt, then drop where you choose (a zone is marked). The team walks to the radar, blows it and makes its own way out.': 'C-130J에 특수부대 팀을 태우고 바다를 낮게 건너, 지대공 미사일 기지 앞에 낙하산으로 투입하세요. 175노트 아래에서 램프를 열고 원하는 곳에서 투하합니다(추천 강하 지점이 표시됩니다). 팀은 레이더까지 걸어가 폭파하고 스스로 빠져나옵니다.',
   'No SAM site left to go for: the way is open': '노릴 지대공 기지가 없다: 길이 열렸다',
   'Over the zone, {n} m up or more: {key} opens the ramp below 175 kt, {key2} drops the team': '강하 지점 위, {n} m 이상에서: 175노트 아래에서 {key}로 램프를 열고 {key2}로 팀을 투하하라',
   'Fly the team low to the drop zone short of {site}: {km} km': '{site} 앞 강하 지점으로 낮게 비행: {km} km',
   'The team is under its canopies': '팀이 낙하산을 펴고 내려가는 중',
   'The team is on its way to {site}: {m} m to go. Keep out of its range and wait': '팀이 {site}로 접근 중: {m} m 남았다. 사거리 밖에서 기다려라',
   'The team is on its way out: fly home': '팀이 빠져나가는 중: 기지로 귀환하라',
-  'NOT OVER THE DROP ZONE - {n} M OFF': '강하 지점이 아니다 - {n} m 벗어남', 'CLIMB TO {n} M TO DROP THE TEAM': '팀을 투하하려면 {n} m까지 상승하라', 'TEAM AWAY': '팀 강하', 'RADAR DESTROYED - TEAM EXFILTRATING': '레이더 파괴 - 팀 철수 중',
+  'CLIMB TO {n} M TO DROP THE TEAM': '팀을 투하하려면 {n} m까지 상승하라', 'TEAM AWAY - {km} KM TO {site}': '팀 강하 - {site}까지 {km} km', 'RADAR DESTROYED - TEAM EXFILTRATING': '레이더 파괴 - 팀 철수 중',
   'DUSK 1, WATCHTOWER. The team is down and moving on {site}. Stay clear of it.': 'DUSK 1, 워치타워. 팀이 착지해 {site}로 이동 중이다. 그쪽은 피해라.',
   'DUSK 1, WATCHTOWER. The charges are blown: {site} is out. The team is on its way out. Good drop.': 'DUSK 1, 워치타워. 폭약이 터졌다: {site} 레이더 파괴. 팀은 빠져나가는 중이다. 투하 좋았다.',
-  'the team was lost': '팀을 잃었다', 'the team never came down': '팀이 착지하지 못했다', 'Special forces raids': '성공한 특수부대 작전',
+  'the team was lost': '팀을 잃었다', 'the team never came down': '팀이 착지하지 못했다', 'the team could not get through to {site}': '팀이 {site}까지 가지 못했다', 'Special forces raids': '성공한 특수부대 작전',
 
   'Shoot down fighters {n}: nearest {km} km': '적 전투기 격추 {n}: 가장 가까운 적 {km} km', 'Shoot down fighters {n}: hold over the sea': '적 전투기 격추 {n}: 바다 위에서 대기',
   'Stop the strikers for {target} ({n}): {km} km out': '폭격기 저지 {n}: 목표 {target}, 남은 거리 {km} km', 'Stop strikers {n}: none seen yet, wait off the coast': '폭격기 저지 {n}: 아직 안 보임, 해안 앞에서 대기',
@@ -25038,22 +25038,23 @@ class AntiShipRole extends SortieRole {
 const WAR_ROLES = [InterceptRole, CapRole, EscortRole, SeadRole, StrikeRole, AntiShipRole, CasRole, AirAssaultRole];
 // =====================================================================
 // SPECIAL FORCES INSERTION — a job for the transport (the C-130J): take a special forces team across the sea, low under the radar,
-// and drop it by parachute on a zone short of one of Melbourne's SAM sites. The team walks in and blows the radar (the battery is
+// and drop it by parachute short of one of Melbourne's SAM sites, where the pilot chooses (a zone on open ground is marked). The
+// team walks in and blows the radar (the battery is
 // out for the war, as if a HARM had done it: war_field.js), then makes its own way out to be picked up; the transport flies home.
 // The jump goes as a cargo drop does (cargo.js): the ramp open (Select weapon, below 175 kt), then Fire, and the team goes out
 // instead of a bundle. The team is two squads of the ground battle (ground_forces.js): they can be killed on the way in. Nothing
 // here is a new operation of the staff: it is the player's job, like the suppression of air defence, and it counts as one when the
 // radar goes.
 //   SpecialOpsRole   the job: the target and the drop zone, the jump, the team's walk in, the phases
-// The distances and times are game values (the sources give none): the zone 2.4 km from the radar, the charges 25 s. A static-line
-// jump goes from a few hundred metres: here from 230 m above the ground or more, within 600 m of the zone.
+// The distances and times are game values (the sources give none): the marked zone 2.4 km from the radar, the charges 25 s, two
+// minutes for a team that gets no closer. A static-line jump goes from a few hundred metres: here from 230 m above the ground or more.
 // =====================================================================
 class SpecialOpsRole extends SortieRole {
   static id = 'sof'; static label = 'Special forces insertion'; static joins = null; static stores = 'air';
-  static note = 'Fly a special forces team low across the sea in a C-130J and drop it by parachute short of a SAM site: open the ramp below 175 kt, then drop over the zone. The team blows the radar and makes its own way out.';
-  static ZONE = 2400;       // m from the radar to the drop zone, on the side the transport comes from
-  static NEAR = 600;        // m of the zone the team has to leave the aircraft within
+  static note = 'Fly a special forces team low across the sea in a C-130J and drop it by parachute short of a SAM site: open the ramp below 175 kt, then drop where you choose (a zone is marked). The team walks to the radar, blows it and makes its own way out.';
+  static ZONE = 2400;       // m from the radar to the marked drop zone, on the side the transport comes from
   static JUMP = 230;        // m above the ground at least, for the canopies to open in time
+  static STALL = 120;       // s a team on the ground may go without getting closer to the radar before it gives up
   static STICKS = 2;        // the team: two squads
   static PLANT = 25;        // s the team spends at the radar before the charges go
   static AT = 70;           // m from the radar the team has to be to plant them
@@ -25069,21 +25070,23 @@ class SpecialOpsRole extends SortieRole {
     return this.pad = LandingZone.find(this.op, c, [f[0], f[2]], []);   // open, dry ground
   }
   get alive() { return this.team.filter(u => u.alive); }
-  // the jump (cargo.js asks before it drops a bundle): over the zone and high enough, the team goes. false: not this job's drop
+  // the jump (cargo.js asks before it drops a bundle; false: not this job's drop). The pilot picks the spot: the team goes wherever
+  // Fire is pressed, high enough (the marked zone is only the suggested one). Over water a squad is lost (the ground battle places no
+  // squad in the sea); far out, the team has a long walk.
   _jump(j) {
     if (this.op.role !== this || this.phase !== 'in') return false;
-    const z = this.zone, c = this.g.combat; if (!z) return false;
-    const off = flatDist([z[0], 0, z[1]], j.p); if (off > SpecialOpsRole.NEAR) { c.message(`NOT OVER THE DROP ZONE - ${Math.round(off)} M OFF`); return true; }
+    const b = this.target, c = this.g.combat; if (!b) return false;
     if (j.ralt < SpecialOpsRole.JUMP) { c.message(`CLIMB TO ${SpecialOpsRole.JUMP} M TO DROP THE TEAM`); return true; }
     const R = j.def.points.ramp, p = R ? j.toWorld([0, R.y + 0.3, R.z - R.len - 1]) : j.p;
     this.op.field.drops.jump(p, j.vel, 'friendly', SpecialOpsRole.STICKS, q => this._down(q));
-    this.phase = 'jump'; this.t = 0; c.message('TEAM AWAY'); this.g.audio?.blip?.(260, 0.12);
+    this.phase = 'jump'; this.t = 0; c.message(`TEAM AWAY - ${(flatDist(b.radar.p, j.p) / 1000).toFixed(1)} KM TO ${b.label}`); this.g.audio?.blip?.(260, 0.12);
     return true;
   }
-  // a squad of the team on the ground: off for the radar
+  // a squad of the team on the ground: off for the radar. Where the first one lands is where the team comes back to, to be picked up
   _down(q) {
     const b = this.target; if (this.phase === 'done' || !b) return;
     const r = b.radar.p, u = this.g.ground.place('friendly', 'squad', [q[0], q[2]], Math.atan2(r[0] - q[0], -(r[2] - q[2])), 'MOVE', true); if (!u) return;
+    if (!this.team.length) { this.pad = [q[0], q[2]]; this.best = Infinity; this.stuck = 0; }
     Object.assign(u, { sof: true, objective: [r[0], r[2]] }); u.id = `SOF TEAM ${this.team.length + 1}`; this.team.push(u);
     if (this.phase === 'jump') { this.phase = 'raid'; this.t = 0; this.op.say('watch', `${RADIO_CAST.player.call}, WATCHTOWER. The team is down and moving on ${b.label}. Stay clear of it.`); }
   }
@@ -25102,6 +25105,9 @@ class SpecialOpsRole extends SortieRole {
     if (this.phase === 'raid') {
       const b = this.target; if (!this.alive.length) return this._lost('the team was lost');
       if (!b.radar.alive) return this._blown();   // somebody else's: the team goes home all the same
+      // a team that gets no closer for STALL seconds (water in the way, or a line it cannot cross) gives up
+      const d = Math.min(...this.alive.map(u => flatDist(u.p, b.radar.p)));
+      if (d < this.best - 20 || d < SpecialOpsRole.AT) { this.best = Math.min(this.best, d); this.stuck = 0; } else if ((this.stuck += dt) > SpecialOpsRole.STALL) return this._lost(`the team could not get through to ${b.label}`);
       this.t = this.alive.some(u => flatDist(u.p, b.radar.p) < SpecialOpsRole.AT) ? this.t + dt : 0;
       if (this.t >= SpecialOpsRole.PLANT) { this.t = 0; const j = this.g.jet; this.g.combat.damage(b.radar, 1e6, true, 'bomb'); b.radar.byPlayer = true; this.g.bus.emit('impact', { p: b.radar.p.slice(), air: false, charge: 40, crater: 0.6, dist: vlen(sub(b.radar.p, j.p)) }); }
     }
