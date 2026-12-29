@@ -512,6 +512,28 @@
   .intro-title .sub { margin:0; color:#f3d6e6; font-size:clamp(11px,1.4vw,14px); letter-spacing:.1em; }
   .intro-title .press { margin:26px 0 0; font-family:'Silkscreen',monospace; font-size:clamp(13px,1.6vw,18px); color:#ffe6c4; animation:blink 1.1s steps(1) 1.6s infinite; }
   @keyframes intro-fade { from { opacity:0; transform:translateY(8px); } }
+  /* a story chapter's film (story/cutscene.js): a sound tag in the subtitle line, the warnings, the eject handle, the other cockpit's display */
+  .intro-sub.sfx { font-style:italic; color:var(--dim); background:none; }
+  .intro-sub .call.white { color:#e9dccd; }
+  .story-warn { position:absolute; left:50%; transform:translateX(-50%); top:calc(11vh + 18px); display:flex; gap:12px; }
+  .story-warn p { margin:0; padding:3px 10px; border:2px solid #ff8a7a; color:#ff8a7a; background:rgba(40,8,8,.6); font-family:'Silkscreen',monospace; font-size:clamp(12px,1.5vw,17px); letter-spacing:.08em; animation:blink .6s steps(1) infinite; }
+  .story-eject { position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:flex-end; gap:8px; padding-bottom:calc(11vh + 20px); pointer-events:none; }
+  #intro.eject .story-eject { display:flex; }
+  .story-eject .eject { font-family:'Silkscreen',monospace; font-size:clamp(20px,3vw,34px); letter-spacing:.14em; color:#ffcf4a; background:#1a0c06; border:4px solid; border-image:repeating-linear-gradient(45deg,#ffcf4a 0 8px,#1a1408 8px 16px) 4; padding:10px 28px; cursor:pointer; animation:blink 1s steps(1) infinite; }
+  .story-eject .eject:focus-visible { outline:2px solid var(--peach); outline-offset:4px; }
+  .story-eject p { margin:0; color:var(--dim); font-size:12px; letter-spacing:.08em; text-shadow:0 2px 0 #05070c; }
+  .story-insert { position:absolute; inset:0; background:#05070c; display:none; align-items:center; justify-content:center; }
+  #intro.inserted .story-insert { display:flex; }
+  #intro.inserted .intro-caption, #intro.inserted .intro-sub { display:none; }
+  .story-insert .mfd { position:relative; width:min(44vh,60vw); aspect-ratio:1; background:#06140c; border:6px solid #1c2420; box-shadow:0 0 0 2px #2e3a34, inset 0 0 40px rgba(60,255,140,.08); overflow:hidden; }
+  .story-insert .grid { position:absolute; inset:0; background:linear-gradient(rgba(90,255,150,.12) 1px,transparent 1px) 0 0/25% 25%, linear-gradient(90deg,rgba(90,255,150,.12) 1px,transparent 1px) 0 0/25% 25%; }
+  .story-insert .blip { position:absolute; left:58%; top:30%; width:6px; height:6px; background:#7dffb0; }
+  .story-insert .box { position:absolute; left:calc(58% - 11px); top:calc(30% - 11px); width:28px; height:28px; box-sizing:border-box; border:2px solid #7dffb0; opacity:0; }
+  .story-insert .cue { position:absolute; left:50%; bottom:10%; transform:translateX(-50%); font-family:'Silkscreen',monospace; color:#7dffb0; font-size:clamp(14px,2vw,22px); letter-spacing:.2em; opacity:0; }
+  .story-insert[data-state="lock"] .box, .story-insert[data-state="shoot"] .box { opacity:1; }
+  .story-insert[data-state="shoot"] .cue { opacity:1; animation:blink .5s steps(1) infinite; }
+  .story-insert[data-state="fired"] .mfd { animation:story-fired .6s ease-out both; }
+  @keyframes story-fired { from { filter:brightness(3.2); } }
   html[lang="ko"] .intro-card .big, html[lang="ko"] .intro-caption .place, html[lang="ko"] .lesson-title { letter-spacing:0; word-break:keep-all; }
   @media (prefers-reduced-motion:reduce) {
     *,*::before,*::after { transition:none !important; animation:none !important; }
@@ -8069,6 +8091,13 @@ I18N.add('ko', {
   "Stand-in sortie: {mission}. The chapter's own mission is still being written.": '임시 출격: {mission}. 이 챕터의 실제 임무는 아직 쓰는 중입니다.',
   'The next chapter is open.': '다음 챕터가 열렸습니다.',
   'The next chapter is still being written.': '다음 챕터는 아직 쓰는 중입니다.',
+  // a chapter's film (story/cutscene.js, story/films.js): the cards and the sound tags; the lines themselves are the
+  // creator's script and are shown as written
+  '2034 · SOUTH OF MELBOURNE, AT SEA': '2034 · 멜버른 남쪽 해상',
+  'NEXT · CHAPTER 01 · BEFORE THE SKY FELL': '다음 · 1장 · BEFORE THE SKY FELL',
+  '[rotor noise, alarms]': '[로터 소음, 경보음]',
+  '[GUARD — the international emergency frequency]': '[GUARD — 국제 비상 주파수]',
+  'Press E or click to eject': 'E 키를 누르거나 클릭해 탈출',
 });
 // =====================================================================
 // WORLD — generation pipeline (Web Workers with a main-thread fallback) and gameplay queries
@@ -22576,11 +22605,11 @@ const CAMPAIGN_WAR = [
 //   { id, order, act, title, subtitle, setting, status,            // 'stub' | 'draft' | 'ready'
 //     charsPresent, missionRef, prerequisites, flags,
 //     cutsceneHooks, endingBranchContributions, portraitSlot }
-// The Prologue is a draft: it flies the Airbase Defence sortie (a wingman beside you, three aggressors, from the
-// runway) only so the whole path can be tried, campaign screen to briefing to debrief. That mission is a stand-in, not
-// the Prologue: its place, sortie, aircraft and scenes are OPEN in the bible and are chosen at G1.
+// The Prologue plays as a film (film: story/films.js), the creator-approved scene and radio draft. Its play scenes run
+// there as radio over shots until the flight itself is built; then it gains a missionRef of its own. A chapter with a
+// missionRef flies it from the ordinary briefing (a stand-in is marked standIn: the briefing says so).
 const CAMPAIGN_STORY = [
-  { id: 'ch00_prologue', order: 0,  act: 0, title: 'FRIENDLY VOICES',      status: 'draft', missionRef: { reuse: 'defence', standIn: true } },
+  { id: 'ch00_prologue', order: 0,  act: 0, title: 'FRIENDLY VOICES',      status: 'draft', film: 'prologue' },
   { id: 'ch01',          order: 1,  act: 1, title: 'BEFORE THE SKY FELL',  status: 'stub' },
   { id: 'ch02',          order: 2,  act: 1, title: 'NO PLACE LIKE HOME',   status: 'stub' },
   { id: 'ch03',          order: 3,  act: 1, title: 'SCRAMBLE',             status: 'stub' },
@@ -22595,10 +22624,10 @@ const CAMPAIGN_STORY = [
   { id: 'ch12',          order: 12, act: 3, title: 'THE LAST SORTIE',      status: 'stub' },
   { id: 'ch13_epilogue', order: 13, act: 4, title: 'AFTER THE WAR',        status: 'stub' },
 ];
-// A chapter opens when it has a sortie and the one before it has been flown (a failed sortie still moves the story on,
-// as in the war); the Prologue is open from the start.
+// A chapter opens when it has a film or a sortie and the one before it has been flown or watched (a failed sortie still
+// moves the story on, as in the war); the Prologue is open from the start.
 const StoryProgress = {
-  open(story, c) { const i = CAMPAIGN_STORY.indexOf(c), prev = CAMPAIGN_STORY[i - 1]; return !!c?.missionRef?.reuse && (i === 0 || !!(story.fought[prev.id] || story.completed[prev.id])); },
+  open(story, c) { const i = CAMPAIGN_STORY.indexOf(c), prev = CAMPAIGN_STORY[i - 1]; return !!(c?.missionRef?.reuse || c?.film) && (i === 0 || !!(story.fought[prev.id] || story.completed[prev.id])); },
   next(id) { const i = CAMPAIGN_STORY.findIndex(c => c.id === id); return i >= 0 ? CAMPAIGN_STORY[i + 1] || null : null; },
 };
 const STORY_ACT_TITLES = ['PROLOGUE', 'ACT I · THE THRILL OF FLIGHT', 'ACT II · THE COST OF WAR', 'ACT III · THE WEIGHT OF A CHOICE', 'EPILOGUE'];
@@ -22607,7 +22636,8 @@ const STORY_ACT_TITLES = ['PROLOGUE', 'ACT I · THE THRILL OF FLIGHT', 'ACT II �
 // =====================================================================
 // This file only registers the screens. With CFG.story.enabled off nothing links to them from the main menu, so a
 // developer reaches them through __afsim.menu.show('campaign-story'), or the main menu's preview button with ?story=1.
-// A chapter with a sortie (StoryProgress.open) is a button to its briefing; the rest stay shut until G5 fills them in.
+// An open chapter (StoryProgress.open) is a button: a film plays (story/cutscene.js), a sortie goes to its briefing;
+// the rest stay shut until they are written.
 // The screen reuses the same panel/mbtn/mh classes as the war card and the briefing: no new CSS.
 function registerStoryScreens(menu, app) {
   const back = () => app.quitToMenu();
@@ -22627,7 +22657,7 @@ function registerStoryScreens(menu, app) {
       h('p', { class: 'msub' }, tr('{n} CHAPTERS · SCAFFOLD', { n })),
       h('div', { class: 'mission-list scroll' }, [...groups.entries()].flatMap(([act, chapters]) => [
         h('h2', { class: 'mh' }, tr(STORY_ACT_TITLES[act] || `ACT ${act}`)),
-        ...chapters.map(c => { const open = StoryProgress.open(story(), c); return button(`${c.order === 0 ? 'P' : c.order === 13 ? 'E' : c.order}. ${tr(c.title)}`, open ? () => fly(c) : null, chapterStatus(c), !open); }),
+        ...chapters.map(c => { const open = StoryProgress.open(story(), c); return button(`${c.order === 0 ? 'P' : c.order === 13 ? 'E' : c.order}. ${tr(c.title)}`, open ? () => (c.film ? app.cutscene.play(c) : fly(c)) : null, chapterStatus(c), !open); }),
       ])),
       h('div', { class: 'menu-footer' }, button(tr('BACK'), back)));
   });
@@ -30421,6 +30451,313 @@ class WarOpening {
   }
 }
 // =====================================================================
+// STORY FILMS — the scripts a story chapter plays as film (story/cutscene.js runs them)
+// =====================================================================
+// The Prologue is the creator-approved scene and radio draft (Story Bible: drafts/00_PROLOGUE_SCENE_DRAFT.md, approved
+// 2026-12-30). Its lines are the original script, word for word: Korean between the Koreans, English with Ray, brevity
+// words on the air. They are not passed through the translation table: the English voice script and the subtitle
+// table are separate work (Story Bible 01 §9).
+// Scenes 1–5 and 7 are play scenes in the draft. Until that flight is built they run here as radio over shots of the
+// aircraft (play: true marks them); scenes 0, 6 and 8 are film in the draft too.
+//
+// A film: { at: [x, y, z] where the aircraft is placed for each shot, heading (degrees), beats: [...] }
+// A beat is one of
+//   { card, text: [line…], at: [s…], big, dur, cue }    a black card: lines typed in turn (a string is translated, a
+//                                                        { text } is shown as it is), a title slammed in
+//   { shot, say: [entry…] }                              a camera shot around the aircraft while the entries run in turn
+//   { insert: 'mfd', dur }                               the other cockpit's display
+// An entry is
+//   [who, text, { as, cut }]   a transmission (as: the label instead of the cast's; cut: broken off early)
+//   { pause: s }  silence      { sfx: text } a sound tag in the subtitle line      { shot: name } a cut to another shot
+//   { fx: name, text }         something that happens (story/cutscene.js: StoryCutscene._fx)
+//   { eject: true }            waits for the player to eject
+// =====================================================================
+const STORY_FILMS = {
+  prologue: {
+    at: [-38500, 450, 21500], heading: 230,   // over the sea south of Melbourne's square, low, at the autopilot's height
+    beats: [
+      // scene 0
+      { card: true, scene: 0, cue: 'dread', dur: 6, text: ['2034 · SOUTH OF MELBOURNE, AT SEA'], at: [0.8] },
+      // scene 1 — the patrol
+      { shot: 'chase', scene: 1, play: true, say: [
+        { pause: 0.8 },
+        ['jun', '숀아, 연료.'],
+        ['shawn', '아까 불렀잖아.'],
+        ['jun', '또 불러.'],
+        ['shawn', '…TIGER, 6.2.'],
+        ['jun', 'FALCON, 6.4. 거봐, 니가 더 먹었어.'],
+        ['shawn', '아 준 형, 좀.'],
+      ] },
+      { shot: 'abeam', scene: 1, play: true, say: [
+        ['hoyoung', 'TIGER, ORCA. Picture clean. 헬기 두 번째 왕복 시작합니다.'],
+        ['shawn', 'TIGER, copy. …호영아, 오늘 조용하다.'],
+        ['hoyoung', '형, 그런 말 하지 마요.'],
+      ] },
+      // scene 2 — the first fight
+      { shot: 'nose', scene: 2, play: true, say: [
+        ['hoyoung', 'TIGER, ORCA. Two bandits, BRAA 1-9-0, 30, medium, hot. 헬기 항로 쪽으로 들어와요.'],
+        ['shawn', 'TIGER, contact. 준 형, 왼쪽 거 가져가.'],
+        ['jun', 'FALCON, 왼쪽.'],
+        { fx: 'fox' }, { pause: 3.2 }, { fx: 'splash' },
+        ['shawn', 'Splash one!'],
+        { fx: 'splash' },
+        ['jun', 'FALCON, splash. 하나는 형 거다.'],
+        ['shawn', '웃기지 마. 그것도 내가 몰아준 거야.'],
+        ['jun', '병신아, 착륙이나 똑바로 해.'],
+      ] },
+      // scene 3 — the signal
+      { shot: 'chase', scene: 3, play: true, say: [
+        ['hoyoung', 'TIGER, ORCA. Pop-up, single, BRAA 2-3-0, 38…', { cut: true }],
+        { pause: 1.2 },
+        ['hoyoung', '…faded. 놓쳤어요.'],
+        ['shawn', 'TIGER, clean. 내 쪽엔 아무것도 없어.'],
+        ['jun', 'FALCON, clean, naked.'],
+        ['hoyoung', '형, 잠깐만. …또 떴다가 없어졌어요. 이거 노이즈 아니에요.'],
+        ['shawn', '그럼 뭔데.'],
+        ['hoyoung', '모르겠어요. 근데 계속 형 쪽으로 붙어요.'],
+      ] },
+      // scene 4 — the split
+      { shot: 'far', scene: 4, play: true, say: [
+        { sfx: '[rotor noise, alarms]' },
+        ['medevac', 'Any fighter, MEDEVAC 1-1! 적 헬기 두 대 따라붙었다, 저고도, 해안선 북쪽! 부상자 열한 명 탑승!'],
+        ['jun', 'ORCA, FALCON. 그거 숀 쪽으로 가는 거 확실해?'],
+        ['hoyoung', '…확실하진 않아요. 근데 그렇게 보여요.'],
+        ['medevac', 'Taking fire! Taking fire!'],
+        { pause: 1.4 },
+        ['jun', '숀아. 형 간다.'],
+        ['shawn', '뭐?'],
+        ['jun', '저기 열한 명이야.'],
+        ['shawn', '준 형, 잠깐만—', { cut: true }],
+        ['jun', '정신 차리고 있어, 이 새끼야. 뭐 뜨면 바로 빼.'],
+        ['jun', 'FALCON, splitting north.'],
+        { pause: 1.6 },
+        ['shawn', '…씨발.'],
+      ] },
+      // scene 5 — guard
+      { shot: 'close', scene: 5, play: true, say: [
+        { sfx: '[GUARD — the international emergency frequency]' },
+        ['ray', 'Korean fighter, south of the heads, heading two-three-zero. Turn south. Now.', { as: 'GUARD' }],
+        ['shawn', '…뭐야.'],
+        ['ray', '…Shawn.', { as: 'GUARD' }],
+        { pause: 1.6 },
+        ['shawn', 'Ray?'],
+        ['ray', "Turn around, mate. I'm not joking."],
+        ['shawn', 'Where the fuck are you, Ray?'],
+        ['ray', 'Shawn. Just go home.'],
+        ['shawn', 'I fucking tried.'],
+        { pause: 1.8 },
+      ] },
+      // scene 6 — another cockpit: no face, no voice
+      { insert: 'mfd', scene: 6, dur: 5 },
+      // scene 7 — the hit
+      { shot: 'nose', scene: 7, play: true, say: [
+        ['hoyoung', '형, 또 떴어요, 아까 그거—', { cut: true }],
+        { fx: 'rwr' },
+        ['shawn', 'TIGER, spike— missile, missile! Defending!'],
+        ['hoyoung', '아 씨발, 형 빼요! 빼!'],
+        { fx: 'hit' }, { shot: 'trail' }, { pause: 1.4 },
+        { fx: 'warn', text: 'ENGINE FIRE' }, { fx: 'warn', text: 'HYD' },
+        ['shawn', 'TIGER, hit… hit. 엔진 화재.'],
+        ['hoyoung', 'TIGER, ORCA! 상태 말해요. 형!'],
+        ['shawn', '…ORCA, TIGER. 못 버텨. 탈출한다.'],
+        { eject: true },
+      ] },
+      // scene 8 — the dark, the voices again, the title
+      { card: true, scene: 8, dur: 10, wind: true, text: [{ text: '"숀아. 형 간다."' }, { text: '"Shawn. Just go home."' }, { text: '"형 빼요! 빼!"' }], at: [1.8, 4.4, 7] },
+      { card: true, scene: 8, cue: 'dread', dur: 6, big: 'FRIENDLY VOICES', text: ['PROLOGUE'], at: [0.9] },
+      { card: true, scene: 8, cue: 'dread', dur: 4.5, text: ['NEXT · CHAPTER 01 · BEFORE THE SKY FELL'], at: [0.4] },
+    ],
+  },
+};
+// =====================================================================
+// STORY CUTSCENE — a story chapter's film: cards, shots of the player's aircraft in the game's own world, and the
+// radio between friends, run from a script (story/films.js). It is the prologue's film machinery (app/intro.js:
+// IntroScreens, ShotCamera, WarScore) with a story's voices: each line under its callsign and name, a sound tag when
+// something is heard and not said, the warnings when the aircraft is hit, the eject handle for the player to pull,
+// the other cockpit's display.
+// The lines are the creator's script as written; no browser voice reads them (the English voice script is still to
+// be written), only the radio's clicks and static. Esc skips the film; the chapter counts as seen either way.
+//   STORY_CAST      who speaks: callsign, name, subtitle colour
+//   StoryScreens    the words on the screen (IntroScreens, with the story's subtitles, warnings, eject and insert)
+//   StoryCutscene   the order of it all, the shots, what happens in them, and the way back to the chapters
+// =====================================================================
+const STORY_CAST = {
+  shawn: { call: 'TIGER', name: 'SHAWN', color: 'hud' },
+  jun: { call: 'FALCON', name: 'JUN', color: 'green' },
+  hoyoung: { call: 'ORCA', name: 'HOYOUNG', color: '' },
+  ray: { call: 'GUARD', name: 'RAY', color: 'red' },   // heard on guard, not on his own frequency
+  medevac: { call: 'MEDEVAC 1-1', color: 'white' },     // an army medical evacuation helicopter
+};
+
+class StoryScreens extends IntroScreens {
+  film() {
+    super.film(); this.tagT = 0;
+    this.warnEl = h('div', { class: 'story-warn' });
+    this.ejectEl = h('div', { class: 'story-eject' },
+      h('button', { type: 'button', class: 'eject', onclick: () => this.flow.eject() }, 'EJECT'),
+      h('p', {}, tr('Press E or click to eject')));
+    this.insertEl = h('div', { class: 'story-insert' },
+      h('div', { class: 'mfd' }, h('i', { class: 'grid' }), h('b', { class: 'blip' }), h('b', { class: 'box' }), h('span', { class: 'cue' }, 'SHOOT')));
+    this.root.append(this.insertEl, this.warnEl, this.ejectEl);
+  }
+  // a camera shot: no caption, no card
+  shot() { this.typing = []; this.root.classList.remove('carded', 'slam'); this.kick.textContent = ''; this.place.textContent = ''; }
+  // a transmission: callsign and name, the line as written, the radio's click (IntroScreens.tick closes it with the squelch)
+  speak(who, text, o = {}, dur = 3) {
+    const from = STORY_CAST[who], label = o.as || (from.name ? `${from.call} · ${from.name}` : from.call);
+    this.tagT = 0; this.subEl.classList.remove('sfx');
+    this.sub = { from, text, t: 0, dur };
+    this.subEl.replaceChildren(h('b', { class: 'call ' + (from.color || '') }, label + ': '), text);
+    this.flow.app.audio.radio?.('in');
+  }
+  // something heard, not said: in the subtitle line, without the radio's clicks
+  tag(text, dur) { this.sub = null; this.tagT = dur; this.subEl.classList.add('sfx'); this.subEl.replaceChildren(text); }
+  warn(text) { this.warnEl.append(h('p', {}, text)); }
+  eject(on) { this.root.classList.toggle('eject', on); if (on) this.ejectEl.querySelector('button')?.focus({ preventScroll: true }); }
+  insert(state) { this.root.classList.toggle('inserted', !!state); this.insertEl.dataset.state = state || ''; }
+  clear() { this.warnEl?.replaceChildren(); this.eject(false); this.insert(null); }
+  tick(dt) {
+    if (this.tagT > 0 && (this.tagT -= dt) <= 0) { this.subEl.replaceChildren(); this.subEl.classList.remove('sfx'); }
+    super.tick(dt);
+  }
+}
+
+class StoryCutscene {
+  static JET = 'kf21';   // the draft's TIGER flight: KF-21s
+  static GAP = 0.3;      // s between one transmission and the next
+  static TAG = 2.4;      // s a sound tag stays up
+  // s a line stays up: long enough to read
+  static dur(text) { return clamp(1.3 + text.length / 11, 1.7, 6); }
+  // The shots: where the camera is and what it looks at, from the aircraft (F its heading on the level, R its right)
+  static SHOTS = {
+    chase: { jet: true, view: (k, t, j, F, R) => ({ p: add(madd(madd(j.p, F, -36 - 8 * k), R, 7), [0, 6.5, 0]), look: madd(j.p, F, 45), fov: 52 }) },
+    abeam: { jet: true, view: (k, t, j, F, R) => ({ p: add(madd(madd(j.p, R, 62), F, 34 - 60 * k), [0, 4, 0]), look: j.p, fov: 38 }) },
+    nose: { jet: false, inside: true, view: (k, t, j, F) => ({ p: add(madd(j.p, F, 4), [0, 1.4, 0]), look: add(madd(j.p, F, 600), [0, -24, 0]), fov: 64 }) },   // the pilot's eye over the nose (the aircraft left out)
+    far: { jet: true, view: (k, t, j, F, R) => ({ p: [j.p[0] + R[0] * 1300 - F[0] * (600 - 300 * k), Math.max(j.p[1] - 180, 60), j.p[2] + R[2] * 1300 - F[2] * (600 - 300 * k)], look: j.p, fov: 26 }) },   // far off and a little below: the aircraft alone over the sea, the horizon behind it
+    close: { jet: true, view: (k, t, j, F, R) => ({ p: add(madd(madd(j.p, F, 15 - 3 * k), R, 5.5), [0, 1.8, 0]), look: add(madd(j.p, F, 2), [0, 0.9, 0]), fov: 36 }) },   // the canopy, close
+    trail: { jet: true, view: (k, t, j, F, R) => ({ p: add(madd(madd(j.p, F, -75), R, -16), [0, 20, 0]), look: j.p, fov: 50 }) },   // behind, the smoke
+  };
+  constructor(app) {
+    Object.assign(this, { app, active: false, film: null, chapter: null, i: -1, bt: 0, qi: 0, next: 0, shotName: null, waiting: false, rwr: 0, rwrOn: false, damaged: false, health: 100, reached: false });
+    this.screens = new StoryScreens(this); this.camera = new ShotCamera(); this.score = new WarScore(app.audio);
+    document.addEventListener('keydown', e => this.key(e), true);
+  }
+  get beat() { return this.film?.beats[this.i] || null; }
+  // a chapter's film, from its tile (story/story_screens.js)
+  play(c) {
+    const film = STORY_FILMS[c?.film]; if (!film || this.active) return false;
+    const app = this.app, g = app.game;
+    Object.assign(this, { active: true, film, chapter: c, reached: false, waiting: false, rwrOn: false, damaged: false });
+    app.menu.hide(); app.hangar.active = false; app.preview = false; app.input.clear(); g.state = 'intro';
+    g.setAircraft(StoryCutscene.JET); g.ops.reset('airborne'); g.auto = true; this.health = g.jet.health;
+    g.particles.n = 0; g.missiles.flying = []; g.impacts.reset(); g.combat.reset(); g.trails?.reset();
+    document.body.classList.remove('play'); this.screens.open(); this.screens.film();
+    this._place(); this._beat(0);
+    app.bus.emit(EV.INTRO, { phase: 'story' });
+    return true;
+  }
+  // the aircraft where the film is, flying on (each shot is a cut: it starts there again, whole unless it has been hit)
+  _place() {
+    const g = this.app.game, j = g.jet, f = this.film;
+    j.teleport(f.at, f.heading * DEG);
+    Object.assign(j, { grounded: false, landed: false, engine: true, throttle: 0.8, speed: j.cfg.cruise });
+    g.trails?.reset(); g.rig.modes[1].rel = null;
+  }
+  _beat(i) {
+    const b = this.film.beats[i]; this.i = i; this.bt = 0; this.qi = 0; this.next = 0;
+    if (!b) { this.finish(); return; }
+    this.screens.clear(); this.rwrOn = false;
+    if (b.card) { this.score.play(b.cue || null); this.screens.beat({ ...b, lines: b.text }); if (b.wind) this._wind(b.dur); }
+    else if (b.insert) { this.score.play(null); this.screens.shot(); this.screens.insert('watch'); }
+    else { this.score.play(null); this.screens.shot(); if (!this.damaged) this._place(); this._shot(b.shot); }
+  }
+  _shot(name) {
+    const s = StoryCutscene.SHOTS[name] || StoryCutscene.SHOTS.chase; this.shotName = name;
+    this.app.game.rig.shot = this.camera.set((k, t, j) => { const F = norm([j.F[0], 0, j.F[2]]); return s.view(k, t, j, F, [-F[2], 0, F[0]]); }, 12);
+  }
+  // each frame while the film runs (App.tick): true, the frame is drawn here
+  tick(dt) {
+    if (!this.active) return false;
+    const app = this.app, g = app.game, b = this.beat;
+    this.screens.tick(dt); this.score.update();
+    if (!this.waiting) { this.bt += dt; this._run(); if (!this.active) return true; }
+    if (this.rwrOn && (this.rwr -= dt) <= 0) { this.rwr = 0.2; app.audio.blip(1500, 0.07); }   // the launch warning's tone (combat/rwr.js)
+    const s = StoryCutscene.SHOTS[this.shotName] || StoryCutscene.SHOTS.chase, shot = !!this.beat?.shot;
+    g.rig.i = s.jet ? 1 : 2; g.rig.blend = 1;   // the chase view draws the aircraft; the cockpit's leaves it out of a shot
+    g.step(dt); g.renderer.render(g.frame()); app.overlay.ctx.clearRect(0, 0, app.W, app.H);
+    app.audio.update(shot ? g.jet : { ...g.jet, rpm: [0, 0], ab: 0, speed: 0, rolling: false }, shot && !!s.inside, 0);
+    return true;
+  }
+  // the beat's entries in turn, then the next beat
+  _run() {
+    const b = this.beat;
+    if (b.insert) { this._insert(); if (this.bt >= b.dur) this._beat(this.i + 1); return; }
+    const say = b.say || [];
+    while (this.qi < say.length && this.bt >= this.next) {
+      const e = say[this.qi++];
+      if (Array.isArray(e)) { const [who, text, o = {}] = e, d = StoryCutscene.dur(text) * (o.cut ? 0.65 : 1); this.screens.speak(who, text, o, d); this.next = this.bt + d + StoryCutscene.GAP; }
+      else if (e.pause) this.next = this.bt + e.pause;
+      else if (e.sfx) { this.screens.tag(tr(e.sfx), StoryCutscene.TAG); this.next = this.bt + StoryCutscene.TAG; }
+      else if (e.shot) this._shot(e.shot);
+      else if (e.fx) this._fx(e);
+      else if (e.eject) { this.waiting = true; this.rwrOn = false; this.screens.eject(true); return; }
+    }
+    if (this.qi >= say.length && this.bt >= Math.max(this.next, b.dur || 0)) this._beat(this.i + 1);
+  }
+  // what happens in a shot
+  _fx(e) {
+    const g = this.app.game, a = this.app.audio, j = g.jet, F = norm([j.F[0], 0, j.F[2]]), R = [-F[2], 0, F[0]];
+    const boom = (p, charge) => g.bus.emit(EV.IMPACT, { p, air: true, charge, crater: 0, dist: vlen(sub(p, g.rig.cam?.p || j.p)) });
+    if (e.fx === 'fox') a.launch();   // the player's own missile away
+    else if (e.fx === 'splash') boom(add(madd(madd(j.p, F, 5200), R, rnd(-900, 900)), [0, rnd(80, 260), 0]), 6);   // far ahead, in the air
+    else if (e.fx === 'rwr') { this.rwrOn = true; this.rwr = 0; a.blip(1600, 0.14); }
+    else if (e.fx === 'hit') {   // the proximity fuze beside the aircraft: the blast, the shake, the fire and smoke it trails (DamageSmoke)
+      this.rwrOn = false; boom(add(madd(madd(j.p, R, 16), F, -4), [0, 3, 0]), 10);
+      g.shake = 1.4; j.health = 18; this.damaged = true;
+    }
+    else if (e.fx === 'warn') { this.screens.warn(e.text); a.blip(880, 0.18); }
+  }
+  // the other cockpit's display: the dot, the box on it, the cue held a moment, then the switch
+  _insert() {
+    const t = this.bt, st = t < 0.8 ? 'watch' : t < 1.4 ? 'lock' : t < 3.4 ? 'shoot' : 'fired';
+    if (this.screens.insertEl.dataset.state !== st) { this.screens.insert(st); if (st === 'fired') this.app.audio.launch(); }
+  }
+  _wind(dur) { const a = this.app.audio; a._thump?.(180, 70, 0.35, 0.18); a._burst?.(dur, 700, 260, 0.09, 'lowpass'); }   // the canopy opening, then the wind
+  // the handle, pulled
+  eject() {
+    if (!this.active || !this.waiting) return;
+    const a = this.app.audio; this.waiting = false; this.screens.eject(false);
+    a._thump?.(90, 40, 0.5, 0.35); a._burst?.(0.9, 3000, 400, 0.3, 'bandpass');   // the seat's rocket
+    this._beat(this.i + 1);
+  }
+  key(e) {
+    if (!this.active || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); this.skip(); }
+    else if (this.waiting && ['KeyE', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); e.stopPropagation(); this.eject(); }
+  }
+  skip() { this.finish(); }
+  // the chapter is seen and done (a film cannot fail), the story moves on, and the player is back at the chapters
+  finish() {
+    if (!this.active) return;
+    const app = this.app, c = this.chapter, s = app.save.data.story;
+    this.reached = this.i >= this.film.beats.length;
+    if (c && s) {
+      s.seen[c.id] = true; s.completed[c.id] = true;
+      const nx = StoryProgress.next(c.id); if (nx && s.currentChapter === c.id) s.currentChapter = nx.id;
+      app.save.save();
+    }
+    this.end(); app.quitToMenu(); app.menu.show('campaign-story');
+  }
+  end() {
+    if (!this.active) return;
+    const app = this.app, g = app.game;
+    this.active = false; this.waiting = false; this.rwrOn = false;
+    g.rig.shot = null; g.rig.i = 1; g.rig.blend = 1; g.jet.health = this.health; this.damaged = false;
+    this.screens.clear(); this.screens.close(); this.score.play(null);
+    app.input.clear(); app.bus.emit(EV.INTRO, { phase: 'lobby' });
+  }
+}
+// =====================================================================
 // APP — bootstrap, sizing and the main loop
 // =====================================================================
 const SKY_STEP = 5;   // s between the moves of the live clock and the random weather (Environment.refresh)
@@ -30501,6 +30838,7 @@ class App {
       // the prologue: the war beginning, the first sortie and the title, the first time the game is opened (app/intro.js)
       this.intro = new IntroFlow(this); if (IntroFlow.due(this.save)) this.intro.begin();
       this.opening = new WarOpening(this);   // a new total war's first half-minute (app/war_opening.js)
+      this.cutscene = new StoryCutscene(this);   // a story chapter's film (story/cutscene.js)
     } catch (e) {
       console.error(e);
       this.ui.error(String(e.message || e).split('\n')[0]);
@@ -30577,7 +30915,7 @@ class App {
   }
   tick(dt) {
     this.followSky(dt);
-    if (this.intro?.tick(dt) || this.opening?.tick(dt)) return;   // the prologue and the war's opening draw their own frames (app/intro.js, app/war_opening.js)
+    if (this.intro?.tick(dt) || this.opening?.tick(dt) || this.cutscene?.tick(dt)) return;   // the prologue, the war's opening and a story film draw their own frames (app/intro.js, app/war_opening.js, story/cutscene.js)
     if (this.hangar?.active) { this.audio.update({...this.game.jet,rpm:[0,0],ab:0,speed:0,rolling:false},false); this.hangar.render(dt); this.overlay.ctx.clearRect(0,0,this.W,this.H); return; }
     this.input.update();
     if(['play','ejecting'].includes(this.game.state)||this.preview)this.game.step(dt);
@@ -30630,6 +30968,7 @@ class App {
   quitToMenu() {
     this.intro?.end();   // (the prologue's way to the lobby, or a quit from its first sortie)
     this.opening?.skip();
+    this.cutscene?.end();
     if (!this.hangar.active) this.revealScene();
     this.game.ejection.reset();this.preview=false;this.hangar.active=true;
     const {aircraft,livery}=this.save.data.selected;
@@ -30674,7 +31013,7 @@ class App {
       ready: true,
       start: () => this.launch({mode:'free',start:'airborne'}),
       launch: options => this.launch(options),
-      defs: { EV, IntroFlow, FirstSortie, PrologueFx, WarScore, AudioNoise, WarOpening, EcsWorld, Home, Post, Garrisons, DeploymentSystem, SkyClock, WeatherSchedule, Environment, SaveStore, SKY_STEP, AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, BrevityCalls, PopUpBattery, PopUpThreats, MapDefences, MissileBrigade, ShipDecks, SeaPickets, PicketBattery, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, CAMPAIGN_STORY, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
+      defs: { EV, IntroFlow, FirstSortie, StoryCutscene, STORY_FILMS, STORY_CAST, PrologueFx, WarScore, AudioNoise, WarOpening, EcsWorld, Home, Post, Garrisons, DeploymentSystem, SkyClock, WeatherSchedule, Environment, SaveStore, SKY_STEP, AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, BrevityCalls, PopUpBattery, PopUpThreats, MapDefences, MissileBrigade, ShipDecks, SeaPickets, PicketBattery, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, CAMPAIGN_STORY, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
       i18n: I18N,   // the language: lang, set(), t(), missing (the English text that had no translation)
       app: app,
       sim: g,
