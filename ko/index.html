@@ -5855,6 +5855,8 @@ const CFG = {
   view:   { blendTime: 1.0 },
   input:  { clickMs: 200, deadzone: 0.05 },
   perf:   { slow: 1 / 50, fast: 1 / 58, maxLevel: 3, window: 1.0, recover: 8 },   // keep 50-60 fps: drop resolution below 50, restore after 8 s at 58+
+  // story campaign (Prologue + 12 chapters + Epilogue): off until the harness ships; the legacy nine-op screen stays wired
+  story:  { enabled: false },
 };
 // SUN is the live light direction; Environment.apply() rewrites it in place when the time of day changes.
 const sunDir = (azDeg, elDeg) => { const az = azDeg * DEG, el = elDeg * DEG; return [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)]; };
@@ -8039,6 +8041,25 @@ I18N.add('ko', {
   // ---- the title and the menu ----
   'PRESS ANY KEY': '아무 키나 누르세요',
   'PROLOGUE': '프롤로그', 'The day the war began, and the first sortie.': '전쟁이 시작된 날, 그리고 첫 출격.',
+});
+// =====================================================================
+// 한국어 — the story campaign chrome (story/story_screens.js): the screen title, the acts, the brief, the stub state.
+// Chapter titles stay in English until the Story Bible's screenplay pass lands (G5–G7); this file only localises the
+// UI frame that is live today.
+// =====================================================================
+I18N.add('ko', {
+  'STORY CAMPAIGN': '스토리 캠페인',
+  '{n} CHAPTERS · SCAFFOLD': '{n}개 챕터 · 뼈대 단계',
+  'Prologue, twelve chapters, epilogue. The war between Seoul and Melbourne, told as one path. Free Flight stays on the main menu; this screen is the campaign.':
+    '프롤로그, 열두 개 챕터, 에필로그. 서울과 멜버른 사이의 전쟁을 하나의 길로 풀어간다. 자유 비행은 메인 메뉴에 그대로 있다. 이 화면은 그 전쟁의 캠페인이다.',
+  'PROLOGUE': '프롤로그',
+  'ACT I · THE THRILL OF FLIGHT': '1막 · 하늘의 설렘',
+  'ACT II · THE COST OF WAR': '2막 · 전쟁의 대가',
+  'ACT III · THE WEIGHT OF A CHOICE': '3막 · 선택의 무게',
+  'EPILOGUE': '에필로그',
+  'Stub': '뼈대',
+  'Draft': '초안',
+  'Ready': '준비됨',
 });
 // =====================================================================
 // WORLD — generation pipeline (Web Workers with a main-thread fallback) and gameplay queries
@@ -15904,6 +15925,7 @@ const CAMPAIGN = [
 class MissionSession {
   constructor(app,options) {
     this.app=app;Object.assign(this,options);this.elapsed=0;this.waypoint=0;this.escortTime=0;this.identified=false;this.result=null;this.primary=false;this.takeoff=false;
+    this.chapter=options.chapter||null;   // story-campaign hook (CFG.story.enabled): null for free flight and the legacy ops; MissionSession.finish reads it in G4
     this.def=MISSIONS.find(m=>m.id===options.mission);this.title=options.title||this.def?.title||{free:'Free Flight',combat:'Air Combat',formation:'Formation Flight'}[this.mode];
     this.route=(this.def?.route||[]).map(p=>p.slice());this.restart=()=>app.launch(options);
     if(this.def?.op)this.op=new GROUND_OPS[this.def.op](this);   // a combined-arms operation (ground_ops.js)
@@ -15992,6 +16014,7 @@ class MissionSession {
     const stats=save.data.campaign.stats;stats.flights++;stats.kills+=b.kills;stats.time+=this.elapsed;
     if(this.campaign)save.data.campaign.fought[this.campaign]=true;   // flown: the next operation opens even after a failure
     if(success&&this.campaign){save.data.campaign.completed[this.campaign]=true;save.data.campaign.scores[this.campaign]=Math.max(score,save.data.campaign.scores[this.campaign]||0);save.unlock(this.campaign);}
+    if(this.chapter){const cid=typeof this.chapter==='string'?this.chapter:this.chapter.id;save.data.story.fought[cid]=true;if(success){save.data.story.completed[cid]=true;save.data.story.scores[cid]=Math.max(score,save.data.story.scores[cid]||0);}}   // the story campaign's parallel record (CFG.story): writes only when a chapter id was passed in
     save.save();g.state='debrief';this.app.input.clear();this.app.menu.show('debrief',this);
   }
   // the operation's listeners are removed once (on finishing, quitting or relaunching)
@@ -22533,6 +22556,60 @@ const CAMPAIGN_WAR = [
   { id: 'k9', mission: 'liberation', name: 'Operation Liberation' },
 ];
 // =====================================================================
+// STORY CAMPAIGN — Prologue + 12 chapters + Epilogue, the narrative that replaces the nine-op screen
+// =====================================================================
+// The chapter structure is fixed canon in Story Bible v0.3 (chapter_cards/*): the id, the order, the act and the title
+// come from the bible and do not stand in for narrative decisions. Everything else (missionRef, cutscene hooks, flags,
+// portrait slot, ending contributions) lands in later phases: G1 (canon closure), G3 (UI harness), G5 (per-act bundle).
+// With CFG.story.enabled off the scaffold is invisible: the legacy war card and the nine operations keep running.
+//
+// Chapter record shape (filled over phases):
+//   { id, order, act, title, subtitle, setting, status,            // 'stub' | 'draft' | 'ready'
+//     charsPresent, missionRef, prerequisites, flags,
+//     cutsceneHooks, endingBranchContributions, portraitSlot }
+const CAMPAIGN_STORY = [
+  { id: 'ch00_prologue', order: 0,  act: 0, title: 'FRIENDLY VOICES',      status: 'stub' },
+  { id: 'ch01',          order: 1,  act: 1, title: 'BEFORE THE SKY FELL',  status: 'stub' },
+  { id: 'ch02',          order: 2,  act: 1, title: 'NO PLACE LIKE HOME',   status: 'stub' },
+  { id: 'ch03',          order: 3,  act: 1, title: 'SCRAMBLE',             status: 'stub' },
+  { id: 'ch04',          order: 4,  act: 1, title: 'BROTHERS IN ARMS',     status: 'stub' },
+  { id: 'ch05',          order: 5,  act: 2, title: 'THE SILENT FLEET',     status: 'stub' },
+  { id: 'ch06',          order: 6,  act: 2, title: "SOMEBODY'S HOME",      status: 'stub' },
+  { id: 'ch07',          order: 7,  act: 2, title: 'WHAT WE BECAME',       status: 'stub' },
+  { id: 'ch08',          order: 8,  act: 2, title: 'THREE OLD FRIENDS',    status: 'stub' },
+  { id: 'ch09',          order: 9,  act: 2, title: 'GHOST SIGNAL',         status: 'stub' },
+  { id: 'ch10',          order: 10, act: 3, title: 'CATCH ME IF YOU CAN',  status: 'stub' },
+  { id: 'ch11',          order: 11, act: 3, title: 'TARGET DOWN',          status: 'stub' },
+  { id: 'ch12',          order: 12, act: 3, title: 'THE LAST SORTIE',      status: 'stub' },
+  { id: 'ch13_epilogue', order: 13, act: 4, title: 'AFTER THE WAR',        status: 'stub' },
+];
+const STORY_ACT_TITLES = ['PROLOGUE', 'ACT I · THE THRILL OF FLIGHT', 'ACT II · THE COST OF WAR', 'ACT III · THE WEIGHT OF A CHOICE', 'EPILOGUE'];
+// =====================================================================
+// STORY SCREENS — the campaign-story landing, where Prologue + 12 chapters + Epilogue live when the flag opens
+// =====================================================================
+// This file only registers the screens. With CFG.story.enabled off nothing links to them from the main menu, so a
+// developer reaches them through __afsim.menu.show('campaign-story'). Tiles are placeholders until G5 fills in the
+// chapter records. The screen reuses the same panel/mbtn/mh classes as the war card and the briefing: no new CSS.
+function registerStoryScreens(menu, app) {
+  const back = () => app.quitToMenu();
+  const button = (label, fn, note = '') => h('button', { type: 'button', class: 'mbtn', onclick: fn }, label, note ? h('span', { class: 'note' }, note) : null);
+  const screen = (title, ...kids) => h('div', { class: 'scr' }, h('h1', { class: 'mtitle', style: 'font-size:clamp(24px,4vw,46px)' }, title), ...kids);
+  const chapterStatus = c => c.status === 'ready' ? tr('Ready') : c.status === 'draft' ? tr('Draft') : tr('Stub');
+  // chapters grouped by act, so a reader sees the three-act shape of the war before any content ships
+  const byAct = () => { const g = new Map(); for (const c of CAMPAIGN_STORY) { if (!g.has(c.act)) g.set(c.act, []); g.get(c.act).push(c); } return g; };
+  menu.register('campaign-story', () => {
+    const groups = byAct(), n = CAMPAIGN_STORY.length;
+    return screen(tr('STORY CAMPAIGN'),
+      h('p', { class: 'brief', style: 'max-width:900px' }, tr('Prologue, twelve chapters, epilogue. The war between Seoul and Melbourne, told as one path. Free Flight stays on the main menu; this screen is the campaign.')),
+      h('p', { class: 'msub' }, tr('{n} CHAPTERS · SCAFFOLD', { n })),
+      h('div', { class: 'mission-list scroll' }, [...groups.entries()].flatMap(([act, chapters]) => [
+        h('h2', { class: 'mh' }, tr(STORY_ACT_TITLES[act] || `ACT ${act}`)),
+        ...chapters.map(c => button(`${c.order === 0 ? 'P' : c.order === 13 ? 'E' : c.order}. ${tr(c.title)}`, () => {}, chapterStatus(c))),
+      ])),
+      h('div', { class: 'menu-footer' }, button(tr('BACK'), back)));
+  });
+}
+// =====================================================================
 // THE PILOT'S RECORD — what the player has done in the total war: in the aircraft they are in, in this sortie, and in
 // the whole war (saved with it). Shot down, a card shows what that aircraft achieved while the next one is made ready:
 // its points and grade (PilotScore), its honours (PilotHonours), and how it compares with the best one so far.
@@ -28713,11 +28790,14 @@ class MenuArt {
 // (the tests) gets the fixed golden hour with light clouds instead, so that a picture or a pixel is the same each time it is taken.
 const AUTOMATED = typeof navigator !== 'undefined' && navigator.webdriver === true;
 const DEFAULT_SAVE = {
+  version: 2,   // v1 saves have no field, so SaveStore.merge lets this default stand: the story block below arrives for free
   settings: { quality: 'high', res: 'auto', visualStyle: 'clean', sens: 1, invertY: false, sfx: 0.8, engine: 0.6, music: false, sound: false,
     device: 'mouse', boostToggle: false, keyboardSens: 0.8, bindings: {...DEFAULT_BINDINGS}, difficulty: 'normal', time: AUTOMATED ? 'golden' : 'live', weather: AUTOMATED ? 'light' : 'random', traffic: true, assist: 'safe',
     dynamic: true, eventRate: 'normal', chains: true, rare: true, radio: true, voice: true, radioVol: 0.8, autoDismiss: 30, combatEvents: true, groundBattle: false, groundUnits: 'normal', freeTank: 'k2' },
   selected: { aircraft: 'f16', livery: {} },
   campaign: { completed: {}, scores: {}, fought: {}, stats: { kills: 0, flights: 0, time: 0 } },
+  // story campaign progress (Prologue + 12 chapters + Epilogue), separate from the legacy nine-op campaign block
+  story: { currentChapter: 'ch00_prologue', completed: {}, fought: {}, scores: {}, choices: {}, flags: {}, endingSeeds: {}, seen: {} },
   unlocks: [],
   intro: { seen: false, flown: false },   // the prologue (IntroFlow): shown once; flown: its first sortie finished
 };
@@ -29359,13 +29439,16 @@ function registerModeScreens(menu,app) {
           h('li',{},tr('Bonus points for bringing your aircraft and every wingman home.'))),
         kv([[tr('Time'),tr('{n} minutes',{n:minutes(m)})],[tr('Aircraft'),aircraftFor(m)]])],
       h('p',{class:'hint'},tr('{engine} starts the engine · {up} / {down} throttle · pointer above centre or {climb} to lift off · {gear} gear · {approach} landing guide · {brakes} brakes',{engine:K('engine'),up:K('throttleUp'),down:K('throttleDown'),climb:K('climb'),gear:K('gear'),approach:K('approach'),brakes:K('brakes')}))),
-      h('div',{class:'menu-footer'},button(tr('BACK'),()=>menu.show(c?(CAMPAIGN_WAR.includes(c)?'campaign':'course'):'missions')),
+      h('div',{class:'menu-footer'},button(tr('BACK'),()=>menu.show(c?(CAMPAIGN_WAR.includes(c)?'campaign':CAMPAIGN_STORY.includes(c)?'campaign-story':'course'):'missions')),
         button(tr('SELECT AIRCRAFT'),()=>select({mode:'mission',mission:m.id,campaign:c?.id,extra:c?.extra||0,title:tr(c?.name||m.title),start:m.start,difficulty:app.save.settings.difficulty},()=>briefing(m,c),1),'',false,true)));
   });
 
   // ---- the debrief: the result, what happened, what it changed, and where to go next
   menu.register('debrief',session=>{
-    const r=session.result,war=CAMPAIGN_WAR.some(c=>c.id===session.campaign),list=war?CAMPAIGN_WAR:CAMPAIGN,idx=list.findIndex(c=>c.id===session.campaign),next=idx>=0?list[idx+1]:null,go=next&&(r.success||war);
+    const r=session.result,storyId=session.chapter?(typeof session.chapter==='string'?session.chapter:session.chapter.id):null,story=!!storyId;
+    const war=!story&&CAMPAIGN_WAR.some(c=>c.id===session.campaign);
+    const list=story?CAMPAIGN_STORY:war?CAMPAIGN_WAR:CAMPAIGN,idx=story?list.findIndex(c=>c.id===storyId):list.findIndex(c=>c.id===session.campaign),next=idx>=0?list[idx+1]:null;
+    const canFly=story?next?.missionRef?.reuse:next?.mission,go=canFly&&(r.success||war||story);
     return screen(r.success?tr('MISSION COMPLETE'):tr('MISSION FAILED'),steps(3),h('div',{class:'panel scroll',style:'max-width:780px'},
       h('p',{class:'mlabel'},I18N.show(session.title)),h('p',{class:'brief'},I18N.show(r.reason)),h('h2',{class:'mh'},tr('{n} POINTS',{n:r.score})),
       kv([[tr('Enemy aircraft / targets destroyed'),r.kills],[tr('Friendly aircraft lost'),r.friendlyLost],[tr('Pilot'),r.ejected?tr('EJECTED'):tr('ON BOARD')],[tr('Damage taken'),r.damage+'%'],[tr('Flight time'),tr('{m}m {s}s',{m:Math.floor(r.time/60),s:r.time%60})],[tr('Weapon accuracy'),r.accuracy+'%']]),
@@ -29374,7 +29457,7 @@ function registerModeScreens(menu,app) {
       r.battlefield?[h('h2',{class:'mh'},tr('BATTLEFIELD')),h('ul',{class:'obj'},(r.battlefield.length?r.battlefield:[tr('No change on the front')]).map(t=>h('li',{},I18N.show(t))))]:null,
       session.campaign&&r.success&&!war?h('p',{class:'brief'},next?tr('New livery unlocked. The next sortie is open.'):tr('Basic course complete. Heritage livery unlocked.')):null,
       war&&next?h('p',{class:'brief'},r.success?tr('The next operation is open.'):tr('The war has turned against you, but the campaign goes on: the next operation is open.')):null),
-      h('div',{class:'menu-footer'},button(tr('MAIN MENU'),back),session.def?.theatre==='war'?button(tr('WAR ROOM'),()=>menu.show('warroom'),'',false,true):button(tr('RETRY SORTIE'),session.restart,'',false,!go),go?button(tr('NEXT OPERATION'),()=>briefing(MISSIONS.find(m=>m.id===next.mission),next),'',false,true):null));
+      h('div',{class:'menu-footer'},button(tr('MAIN MENU'),back),session.def?.theatre==='war'?button(tr('WAR ROOM'),()=>menu.show('warroom'),'',false,true):button(tr('RETRY SORTIE'),session.restart,'',false,!go),go?button(tr('NEXT OPERATION'),()=>story?app.launch({mode:'mission',mission:next.missionRef.reuse,chapter:next.id,title:tr(next.title),start:MISSIONS.find(m=>m.id===next.missionRef.reuse)?.start||'airborne',difficulty:app.save.settings.difficulty}):briefing(MISSIONS.find(m=>m.id===next.mission),next),'',false,true):null));
   });
   menu.register('preview',(id,returnArgs)=>h('div',{class:'scr preview-screen'},
     h('header',{class:'preview-label'},
@@ -30362,7 +30445,7 @@ class App {
       });
       this.hangar = new HangarScene(this.renderer, meshes.aircraft);
       this.menu = new MenuSystem(this);
-      registerCoreScreens(this.menu, this); registerControlScreen(this.menu,this); registerModeScreens(this.menu, this); registerBattlefieldScreens(this.menu, this); registerWarRoom(this.menu, this);
+      registerCoreScreens(this.menu, this); registerControlScreen(this.menu,this); registerModeScreens(this.menu, this); registerBattlefieldScreens(this.menu, this); registerWarRoom(this.menu, this); registerStoryScreens(this.menu, this);
       this.bus.on('cmd:pause', () => {
         if (['play','ejecting'].includes(this.game.state)) this.pause();
         else if (this.menu.current === 'pause') this.resume();
@@ -30559,7 +30642,7 @@ class App {
       ready: true,
       start: () => this.launch({mode:'free',start:'airborne'}),
       launch: options => this.launch(options),
-      defs: { EV, IntroFlow, FirstSortie, PrologueFx, WarScore, AudioNoise, WarOpening, EcsWorld, Home, Post, Garrisons, DeploymentSystem, SkyClock, WeatherSchedule, Environment, SaveStore, SKY_STEP, AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, BrevityCalls, PopUpBattery, PopUpThreats, MapDefences, MissileBrigade, ShipDecks, SeaPickets, PicketBattery, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
+      defs: { EV, IntroFlow, FirstSortie, PrologueFx, WarScore, AudioNoise, WarOpening, EcsWorld, Home, Post, Garrisons, DeploymentSystem, SkyClock, WeatherSchedule, Environment, SaveStore, SKY_STEP, AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, BrevityCalls, PopUpBattery, PopUpThreats, MapDefences, MissileBrigade, ShipDecks, SeaPickets, PicketBattery, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, CAMPAIGN_STORY, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
       i18n: I18N,   // the language: lang, set(), t(), missing (the English text that had no translation)
       app: app,
       sim: g,
