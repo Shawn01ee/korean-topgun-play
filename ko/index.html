@@ -534,6 +534,13 @@
   .story-insert[data-state="shoot"] .cue { opacity:1; animation:blink .5s steps(1) infinite; }
   .story-insert[data-state="fired"] .mfd { animation:story-fired .6s ease-out both; }
   @keyframes story-fired { from { filter:brightness(3.2); } }
+  /* the same warnings and handle over a story chapter's flight (story/prologue_flight.js) */
+  #story-flight { position:absolute; inset:0; z-index:8; pointer-events:none; }
+  #story-flight button { pointer-events:auto; }
+  #story-flight .story-warn { top:110px; }
+  #story-flight .story-eject { padding-bottom:24vh; }
+  #story-flight.eject .story-eject { display:flex; }
+  body.menu #story-flight { display:none; }
   html[lang="ko"] .intro-card .big, html[lang="ko"] .intro-caption .place, html[lang="ko"] .lesson-title { letter-spacing:0; word-break:keep-all; }
   @media (prefers-reduced-motion:reduce) {
     *,*::before,*::after { transition:none !important; animation:none !important; }
@@ -8098,6 +8105,18 @@ I18N.add('ko', {
   '[rotor noise, alarms]': '[로터 소음, 경보음]',
   '[GUARD — the international emergency frequency]': '[GUARD — 국제 비상 주파수]',
   'Press E or click to eject': 'E 키를 누르거나 클릭해 탈출',
+  'Best with sound: the radio, the engines, the missile warning.': '소리를 켜면 더 좋습니다: 무전, 엔진, 미사일 경보가 나옵니다.',
+  // the Prologue's flight (story/prologue_flight.js): its entry, its goal, the warning the script gives
+  'FRIENDLY VOICES': 'FRIENDLY VOICES',   // (chapter titles stay as the bible leaves them)
+  'South of Melbourne, at sea': '멜버른 남쪽 해상',
+  'TIGER flight covers the medical evacuation route between the coast and the fleet. FALCON is on your wing; ORCA watches the picture from the destroyer.':
+    'TIGER 편대가 해안과 함대 사이의 의무후송 항로를 엄호합니다. FALCON이 윙맨으로 붙고, ORCA가 구축함에서 상황을 지켜봅니다.',
+  'Cover the medevac route': '의무후송 항로 엄호',
+  'The story goes on from the chapter.': '이야기는 챕터에서 이어집니다.',
+  'The aircraft lost before the story has it.': '이야기보다 먼저 기체를 잃는 경우.',
+  'FALCON on your wing, ORCA on the destroyer.': 'FALCON 윙맨, 구축함의 ORCA.',
+  'Enemy fighters.': '적 전투기.',
+  'MISSILE WARNING': '미사일 경보',
 });
 // =====================================================================
 // WORLD — generation pipeline (Web Workers with a main-thread fallback) and gameplay queries
@@ -16047,7 +16066,7 @@ class MissionSession {
     const own=g.collateral?.player||0,score=Math.max(0,earned-own*Collateral.COST);   // our own buildings brought down by the player
     this.result={success,reason,score,collateral:own,kills:b.kills,friendlyLost:b.friendlyLost,damage:Math.round(100-g.jet.health),time:Math.round(this.elapsed),ejected:g.ejection.active,accuracy:b.shots?Math.round(b.hits/b.shots*100):0,objectives:this.objectives()};
     // an operation's debrief and what its result did to the saved battlefield
-    if(op){op.aftermath(success);this.result.debrief=op.debrief(success);this.result.ground=g.ground.stats.byPlayer;if(this.def.theatre!=='war')this.result.battlefield=g.battlefield.outcome(op.title,success,op.effects(success));this.dispose();}
+    if(op){op.aftermath(success);this.result.debrief=op.debrief(success);this.result.ground=g.ground.stats.byPlayer;if(this.def.theatre!=='war'&&this.def.theatre!=='story')this.result.battlefield=g.battlefield.outcome(op.title,success,op.effects(success));this.dispose();}
     if(own&&this.def?.theatre!=='war')(this.result.debrief??=[]).push(`Our own buildings brought down by you: ${own} (-${own*Collateral.COST} points)`);
     const stats=save.data.campaign.stats;stats.flights++;stats.kills+=b.kills;stats.time+=this.elapsed;
     if(this.campaign)save.data.campaign.fought[this.campaign]=true;   // flown: the next operation opens even after a failure
@@ -16588,13 +16607,16 @@ class RadioChannel {
     this.queue.push({ from, text, dur: clamp(1.6 + text.length * 0.055, 2.2, 7) });
     if (this.queue.length > 6) this.queue.shift();
   }
+  // a line of a story's script (story/prologue_flight.js): the creator's words as written, so neither translated nor read
+  // out by the browser's voice (the English voice script is still to be written); the radio's clicks as for any call
+  script(from, text, dur) { this.queue.push({ from: { ...from, script: true }, text, dur: dur ?? clamp(1.6 + text.length * 0.055, 2.2, 7) }); }
   update(dt) {
     if (this.current) { this.current.t += dt; if (this.current.t < this.current.dur) return; this.audio?.radio?.('out'); this.current = null; this.gap = 0.35; }
     if ((this.gap = (this.gap || 0) - dt) > 0 || !this.queue.length) return;
     this.current = { ...this.queue.shift(), t: 0 };
     this.log.push(this.current); if (this.log.length > 12) this.log.shift();
     this.audio?.radio?.('in');
-    if (this.voice && this.audio?.on) this._speak(this.current);
+    if (this.voice && this.audio?.on && !this.current.from?.script) this._speak(this.current);
   }
   // the line stays up until it has been read out
   _speak(line) {
@@ -16626,7 +16648,8 @@ class BrevityCalls extends GameSystem {
   }
   reset() { this.last = {}; this.winchester = false; this.bingo = false; this.clock = 0; this.session = null; }
   get radio() { return this.g.director?.radio; }
-  say(key, word) { if (this.g.state !== 'play' || this.clock - (this.last[key] ?? -1e9) < BrevityCalls.GAP) return; this.last[key] = this.clock; this.radio?.say('player', `DUSK 1, ${word}.`); }
+  // (none in a story's sortie: the pilot's calls are the script's)
+  say(key, word) { if (this.g.state !== 'play' || this.g.session?.op?.scripted || this.clock - (this.last[key] ?? -1e9) < BrevityCalls.GAP) return; this.last[key] = this.clock; this.radio?.say('player', `DUSK 1, ${word}.`); }
   // what was fired (a WEAPONS id or spec), by its kind and guidance (weapons.js, antiship.js); rockets and the gun have no call
   static word(w) {
     w = typeof w === 'string' ? WEAPONS[w] : w; if (!w) return null;
@@ -17615,7 +17638,7 @@ class BorderWatch extends GameSystem {
   static levelOf(a) { return !a ? 0 : a.id === 'madiz' ? 1 : a.hostile ? 2 : 0; }
   update(dt, g) {
     this.clock += dt; if (this.clock < 0.5) return; this.clock = 0;
-    const j = g.jet; if (!j) return;
+    const j = g.jet; if (!j || g.session?.op?.scripted) return;   // (a story's sortie: its radio is the script's)
     const a = g.world.airspace(j.p[0], j.p[2]), level = BorderWatch.levelOf(a);
     if (this.level === null) { this.level = level; return; }   // where the flight starts: nothing to call
     if (level === this.level) return;
@@ -17700,7 +17723,7 @@ class QuickReactionAlert extends GameSystem {
     }
   }
   update(dt, g) {
-    const j = g.jet; if (!j) return;
+    const j = g.jet; if (!j || g.session?.op?.scripted) return;   // (a story's sortie: its threats are the script's)
     for (let i = 0; i < 3; i++) if (this.cool[i] > 0) this.cool[i] -= dt;
     // what Melbourne sees of the intruder: its surveillance, or one of the alert fighters' own radars
     const seen = Sensors.surveillance(g, j) || this.up.some(a => a.health > 0 && Sensors.fighterRadar(g, a.jet.p, j, a.skill?.detect || 9000));
@@ -22605,9 +22628,9 @@ const CAMPAIGN_WAR = [
 //   { id, order, act, title, subtitle, setting, status,            // 'stub' | 'draft' | 'ready'
 //     charsPresent, missionRef, prerequisites, flags,
 //     cutsceneHooks, endingBranchContributions, portraitSlot }
-// The Prologue plays as a film (film: story/films.js), the creator-approved scene and radio draft. Its play scenes run
-// there as radio over shots until the flight itself is built; then it gains a missionRef of its own. A chapter with a
-// missionRef flies it from the ordinary briefing (a stand-in is marked standIn: the briefing says so).
+// The Prologue plays as a film (film: story/films.js), the creator-approved scene and radio draft, and its play scenes
+// are flown (the film's flight: story/prologue_flight.js). A chapter with a missionRef instead flies it from the
+// ordinary briefing (a stand-in is marked standIn: the briefing says so).
 const CAMPAIGN_STORY = [
   { id: 'ch00_prologue', order: 0,  act: 0, title: 'FRIENDLY VOICES',      status: 'draft', film: 'prologue' },
   { id: 'ch01',          order: 1,  act: 1, title: 'BEFORE THE SKY FELL',  status: 'stub' },
@@ -22662,6 +22685,181 @@ function registerStoryScreens(menu, app) {
       h('div', { class: 'menu-footer' }, button(tr('BACK'), back)));
   });
 }
+// =====================================================================
+// THE PROLOGUE IN FLIGHT — the play scenes of "Friendly Voices" (Story Bible: drafts/00_PROLOGUE_SCENE_DRAFT.md, approved
+// 2026-12-30), flown. The film (story/cutscene.js) shows the first card, then hands the player a KF-21 over the sea south
+// of Melbourne with Jun on the wing; this operation runs the film's own play entries (story/films.js) on the radio as the
+// sortie goes:
+//   scene 1  the patrol, the fuel check, ORCA's clean picture
+//   scene 2  two bandits come in from the south; the script waits for each to go down before the next call
+//   scene 3  ORCA's pop-up that fades; the player's own radar shows nothing, because nothing is put there
+//   scene 4  the medevac's call; Jun splits north (he flies off, his own fight out of sight)
+//   scene 5  Ray on guard
+//   scene 6  the other cockpit cuts in over the flight (the film's insert), then
+//   scene 7  the missile: a launch warning from 230, a round that cannot be dodged (the script's, not the combat
+//            system's, so neither flares nor chaff nor a turn take it off), the burst beside the aircraft, the fire;
+//            the eject handle comes up and the player pulls it: the game's own ejection
+// then the film again, from the dark. Until the hit nothing else brings the aircraft down (a crash into the sea still
+// does: the sortie starts again), and Jun stays in the air until he has gone. The sortie is scripted: Melbourne's SAM
+// network is left out of it, and the border calls, Melbourne's alert scramble and the pilot's own brevity calls keep
+// quiet (op.scripted: ops/border.js, ops/scramble.js, ops/brevity.js). A hidden operation (theatre 'story'): no mission
+// list shows it.
+//   StoryFlightOp       the operation: the script's entries in turn, the bandits, Jun, the missile, the handle
+//   StoryFlightSystem   each frame after the combat: the floor under the aircraft and Jun, the missile's flight and tone
+//   StoryFlightScreen   the warnings and the eject handle over the flight
+// =====================================================================
+class StoryFlightScreen {
+  constructor(op) {
+    this.root = h('div', { id: 'story-flight' },
+      this.warnEl = h('div', { class: 'story-warn' }),
+      h('div', { class: 'story-eject' },
+        h('button', { type: 'button', class: 'eject', onclick: () => op.pull() }, 'EJECT'),
+        h('p', {}, tr('Press E or click to eject'))));
+    document.body.append(this.root);
+  }
+  warn(text) { this.warnEl.append(h('p', {}, text)); }   // the cockpit's own legends, in English
+  eject(on) { this.root.classList.toggle('eject', on); }
+  close() { this.root.remove(); }
+}
+
+class StoryFlightSystem extends GameSystem {
+  static FLOOR = 40;   // health the aircraft and Jun keep until the script's hit
+  static AFTER = 12;   // and the aircraft after it, until the handle is pulled
+  static SPEED = 850;  // m/s the missile closes at, at the least
+  constructor(op) { super(); this.op = op; this.tone = 0; }
+  update(dt, g) {
+    const op = this.op, j = g.jet;
+    if (g.state !== 'play' || g.session?.op !== op || g.ejection.active) return;
+    j.health = Math.max(j.health, op.hit ? StoryFlightSystem.AFTER : StoryFlightSystem.FLOOR);
+    const jun = op.jun;
+    if (jun?.health > 0) {
+      jun.health = Math.max(jun.health, StoryFlightSystem.FLOOR);
+      if (jun.exit && flatDist(jun.jet.p, j.p) > 9000) { g.combat.entities = g.combat.entities.filter(e => e !== jun); op.jun = null; }   // gone north, out of the story
+    }
+    const m = op.missile; if (!m) return;
+    // the round: always where it will be at its time, wherever the aircraft goes
+    m.t += dt; const d = sub(j.p, m.p), r = vlen(d), u = r > 1e-3 ? mul(d, 1 / r) : j.F, step = Math.min(r, Math.max(StoryFlightSystem.SPEED * dt, r * dt / Math.max(m.T - m.t, dt)));
+    m.u = u; m.p = madd(m.p, u, step);
+    g.particles.spawn(m.p[0], m.p[1], m.p[2], 0, 0.4, 0, 1.2, 1, rnd(2.5, 4), RAMP.SMOKE, SHAPE.DISC, 0.55, -0.2, 0.6);
+    if ((this.tone -= dt) <= 0) { this.tone = 0.2; g.audio.blip(1500, 0.07); }   // the launch warning (combat/rwr.js)
+    if (m.t >= m.T || r < 30) op.burst();
+  }
+  collect(f) { const m = this.op.missile; if (m?.u) f.lines.seg(m.p, madd(m.p, m.u, -10), [1, 0.86, 0.55], 1); }
+  reset() {}
+}
+
+class StoryFlightOp extends GroundOperation {
+  static id = 'story-prologue'; static title = 'FRIENDLY VOICES'; static area = 'South of Melbourne, at sea';
+  static brief = 'TIGER flight covers the medical evacuation route between the coast and the fleet. FALCON is on your wing; ORCA watches the picture from the destroyer.';
+  static start = 'airborne'; static limit = 3600; static stores = 'air'; static land = false; static roles = ['fighter'];
+  static orders = { objectives: ['Cover the medevac route'], success: 'The story goes on from the chapter.', failure: 'The aircraft lost before the story has it.', support: 'FALCON on your wing, ORCA on the destroyer.', threats: 'Enemy fighters.' };
+  static FILM = 'prologue';
+  static BEARING = { bandits: 190, missile: 230 };   // degrees: where the script's calls put them
+  static STAGE = { x: -40000, z: 17000, r: 5000 };   // the patrol's water: a hands-off aircraft is turned back inside it
+  static get mission() { return { ...super.mission, theatre: 'story' }; }
+  get alerts() { return true; }   // the operation's own warnings (no home air-raid alarm: war/home_alarm.js)
+  get scripted() { return true; }   // its radio and its threats are the script's
+  setup() {
+    const g = this.g, j = g.jet, f = STORY_FILMS[StoryFlightOp.FILM], at = f.flight;
+    this.beats = f.beats.filter(b => b.play || b.insert);   // scenes 1 to 7, in order
+    j.teleport(at.at, at.heading * DEG); Object.assign(j, { grounded: false, landed: false, engine: true, throttle: 0.8, speed: j.cfg.cruise });
+    g.trails?.reset(); g.rig.modes[1].rel = null;
+    if (g.iads) { g.iads.elements = []; g.iads.built = true; }   // the script's threats only
+    const F = norm([j.F[0], 0, j.F[2]]), R = [-F[2], 0, F[0]];
+    this.jun = Object.assign(g.combat.spawn('friendly', add(madd(madd(j.p, R, 70), F, -110), [0, 10, 0]), 'kf21', 'wing'), { id: 'FALCON', engage: true });
+    this.jun.jet.speed = j.speed;
+    Object.assign(this, { bandits: [], splashes: 0, bi: 0, qi: -1, wait: 0, until: null, hit: false, missile: null, pulled: false });
+    this.screen = new StoryFlightScreen(this); this.sys = new StoryFlightSystem(this); g.systems.push(this.sys);
+    this.onKey = e => this.key(e); document.addEventListener('keydown', this.onKey, true);
+  }
+  goals() { return [{ text: 'Cover the medevac route', done: false }]; }
+  // the autopilot's command, turned back toward the stage once it is out of it (Game.stageCommand)
+  hold(cmd, g) {
+    const S = StoryFlightOp.STAGE, j = g.jet, dx = S.x - j.p[0], dz = S.z - j.p[2];
+    if (Math.hypot(dx, dz) < S.r) return null;
+    return { ...cmd, turn: clamp(wrapA(Math.atan2(dx, -dz) - j.yaw) * 1.2, -0.7, 0.7) };
+  }
+  get downed() { return this.bandits.filter(a => a.health <= 0).length; }
+  nav() { const a = this.alive(this.bandits); return a.length ? this.nearest(a).jet.p : null; }
+  // the script, entry by entry: a transmission waits until it has been heard, a pause for its time, a cue for what it waits on
+  check(dt) {
+    if (this.pulled) return null;
+    if (this.wait > 0) { this.wait -= dt; return null; }
+    if (this.until) { if (!this.until()) return null; this.until = null; }
+    for (let n = 0; n < 12; n++) {   // the entries that take no time, in the same frame
+      const b = this.beats[this.bi]; if (!b) return null;
+      if (this.qi < 0) { this.qi = 0; if (b.lead) { this.wait = b.lead; return null; } }
+      if (b.insert) { this.bi++; this.qi = -1; this.app.cutscene.insertOver(b); this.until = () => !this.app.cutscene.active; return null; }
+      const e = (b.say || [])[this.qi++];
+      if (!e) { this.bi++; this.qi = -1; continue; }
+      if (this._entry(e)) return null;
+    }
+    return null;
+  }
+  // true: the script waits before the next entry
+  _entry(e) {
+    const g = this.g, radio = g.director.radio;
+    if (Array.isArray(e)) {
+      const [who, text, o = {}] = e, c = STORY_CAST[who];
+      radio.script({ call: o.as || (c.name ? `${c.call} · ${c.name}` : c.call), color: c.color }, text, StoryCutscene.dur(text) * (o.cut ? 0.65 : 1));
+      this.until = () => !radio.current && !radio.queue.length; return true;
+    }
+    if (e.pause) { this.wait = e.pause; return true; }
+    if (e.sfx) { g.combat.message(e.sfx); return false; }
+    if (e.eject) { this.screen.eject(true); this.until = () => this.pulled; return true; }
+    if (e.fx === 'bandits') this._bandits();
+    else if (e.fx === 'splash') { const n = ++this.splashes; this.until = () => this.downed >= n; return true; }
+    else if (e.fx === 'split') Object.assign(this.jun || {}, { engage: false, exit: add(this.jun?.jet.p || g.jet.p, [0, 300, -14000]) });   // north, to the helicopter
+    else if (e.fx === 'rwr') this._launch();
+    else if (e.fx === 'hit') { this.until = () => this.hit; return true; }
+    else if (e.fx === 'warn') { this.screen.warn(e.text); g.audio.blip(880, 0.18); }
+    return false;   // 'fox' and a shot are the film's: in flight the player shoots and the camera is theirs
+  }
+  // two bandits from the bearing ORCA calls, a little apart, for the player's position
+  _bandits() {
+    const g = this.g, j = g.jet, b = StoryFlightOp.BEARING.bandits * DEG, u = [Math.sin(b), 0, -Math.cos(b)], side = [-u[2], 0, u[0]];
+    for (let k = 0; k < 2; k++) {
+      const p = add(madd(madd(j.p, u, 11000), side, (k ? 1 : -1) * 450), [0, 60 * k, 0]);
+      const a = Object.assign(g.combat.spawn('enemy', p), { id: `BANDIT ${k + 1}`, home: j.p.slice(), designated: true });
+      a.jet.teleport(p, b + Math.PI); a.jet.speed = a.jet.cfg.cruise; this.bandits.push(a);
+    }
+  }
+  // the round that the other cockpit fired: first heard on the warning receiver a few kilometres out, from 230
+  _launch() {
+    const g = this.g, j = g.jet, b = StoryFlightOp.BEARING.missile * DEG, u = [Math.sin(b), 0, -Math.cos(b)];
+    this.missile = { p: add(madd(j.p, u, 3800), [0, 250, 0]), t: 0, T: 4.6, u: null };
+    g.audio.blip(1600, 0.14); g.combat.message('MISSILE WARNING');
+  }
+  // the proximity fuze beside the aircraft: the blast, the shake, the fire it trails (DamageSmoke)
+  burst() {
+    const g = this.g, j = g.jet, F = norm([j.F[0], 0, j.F[2]]), R = [-F[2], 0, F[0]], p = add(madd(madd(j.p, R, 16), F, -4), [0, 3, 0]);
+    g.bus.emit(EV.IMPACT, { p, air: true, charge: 10, crater: 0, dist: vlen(sub(p, g.rig.cam?.p || j.p)) });
+    g.shake = 1.4; j.health = 18; this.hit = true; this.missile = null;
+  }
+  // the handle: the game's own ejection; the film takes it from there (resortie)
+  pull() {
+    if (this.pulled || !this.screen.root.classList.contains('eject')) return;
+    this.pulled = true; this.screen.eject(false); this.screen.warnEl.replaceChildren(); this.g.ejection.start('MISSILE HIT');
+  }
+  key(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || !this.screen.root.classList.contains('eject') || this.g.state !== 'play') return;
+    if (['KeyE', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); e.stopPropagation(); this.pull(); }   // (E is the engine key in flight: not while the handle is up)
+  }
+  // the ejection is over (EjectionSystem): after the hit, the film from the dark; lost before it (the sea), the sortie again
+  resortie() {
+    const app = this.app, id = this.s.chapter, c = CAMPAIGN_STORY.find(x => x.id === (typeof id === 'string' ? id : id?.id));
+    if (!this.hit) { queueMicrotask(() => this.s.restart()); return true; }
+    queueMicrotask(() => { this.s.dispose(); if (c) app.cutscene.play(c, { after: 'flight' }); else app.quitToMenu(); });
+    return true;
+  }
+  cleanup() {
+    document.removeEventListener('keydown', this.onKey, true); this.screen?.close();
+    const L = this.g.systems, i = L.indexOf(this.sys); if (i >= 0) L.splice(i, 1);
+    if (this.app.cutscene?.mode === 'insert') this.app.cutscene.end();
+  }
+}
+GROUND_OPS[StoryFlightOp.id] = StoryFlightOp;
+MISSIONS.push(StoryFlightOp.mission);
 // =====================================================================
 // THE PILOT'S RECORD — what the player has done in the total war: in the aircraft they are in, in this sortie, and in
 // the whole war (saved with it). Shot down, a card shows what that aircraft achieved while the next one is made ready:
@@ -27298,7 +27496,7 @@ class FlightText {
     this._set('keys', keys ? [[keys]] : null, `left:${E};bottom:${cockpit ? px(g.PH + 6) : E};color:${co}`);
     // the transmission on the air: callsign, then what was said (English voice, subtitles in the player's language)
     const line = g.director?.radio.current;
-    this._set('sub', line ? [[line.from.call + ': ', 'call ' + (line.from.color || '')], [I18N.show(line.text)]] : null, `bottom:${cockpit ? px(g.PH + 16) : g.tactical ? '14px' : px(46)}`);
+    this._set('sub', line ? [[line.from.call + ': ', 'call ' + (line.from.color || '')], [line.from.script ? line.text : I18N.show(line.text)]] : null, `bottom:${cockpit ? px(g.PH + 16) : g.tactical ? '14px' : px(46)}`);
     // a tasking's result, for a few seconds
     const t = g.director?.toast;
     let toast = null;
@@ -29901,6 +30099,10 @@ class Game {
     return { turn: clamp(wrapA(want - this.jet.yaw) * 1.5, -0.9, 0.9), climb: cmd.climb };
   }
 
+  // a story's sortie keeps a hands-off aircraft over its stage (the autopilot's S-turns, turned back toward it: the
+  // operation's hold, story/prologue_flight.js); the player's own stick is never overridden
+  stageCommand(cmd) { const h = this.auto && this.state === 'play' ? this.session?.op?.hold?.(cmd, this) : null; return h || cmd; }
+
   step(dt) {
     this.time += dt;
     if(this.state==='ejecting'){
@@ -29912,7 +30114,7 @@ class Game {
     this._protection();
     this.jet.decks = this.decks;
     // the afterburner: the pilot's in flight; the prologue's own in its shots (burner: IntroFlow)
-    this.jet.update(dt, this.ops.command(dt, this.boundaryCommand(this.stickCommand(ctx, dt))), this.state === 'play' ? this.controls.boost : !!this.burner, this.world);
+    this.jet.update(dt, this.ops.command(dt, this.boundaryCommand(this.stageCommand(this.stickCommand(ctx, dt)))), this.state === 'play' ? this.controls.boost : !!this.burner, this.world);
     this.jet.stores = this.jet.def.weapons.internal ? 0 : (this.missiles.loadout?.stations.filter(s => s.ready).length || 0);   // loaded external stations (RadarSignature)
     if(this.state==='play'&&this.jet.health<=0)this.ejection.start(this.jet.crash?.reason||'AIRCRAFT DESTROYED');
     for (const s of this.systems) s.update(dt, this);
@@ -30457,29 +30659,35 @@ class WarOpening {
 // 2026-12-30). Its lines are the original script, word for word: Korean between the Koreans, English with Ray, brevity
 // words on the air. They are not passed through the translation table: the English voice script and the subtitle
 // table are separate work (Story Bible 01 §9).
-// Scenes 1–5 and 7 are play scenes in the draft. Until that flight is built they run here as radio over shots of the
-// aircraft (play: true marks them); scenes 0, 6 and 8 are film in the draft too.
+// Scenes 1–5 and 7 are play scenes in the draft (play: true): with a flight the film hands over to it there
+// (story/prologue_flight.js runs the same entries on the radio, in flight) and comes back for what follows; scene 6,
+// the other cockpit, cuts in over the flight; scenes 0 and 8 are film.
 //
-// A film: { at: [x, y, z] where the aircraft is placed for each shot, heading (degrees), beats: [...] }
+// A film: { at: [x, y, z] where the aircraft is placed for each shot, heading (degrees), beats: [...],
+//           flight: { mission, at, heading } the sortie its play scenes are flown in (none: they run as film) }
 // A beat is one of
 //   { card, text: [line…], at: [s…], big, dur, cue }    a black card: lines typed in turn (a string is translated, a
 //                                                        { text } is shown as it is), a title slammed in
-//   { shot, say: [entry…] }                              a camera shot around the aircraft while the entries run in turn
+//   { shot, say: [entry…], lead }                        a camera shot around the aircraft while the entries run in turn
+//                                                        (lead: s of quiet before it, in flight)
 //   { insert: 'mfd', dur }                               the other cockpit's display
 // An entry is
 //   [who, text, { as, cut }]   a transmission (as: the label instead of the cast's; cut: broken off early)
 //   { pause: s }  silence      { sfx: text } a sound tag in the subtitle line      { shot: name } a cut to another shot
-//   { fx: name, text }         something that happens (story/cutscene.js: StoryCutscene._fx)
+//   { fx: name, text }         something that happens (story/cutscene.js: StoryCutscene._fx; in flight
+//                              StoryFlightOp._entry: bandits, splash, split, rwr, hit, warn)
 //   { eject: true }            waits for the player to eject
 // =====================================================================
 const STORY_FILMS = {
   prologue: {
     at: [-38500, 450, 21500], heading: 230,   // over the sea south of Melbourne's square, low, at the autopilot's height
+    // in flight: the strip of sea south of Melbourne inside its airspace (no line crossed, so no border call), heading east
+    flight: { mission: 'story-prologue', at: [-46000, 450, 17600], heading: 90 },
     beats: [
       // scene 0
       { card: true, scene: 0, cue: 'dread', dur: 6, text: ['2034 · SOUTH OF MELBOURNE, AT SEA'], at: [0.8] },
       // scene 1 — the patrol
-      { shot: 'chase', scene: 1, play: true, say: [
+      { shot: 'chase', scene: 1, play: true, lead: 3, say: [
         { pause: 0.8 },
         ['jun', '숀아, 연료.'],
         ['shawn', '아까 불렀잖아.'],
@@ -30488,13 +30696,14 @@ const STORY_FILMS = {
         ['jun', 'FALCON, 6.4. 거봐, 니가 더 먹었어.'],
         ['shawn', '아 준 형, 좀.'],
       ] },
-      { shot: 'abeam', scene: 1, play: true, say: [
+      { shot: 'abeam', scene: 1, play: true, lead: 1.5, say: [
         ['hoyoung', 'TIGER, ORCA. Picture clean. 헬기 두 번째 왕복 시작합니다.'],
         ['shawn', 'TIGER, copy. …호영아, 오늘 조용하다.'],
         ['hoyoung', '형, 그런 말 하지 마요.'],
       ] },
       // scene 2 — the first fight
-      { shot: 'nose', scene: 2, play: true, say: [
+      { shot: 'nose', scene: 2, play: true, lead: 4, say: [
+        { fx: 'bandits' },
         ['hoyoung', 'TIGER, ORCA. Two bandits, BRAA 1-9-0, 30, medium, hot. 헬기 항로 쪽으로 들어와요.'],
         ['shawn', 'TIGER, contact. 준 형, 왼쪽 거 가져가.'],
         ['jun', 'FALCON, 왼쪽.'],
@@ -30506,7 +30715,7 @@ const STORY_FILMS = {
         ['jun', '병신아, 착륙이나 똑바로 해.'],
       ] },
       // scene 3 — the signal
-      { shot: 'chase', scene: 3, play: true, say: [
+      { shot: 'chase', scene: 3, play: true, lead: 9, say: [
         ['hoyoung', 'TIGER, ORCA. Pop-up, single, BRAA 2-3-0, 38…', { cut: true }],
         { pause: 1.2 },
         ['hoyoung', '…faded. 놓쳤어요.'],
@@ -30517,7 +30726,7 @@ const STORY_FILMS = {
         ['hoyoung', '모르겠어요. 근데 계속 형 쪽으로 붙어요.'],
       ] },
       // scene 4 — the split
-      { shot: 'far', scene: 4, play: true, say: [
+      { shot: 'far', scene: 4, play: true, lead: 5, say: [
         { sfx: '[rotor noise, alarms]' },
         ['medevac', 'Any fighter, MEDEVAC 1-1! 적 헬기 두 대 따라붙었다, 저고도, 해안선 북쪽! 부상자 열한 명 탑승!'],
         ['jun', 'ORCA, FALCON. 그거 숀 쪽으로 가는 거 확실해?'],
@@ -30530,11 +30739,12 @@ const STORY_FILMS = {
         ['shawn', '준 형, 잠깐만—', { cut: true }],
         ['jun', '정신 차리고 있어, 이 새끼야. 뭐 뜨면 바로 빼.'],
         ['jun', 'FALCON, splitting north.'],
+        { fx: 'split' },
         { pause: 1.6 },
         ['shawn', '…씨발.'],
       ] },
       // scene 5 — guard
-      { shot: 'close', scene: 5, play: true, say: [
+      { shot: 'close', scene: 5, play: true, lead: 7, say: [
         { sfx: '[GUARD — the international emergency frequency]' },
         ['ray', 'Korean fighter, south of the heads, heading two-three-zero. Turn south. Now.', { as: 'GUARD' }],
         ['shawn', '…뭐야.'],
@@ -30548,9 +30758,9 @@ const STORY_FILMS = {
         { pause: 1.8 },
       ] },
       // scene 6 — another cockpit: no face, no voice
-      { insert: 'mfd', scene: 6, dur: 5 },
+      { insert: 'mfd', scene: 6, dur: 5, lead: 1.5 },
       // scene 7 — the hit
-      { shot: 'nose', scene: 7, play: true, say: [
+      { shot: 'nose', scene: 7, play: true, lead: 1, say: [
         ['hoyoung', '형, 또 떴어요, 아까 그거—', { cut: true }],
         { fx: 'rwr' },
         ['shawn', 'TIGER, spike— missile, missile! Defending!'],
@@ -30576,7 +30786,10 @@ const STORY_FILMS = {
 // something is heard and not said, the warnings when the aircraft is hit, the eject handle for the player to pull,
 // the other cockpit's display.
 // The lines are the creator's script as written; no browser voice reads them (the English voice script is still to
-// be written), only the radio's clicks and static. Esc skips the film; the chapter counts as seen either way.
+// be written), only the radio's clicks and static. A film with a flight (film.flight) hands the player the aircraft at
+// its first play scene (story/prologue_flight.js) and is played again after it, from the scene that follows; the
+// flight cuts the other cockpit's insert in over itself (insertOver). Esc skips to the flight, or to the end; the
+// chapter counts as seen either way.
 //   STORY_CAST      who speaks: callsign, name, subtitle colour
 //   StoryScreens    the words on the screen (IntroScreens, with the story's subtitles, warnings, eject and insert)
 //   StoryCutscene   the order of it all, the shots, what happens in them, and the way back to the chapters
@@ -30600,6 +30813,17 @@ class StoryScreens extends IntroScreens {
       h('div', { class: 'mfd' }, h('i', { class: 'grid' }), h('b', { class: 'blip' }), h('b', { class: 'box' }), h('span', { class: 'cue' }, 'SHOOT')));
     this.root.append(this.insertEl, this.warnEl, this.ejectEl);
   }
+  // before anything plays, with the game's sound off: on, or without it, or back to the chapters
+  ask(flow) {
+    this.root.replaceChildren(h('div', { class: 'intro-start' },
+      h('p', { class: 'intro-note' }, tr('Best with sound: the radio, the engines, the missile warning.')),
+      h('div', { class: 'intro-actions' },
+        h('button', { type: 'button', class: 'mbtn primary', onclick: () => flow.go(true) }, tr('START WITH SOUND')),
+        h('button', { type: 'button', class: 'mbtn', onclick: () => flow.go(false) }, tr('START WITHOUT SOUND'))),
+      h('button', { type: 'button', class: 'intro-link', onclick: () => flow.back() }, tr('BACK'))));
+    this.phase = 'start';
+    this.root.querySelector('.mbtn.primary')?.focus({ preventScroll: true });
+  }
   // a camera shot: no caption, no card
   shot() { this.typing = []; this.root.classList.remove('carded', 'slam'); this.kick.textContent = ''; this.place.textContent = ''; }
   // a transmission: callsign and name, the line as written, the radio's click (IntroScreens.tick closes it with the squelch)
@@ -30613,8 +30837,8 @@ class StoryScreens extends IntroScreens {
   // something heard, not said: in the subtitle line, without the radio's clicks
   tag(text, dur) { this.sub = null; this.tagT = dur; this.subEl.classList.add('sfx'); this.subEl.replaceChildren(text); }
   warn(text) { this.warnEl.append(h('p', {}, text)); }
-  eject(on) { this.root.classList.toggle('eject', on); if (on) this.ejectEl.querySelector('button')?.focus({ preventScroll: true }); }
-  insert(state) { this.root.classList.toggle('inserted', !!state); this.insertEl.dataset.state = state || ''; }
+  eject(on) { this.root?.classList.toggle('eject', on); if (on) this.ejectEl?.querySelector('button')?.focus({ preventScroll: true }); }
+  insert(state) { this.root?.classList.toggle('inserted', !!state); if (this.insertEl) this.insertEl.dataset.state = state || ''; }
   clear() { this.warnEl?.replaceChildren(); this.eject(false); this.insert(null); }
   tick(dt) {
     if (this.tagT > 0 && (this.tagT -= dt) <= 0) { this.subEl.replaceChildren(); this.subEl.classList.remove('sfx'); }
@@ -30626,6 +30850,7 @@ class StoryCutscene {
   static JET = 'kf21';   // the draft's TIGER flight: KF-21s
   static GAP = 0.3;      // s between one transmission and the next
   static TAG = 2.4;      // s a sound tag stays up
+  static ASK = !AUTOMATED;   // with the sound off, ask first (the game starts silent: settings.sound); not in a test's browser
   // s a line stays up: long enough to read
   static dur(text) { return clamp(1.3 + text.length / 11, 1.7, 6); }
   // The shots: where the camera is and what it looks at, from the aircraft (F its heading on the level, R its right)
@@ -30638,24 +30863,34 @@ class StoryCutscene {
     trail: { jet: true, view: (k, t, j, F, R) => ({ p: add(madd(madd(j.p, F, -75), R, -16), [0, 20, 0]), look: j.p, fov: 50 }) },   // behind, the smoke
   };
   constructor(app) {
-    Object.assign(this, { app, active: false, film: null, chapter: null, i: -1, bt: 0, qi: 0, next: 0, shotName: null, waiting: false, rwr: 0, rwrOn: false, damaged: false, health: 100, reached: false });
+    Object.assign(this, { app, active: false, mode: null, film: null, chapter: null, flown: false, i: -1, bt: 0, qi: 0, next: 0, shotName: null, waiting: false, rwr: 0, rwrOn: false, damaged: false, health: 100, reached: false });
     this.screens = new StoryScreens(this); this.camera = new ShotCamera(); this.score = new WarScore(app.audio);
     document.addEventListener('keydown', e => this.key(e), true);
   }
   get beat() { return this.film?.beats[this.i] || null; }
-  // a chapter's film, from its tile (story/story_screens.js)
-  play(c) {
+  // a chapter's film, from its tile (story/story_screens.js), or after its flight ({ after: 'flight' }: from the scene
+  // after the last one flown)
+  play(c, o = {}) {
     const film = STORY_FILMS[c?.film]; if (!film || this.active) return false;
-    const app = this.app, g = app.game;
-    Object.assign(this, { active: true, film, chapter: c, reached: false, waiting: false, rwrOn: false, damaged: false });
-    app.menu.hide(); app.hangar.active = false; app.preview = false; app.input.clear(); g.state = 'intro';
+    const app = this.app, g = app.game, after = o.after === 'flight', last = film.beats.reduce((n, b, i) => (b.play || b.insert ? i : n), -1);
+    Object.assign(this, { active: true, mode: 'film', film, chapter: c, flown: after, reached: false, waiting: false, rwrOn: false, damaged: false });
+    app.menu.hide(); app.hangar.active = false; app.preview = false; app.input.clear(); g.ejection.reset(); g.cinema = false; g.state = 'intro';
     g.setAircraft(StoryCutscene.JET); g.ops.reset('airborne'); g.auto = true; this.health = g.jet.health;
     g.particles.n = 0; g.missiles.flying = []; g.impacts.reset(); g.combat.reset(); g.trails?.reset();
-    document.body.classList.remove('play'); this.screens.open(); this.screens.film();
-    this._place(); this._beat(0);
+    document.body.classList.remove('play'); this.screens.open(); this.start = after ? last + 1 : 0;
+    if (!app.audio.on && !after && StoryCutscene.ASK) { this.mode = 'ask'; this.screens.ask(this); }
+    else this.go(null);
     app.bus.emit(EV.INTRO, { phase: 'story' });
     return true;
   }
+  // the film itself, with the sound turned on if asked for (and kept on: the setting is saved)
+  go(sound) {
+    const app = this.app, a = app.audio;
+    if (sound && !a.on) { a.toggle(); app.save.settings.sound = true; app.save.save(); app.ui.sound(true); }
+    this.mode = 'film'; this.screens.film(); this._place(); this._beat(this.start);
+  }
+  // back to the chapters from the sound card, nothing marked
+  back() { this.end(); this.app.quitToMenu(); this.app.menu.show('campaign-story'); }
   // the aircraft where the film is, flying on (each shot is a cut: it starts there again, whole unless it has been hit)
   _place() {
     const g = this.app.game, j = g.jet, f = this.film;
@@ -30666,10 +30901,28 @@ class StoryCutscene {
   _beat(i) {
     const b = this.film.beats[i]; this.i = i; this.bt = 0; this.qi = 0; this.next = 0;
     if (!b) { this.finish(); return; }
+    if ((b.play || b.insert) && this.film.flight && !this.flown) { this._fly(); return; }   // the player has the aircraft from here
     this.screens.clear(); this.rwrOn = false;
     if (b.card) { this.score.play(b.cue || null); this.screens.beat({ ...b, lines: b.text }); if (b.wind) this._wind(b.dur); }
     else if (b.insert) { this.score.play(null); this.screens.shot(); this.screens.insert('watch'); }
     else { this.score.play(null); this.screens.shot(); if (!this.damaged) this._place(); this._shot(b.shot); }
+  }
+  // the film's play scenes, flown: the chapter's sortie with its chapter id
+  _fly() {
+    const app = this.app, c = this.chapter, f = this.film.flight; this.flown = true; this.end();
+    app.launch({ mode: 'mission', mission: f.mission, chapter: c.id, aircraft: StoryCutscene.JET, start: 'airborne', title: tr(c.title), difficulty: app.save.settings.difficulty });
+  }
+  // the other cockpit, cut in over the flight (StoryFlightOp): the flight holds still under it, then goes on
+  insertOver(b) {
+    if (this.active) return false;
+    const app = this.app, g = app.game;
+    Object.assign(this, { active: true, mode: 'insert', film: null, inserted: b, bt: 0 });
+    g.cinema = true; app.input.clear(); this.screens.open(); this.screens.film(); this.screens.shot(); this.screens.insert('watch');
+    return true;
+  }
+  _endInsert() {
+    const app = this.app; this.active = false; this.mode = null; this.inserted = null;
+    this.screens.clear(); this.screens.close(); app.game.cinema = false; app.input.clear();
   }
   _shot(name) {
     const s = StoryCutscene.SHOTS[name] || StoryCutscene.SHOTS.chase; this.shotName = name;
@@ -30678,8 +30931,10 @@ class StoryCutscene {
   // each frame while the film runs (App.tick): true, the frame is drawn here
   tick(dt) {
     if (!this.active) return false;
-    const app = this.app, g = app.game, b = this.beat;
+    const app = this.app, g = app.game;
     this.screens.tick(dt); this.score.update();
+    if (this.mode === 'insert') { this.bt += dt; this._insert(); if (this.bt >= this.inserted.dur) this._endInsert(); return true; }   // (the canvas keeps the flight's last frame under it)
+    if (this.mode === 'ask') return true;   // (the card covers the screen)
     if (!this.waiting) { this.bt += dt; this._run(); if (!this.active) return true; }
     if (this.rwrOn && (this.rwr -= dt) <= 0) { this.rwr = 0.2; app.audio.blip(1500, 0.07); }   // the launch warning's tone (combat/rwr.js)
     const s = StoryCutscene.SHOTS[this.shotName] || StoryCutscene.SHOTS.chase, shot = !!this.beat?.shot;
@@ -30732,17 +30987,24 @@ class StoryCutscene {
   }
   key(e) {
     if (!this.active || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
-    if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); this.skip(); }
+    if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); if (this.mode === 'insert') this._endInsert(); else if (this.mode === 'ask') this.back(); else this.skip(); }
     else if (this.waiting && ['KeyE', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); e.stopPropagation(); this.eject(); }
   }
-  skip() { this.finish(); }
-  // the chapter is seen and done (a film cannot fail), the story moves on, and the player is back at the chapters
+  // on to the flight if it is still ahead, else to the end
+  skip() {
+    if (this.mode === 'insert') { this._endInsert(); return; }
+    if (this.mode !== 'film') return;
+    const ahead = this.film.flight && !this.flown && this.film.beats.some((b, k) => k >= this.i && (b.play || b.insert));
+    if (ahead) this._fly(); else this.finish();
+  }
+  // the chapter is seen and done (a film cannot fail; its flight was flown), the story moves on, and the player is back
+  // at the chapters
   finish() {
     if (!this.active) return;
     const app = this.app, c = this.chapter, s = app.save.data.story;
     this.reached = this.i >= this.film.beats.length;
     if (c && s) {
-      s.seen[c.id] = true; s.completed[c.id] = true;
+      s.seen[c.id] = true; s.completed[c.id] = true; if (this.flown) s.fought[c.id] = true;
       const nx = StoryProgress.next(c.id); if (nx && s.currentChapter === c.id) s.currentChapter = nx.id;
       app.save.save();
     }
@@ -30750,8 +31012,9 @@ class StoryCutscene {
   }
   end() {
     if (!this.active) return;
+    if (this.mode === 'insert') { this._endInsert(); return; }
     const app = this.app, g = app.game;
-    this.active = false; this.waiting = false; this.rwrOn = false;
+    this.active = false; this.mode = null; this.waiting = false; this.rwrOn = false;
     g.rig.shot = null; g.rig.i = 1; g.rig.blend = 1; g.jet.health = this.health; this.damaged = false;
     this.screens.clear(); this.screens.close(); this.score.play(null);
     app.input.clear(); app.bus.emit(EV.INTRO, { phase: 'lobby' });
@@ -30946,7 +31209,7 @@ class App {
     g.ejection.reset();g.combat.reset();g.director.reset();g.sites.reset();g.structures.reset();g.craters.reset();g.border?.reset();g.readyForce?.reset();g.qra?.reset();g.cap?.reset();g.raids?.reset();g.homeAlarm?.reset();g.ecs?.clear();g.kalert?.reset();g.iads?.reset();g.seoulDefence?.reset();g.siteDamage?.reset();g.rwr?.reset();g.flash=g.shake=g.gStress=0;g.shocks=[];g.waves.reset();g.keyStick=null;
     this.session=g.session=new MissionSession(this,options);
     // the western front: free flight's battle is laid out from the saved battlefield; an operation starts its own in setup
-    if(options.mode==='free'||this.session.def?.op)g.battlefield.newSortie();   // a sortie: the front settles, Melbourne repairs
+    if(options.mode==='free'||(this.session.def?.op&&this.session.def.theatre!=='story'))g.battlefield.newSortie();   // a sortie: the front settles, Melbourne repairs (a story chapter's flight leaves the saved battlefield alone)
     g.ground.reset(this.session);this.session.setup();
     g.rig.i=1;g.rig.blend=1;g.rig.snap=null;g.rig.modes[1].rel=null;
     g.controls.keyboardSteering=this.save.settings.device==='keyboard';if(g.controls.keyboardSteering)g.auto=false;
