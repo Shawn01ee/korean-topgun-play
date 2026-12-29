@@ -5855,8 +5855,9 @@ const CFG = {
   view:   { blendTime: 1.0 },
   input:  { clickMs: 200, deadzone: 0.05 },
   perf:   { slow: 1 / 50, fast: 1 / 58, maxLevel: 3, window: 1.0, recover: 8 },   // keep 50-60 fps: drop resolution below 50, restore after 8 s at 58+
-  // story campaign (Prologue + 12 chapters + Epilogue): off until the harness ships; the legacy nine-op screen stays wired
-  story:  { enabled: false },
+  // story campaign (Prologue + 12 chapters + Epilogue): off until the harness ships; the legacy nine-op screen stays wired.
+  // ?story=1 in the address adds a preview button to the main menu's war card, for trying the chapters built so far.
+  story:  { enabled: false, preview: /(?:^|[?&])story=1(?:&|$)/.test(globalThis.location?.search || '') },
 };
 // SUN is the live light direction; Environment.apply() rewrites it in place when the time of day changes.
 const sunDir = (azDeg, elDeg) => { const az = azDeg * DEG, el = elDeg * DEG; return [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)]; };
@@ -8043,7 +8044,8 @@ I18N.add('ko', {
   'PROLOGUE': '프롤로그', 'The day the war began, and the first sortie.': '전쟁이 시작된 날, 그리고 첫 출격.',
 });
 // =====================================================================
-// 한국어 — the story campaign chrome (story/story_screens.js): the screen title, the acts, the brief, the stub state.
+// 한국어 — the story campaign chrome (story/story_screens.js, the briefing and debrief lines for a chapter): the screen
+// title, the acts, the brief, a chapter's state, the preview button.
 // Chapter titles stay in English until the Story Bible's screenplay pass lands (G5–G7); this file only localises the
 // UI frame that is live today.
 // =====================================================================
@@ -8060,6 +8062,13 @@ I18N.add('ko', {
   'Stub': '뼈대',
   'Draft': '초안',
   'Ready': '준비됨',
+  'Complete': '완료',
+  'Flown': '출격함',
+  'CHAPTERS': '챕터 목록',
+  'STORY CAMPAIGN · PREVIEW': '스토리 미리보기',
+  "Stand-in sortie: {mission}. The chapter's own mission is still being written.": '임시 출격: {mission}. 이 챕터의 실제 임무는 아직 쓰는 중입니다.',
+  'The next chapter is open.': '다음 챕터가 열렸습니다.',
+  'The next chapter is still being written.': '다음 챕터는 아직 쓰는 중입니다.',
 });
 // =====================================================================
 // WORLD — generation pipeline (Web Workers with a main-thread fallback) and gameplay queries
@@ -16014,7 +16023,7 @@ class MissionSession {
     const stats=save.data.campaign.stats;stats.flights++;stats.kills+=b.kills;stats.time+=this.elapsed;
     if(this.campaign)save.data.campaign.fought[this.campaign]=true;   // flown: the next operation opens even after a failure
     if(success&&this.campaign){save.data.campaign.completed[this.campaign]=true;save.data.campaign.scores[this.campaign]=Math.max(score,save.data.campaign.scores[this.campaign]||0);save.unlock(this.campaign);}
-    if(this.chapter){const cid=typeof this.chapter==='string'?this.chapter:this.chapter.id;save.data.story.fought[cid]=true;if(success){save.data.story.completed[cid]=true;save.data.story.scores[cid]=Math.max(score,save.data.story.scores[cid]||0);}}   // the story campaign's parallel record (CFG.story): writes only when a chapter id was passed in
+    if(this.chapter){const cid=typeof this.chapter==='string'?this.chapter:this.chapter.id;save.data.story.fought[cid]=true;if(success){save.data.story.completed[cid]=true;save.data.story.scores[cid]=Math.max(score,save.data.story.scores[cid]||0);}const nx=StoryProgress.next(cid);if(nx&&save.data.story.currentChapter===cid)save.data.story.currentChapter=nx.id;}   // the story campaign's parallel record (CFG.story): writes only when a chapter id was passed in
     save.save();g.state='debrief';this.app.input.clear();this.app.menu.show('debrief',this);
   }
   // the operation's listeners are removed once (on finishing, quitting or relaunching)
@@ -22567,8 +22576,11 @@ const CAMPAIGN_WAR = [
 //   { id, order, act, title, subtitle, setting, status,            // 'stub' | 'draft' | 'ready'
 //     charsPresent, missionRef, prerequisites, flags,
 //     cutsceneHooks, endingBranchContributions, portraitSlot }
+// The Prologue is a draft: it flies the Airbase Defence sortie (a wingman beside you, three aggressors, from the
+// runway) only so the whole path can be tried, campaign screen to briefing to debrief. That mission is a stand-in, not
+// the Prologue: its place, sortie, aircraft and scenes are OPEN in the bible and are chosen at G1.
 const CAMPAIGN_STORY = [
-  { id: 'ch00_prologue', order: 0,  act: 0, title: 'FRIENDLY VOICES',      status: 'stub' },
+  { id: 'ch00_prologue', order: 0,  act: 0, title: 'FRIENDLY VOICES',      status: 'draft', missionRef: { reuse: 'defence', standIn: true } },
   { id: 'ch01',          order: 1,  act: 1, title: 'BEFORE THE SKY FELL',  status: 'stub' },
   { id: 'ch02',          order: 2,  act: 1, title: 'NO PLACE LIKE HOME',   status: 'stub' },
   { id: 'ch03',          order: 3,  act: 1, title: 'SCRAMBLE',             status: 'stub' },
@@ -22583,18 +22595,29 @@ const CAMPAIGN_STORY = [
   { id: 'ch12',          order: 12, act: 3, title: 'THE LAST SORTIE',      status: 'stub' },
   { id: 'ch13_epilogue', order: 13, act: 4, title: 'AFTER THE WAR',        status: 'stub' },
 ];
+// A chapter opens when it has a sortie and the one before it has been flown (a failed sortie still moves the story on,
+// as in the war); the Prologue is open from the start.
+const StoryProgress = {
+  open(story, c) { const i = CAMPAIGN_STORY.indexOf(c), prev = CAMPAIGN_STORY[i - 1]; return !!c?.missionRef?.reuse && (i === 0 || !!(story.fought[prev.id] || story.completed[prev.id])); },
+  next(id) { const i = CAMPAIGN_STORY.findIndex(c => c.id === id); return i >= 0 ? CAMPAIGN_STORY[i + 1] || null : null; },
+};
 const STORY_ACT_TITLES = ['PROLOGUE', 'ACT I · THE THRILL OF FLIGHT', 'ACT II · THE COST OF WAR', 'ACT III · THE WEIGHT OF A CHOICE', 'EPILOGUE'];
 // =====================================================================
 // STORY SCREENS — the campaign-story landing, where Prologue + 12 chapters + Epilogue live when the flag opens
 // =====================================================================
 // This file only registers the screens. With CFG.story.enabled off nothing links to them from the main menu, so a
-// developer reaches them through __afsim.menu.show('campaign-story'). Tiles are placeholders until G5 fills in the
-// chapter records. The screen reuses the same panel/mbtn/mh classes as the war card and the briefing: no new CSS.
+// developer reaches them through __afsim.menu.show('campaign-story'), or the main menu's preview button with ?story=1.
+// A chapter with a sortie (StoryProgress.open) is a button to its briefing; the rest stay shut until G5 fills them in.
+// The screen reuses the same panel/mbtn/mh classes as the war card and the briefing: no new CSS.
 function registerStoryScreens(menu, app) {
   const back = () => app.quitToMenu();
-  const button = (label, fn, note = '') => h('button', { type: 'button', class: 'mbtn', onclick: fn }, label, note ? h('span', { class: 'note' }, note) : null);
+  const button = (label, fn, note = '', disabled = false) => h('button', { type: 'button', class: 'mbtn', onclick: fn, disabled }, label, note ? h('span', { class: 'note' }, note) : null);
   const screen = (title, ...kids) => h('div', { class: 'scr' }, h('h1', { class: 'mtitle', style: 'font-size:clamp(24px,4vw,46px)' }, title), ...kids);
-  const chapterStatus = c => c.status === 'ready' ? tr('Ready') : c.status === 'draft' ? tr('Draft') : tr('Stub');
+  const story = () => app.save.data.story;
+  // a tile says how far the chapter has come in this save, else how far its writing has come
+  const chapterStatus = c => story().completed[c.id] ? tr('Complete') : story().fought[c.id] ? tr('Flown') : c.status === 'ready' ? tr('Ready') : c.status === 'draft' ? tr('Draft') : tr('Stub');
+  // an open chapter goes to the ordinary briefing, which flies it with its chapter id (modes.js)
+  const fly = c => { const m = MISSIONS.find(x => x.id === c.missionRef.reuse); if (m) menu.show('briefing', m, c); };
   // chapters grouped by act, so a reader sees the three-act shape of the war before any content ships
   const byAct = () => { const g = new Map(); for (const c of CAMPAIGN_STORY) { if (!g.has(c.act)) g.set(c.act, []); g.get(c.act).push(c); } return g; };
   menu.register('campaign-story', () => {
@@ -22604,7 +22627,7 @@ function registerStoryScreens(menu, app) {
       h('p', { class: 'msub' }, tr('{n} CHAPTERS · SCAFFOLD', { n })),
       h('div', { class: 'mission-list scroll' }, [...groups.entries()].flatMap(([act, chapters]) => [
         h('h2', { class: 'mh' }, tr(STORY_ACT_TITLES[act] || `ACT ${act}`)),
-        ...chapters.map(c => button(`${c.order === 0 ? 'P' : c.order === 13 ? 'E' : c.order}. ${tr(c.title)}`, () => {}, chapterStatus(c))),
+        ...chapters.map(c => { const open = StoryProgress.open(story(), c); return button(`${c.order === 0 ? 'P' : c.order === 13 ? 'E' : c.order}. ${tr(c.title)}`, open ? () => fly(c) : null, chapterStatus(c), !open); }),
       ])),
       h('div', { class: 'menu-footer' }, button(tr('BACK'), back)));
   });
@@ -29135,7 +29158,8 @@ function registerCoreScreens(menu, app) {
         :[h('h2',{class:'mh'},tr('All nine operations flown')),h('p',{class:'hint'},tr('Fly any of them again from the list.'))],
       h('div',{class:'war-actions'},
         next?h('button',{type:'button',class:'mbtn primary',onclick:()=>menu.show('briefing',nextMission,next)},done?tr('CONTINUE THE WAR'):tr('START THE WAR')):null,
-        h('button',{type:'button',class:'mbtn',onclick:()=>menu.show('campaign')},tr('ALL NINE OPERATIONS'))));
+        h('button',{type:'button',class:'mbtn',onclick:()=>menu.show('campaign')},tr('ALL NINE OPERATIONS')),
+        CFG.story.preview?h('button',{type:'button',class:'mbtn story-preview',onclick:()=>menu.show('campaign-story')},tr('STORY CAMPAIGN · PREVIEW')):null));
     const langs=h('div',{class:'lang-switch',role:'group','aria-label':'Language / 언어'},Object.entries(LANGUAGES).map(([id,L])=>h('button',{type:'button',class:'chip'+(I18N.lang===id?' on':''),'aria-pressed':String(I18N.lang===id),lang:id,onclick:()=>app.setLanguage(id)},L.short)));
     const selection=app.save.data.selected;
     const plate=h('div',{class:'plane-plate','aria-live':'polite'});
@@ -29425,9 +29449,10 @@ function registerModeScreens(menu,app) {
     return m.theatre==='melbourne'?tr('Melbourne: {mel}{sites}. Below 60% Nillumbik can put up only one pair of fighters, below 25% none. The result of this operation moves these.',{mel:melState(d),sites:warSites()})
       :tr('Front at {front} (territory {terr}%). Friendly ground forces {fr}%, OPFOR {en}%, Seohan {base}%, alert aircraft {ac}/4, supplies {sup}%. The result of this operation moves these.',{front:B.frontName,terr:B.territory,fr:d.friendly,en:d.enemy,base:d.airbase,ac:d.aircraft,sup:d.supplies});};
   menu.register('briefing',(m,c)=>{
-    const o=m.orders,K=id=>app.input.label(id);
-    return screen(tr(c?.name||m.title),steps(0),h('div',{class:'panel scroll',style:'max-width:850px'},
+    const o=m.orders,K=id=>app.input.label(id),story=CAMPAIGN_STORY.includes(c);   // a story chapter flies with its chapter id, never a campaign id
+    return screen(tr(c?.name||c?.title||m.title),steps(0),h('div',{class:'panel scroll',style:'max-width:850px'},
       h('p',{class:'mlabel'},tr(m.area)),
+      story&&c.missionRef?.standIn?h('p',{class:'hint'},tr('Stand-in sortie: {mission}. The chapter\'s own mission is still being written.',{mission:tr(m.title)})):null,
       o?[h('h2',{class:'mh'},tr('YOUR JOB')),h('ul',{class:'obj'},o.objectives.map(t=>h('li',{},tr(t)))),
         kv([[tr('Success'),tr(o.success)],[tr('Failure'),tr(o.failure)],[tr('Time'),tr('{n} minutes',{n:minutes(m)})],[tr('Aircraft'),aircraftFor(m)]]),
         h('h2',{class:'mh'},tr('SITUATION')),h('p',{class:'brief'},tr(m.brief)),
@@ -29440,7 +29465,7 @@ function registerModeScreens(menu,app) {
         kv([[tr('Time'),tr('{n} minutes',{n:minutes(m)})],[tr('Aircraft'),aircraftFor(m)]])],
       h('p',{class:'hint'},tr('{engine} starts the engine · {up} / {down} throttle · pointer above centre or {climb} to lift off · {gear} gear · {approach} landing guide · {brakes} brakes',{engine:K('engine'),up:K('throttleUp'),down:K('throttleDown'),climb:K('climb'),gear:K('gear'),approach:K('approach'),brakes:K('brakes')}))),
       h('div',{class:'menu-footer'},button(tr('BACK'),()=>menu.show(c?(CAMPAIGN_WAR.includes(c)?'campaign':CAMPAIGN_STORY.includes(c)?'campaign-story':'course'):'missions')),
-        button(tr('SELECT AIRCRAFT'),()=>select({mode:'mission',mission:m.id,campaign:c?.id,extra:c?.extra||0,title:tr(c?.name||m.title),start:m.start,difficulty:app.save.settings.difficulty},()=>briefing(m,c),1),'',false,true)));
+        button(tr('SELECT AIRCRAFT'),()=>select({mode:'mission',mission:m.id,...(story?{chapter:c.id}:{campaign:c?.id,extra:c?.extra||0}),title:tr(c?.name||c?.title||m.title),start:m.start,difficulty:app.save.settings.difficulty},()=>briefing(m,c),1),'',false,true)));
   });
 
   // ---- the debrief: the result, what happened, what it changed, and where to go next
@@ -29456,8 +29481,9 @@ function registerModeScreens(menu,app) {
       r.debrief?.length?h('ul',{class:'obj'},r.debrief.map(t=>h('li',{},I18N.show(t)))):null,
       r.battlefield?[h('h2',{class:'mh'},tr('BATTLEFIELD')),h('ul',{class:'obj'},(r.battlefield.length?r.battlefield:[tr('No change on the front')]).map(t=>h('li',{},I18N.show(t))))]:null,
       session.campaign&&r.success&&!war?h('p',{class:'brief'},next?tr('New livery unlocked. The next sortie is open.'):tr('Basic course complete. Heritage livery unlocked.')):null,
-      war&&next?h('p',{class:'brief'},r.success?tr('The next operation is open.'):tr('The war has turned against you, but the campaign goes on: the next operation is open.')):null),
-      h('div',{class:'menu-footer'},button(tr('MAIN MENU'),back),session.def?.theatre==='war'?button(tr('WAR ROOM'),()=>menu.show('warroom'),'',false,true):button(tr('RETRY SORTIE'),session.restart,'',false,!go),go?button(tr('NEXT OPERATION'),()=>story?app.launch({mode:'mission',mission:next.missionRef.reuse,chapter:next.id,title:tr(next.title),start:MISSIONS.find(m=>m.id===next.missionRef.reuse)?.start||'airborne',difficulty:app.save.settings.difficulty}):briefing(MISSIONS.find(m=>m.id===next.mission),next),'',false,true):null));
+      war&&next?h('p',{class:'brief'},r.success?tr('The next operation is open.'):tr('The war has turned against you, but the campaign goes on: the next operation is open.')):null,
+      story&&next?h('p',{class:'brief'},next.missionRef?.reuse?tr('The next chapter is open.'):tr('The next chapter is still being written.')):null),
+      h('div',{class:'menu-footer'},button(tr('MAIN MENU'),back),story?button(tr('CHAPTERS'),()=>{back();menu.show('campaign-story');}):null,session.def?.theatre==='war'?button(tr('WAR ROOM'),()=>menu.show('warroom'),'',false,true):button(tr('RETRY SORTIE'),session.restart,'',false,!go),go?button(tr('NEXT OPERATION'),()=>story?app.launch({mode:'mission',mission:next.missionRef.reuse,chapter:next.id,title:tr(next.title),start:MISSIONS.find(m=>m.id===next.missionRef.reuse)?.start||'airborne',difficulty:app.save.settings.difficulty}):briefing(MISSIONS.find(m=>m.id===next.mission),next),'',false,true):null));
   });
   menu.register('preview',(id,returnArgs)=>h('div',{class:'scr preview-screen'},
     h('header',{class:'preview-label'},
