@@ -574,16 +574,36 @@
   .story-room .phone .feed { flex:1; display:flex; flex-direction:column; justify-content:flex-end; gap:.45em; padding:.7em; overflow:hidden; }
   .story-room .msg { align-self:flex-start; max-width:80%; flex-shrink:0; animation:story-msg .25s ease-out both; }
   .story-room .msg small { display:block; font-size:.72em; color:#8fa6c8; margin:0 0 .15em .3em; }
-  .story-room .msg p { margin:0; padding:.4em .7em; background:#222b3d; color:#f0e6da; border-radius:10px 10px 10px 2px; line-height:1.35; }
+  .story-room .msg p { margin:0; padding:.4em .7em; background:#222b3d; color:#f0e6da; border-radius:10px 10px 10px 2px; line-height:1.35; word-break:keep-all; }
   .story-room .msg.mine { align-self:flex-end; }
   .story-room .msg.mine p { background:#ffb357; color:#1b1308; border-radius:10px 10px 2px 10px; }
-  .story-room .msg .photo { display:block; width:9em; height:6em; image-rendering:pixelated; border-radius:4px; }
+  .story-room .msg .photo { display:block; position:static; width:9em; height:6em; image-rendering:pixelated; border-radius:4px; }
   .story-room .msg.typing p { display:flex; gap:.25em; padding:.55em .7em; }
   .story-room .msg.typing i { width:.42em; height:.42em; border-radius:50%; background:#8fa6c8; animation:story-dot 1s infinite; }
   .story-room .msg.typing i:nth-child(2) { animation-delay:.15s; } .story-room .msg.typing i:nth-child(3) { animation-delay:.3s; }
   @keyframes story-msg { from { opacity:0; transform:translateY(6px); } }
   @keyframes story-dot { 50% { opacity:.25; } }
   .intro-sub .call.gold { color:#ffd27a; } .intro-sub .call.blue { color:#9fc4ff; }
+  .story-room .photo-full { position:absolute; left:50%; top:50%; width:64%; aspect-ratio:3/2; transform:translate(-50%,-50%); image-rendering:pixelated; border:1.6cqh solid #e4dcc8; box-shadow:0 0 0 100vmax rgba(5,7,12,.72); animation:story-msg .2s ease-out; }
+  /* Hoyoung's file (story/casefile.js): a typed sheet, the blacked-out words, the flight record */
+  .story-file .paper { position:absolute; left:10.6%; top:5.4%; right:9%; color:#1d2433; font-family:'JetBrains Mono',monospace; }
+  .story-file .paper p { margin:0; }
+  .story-file .head { font-size:3.1cqh; font-weight:700; min-height:1.5em; padding-bottom:.5cqh; border-bottom:2px solid #1d2433; }
+  .story-file .lines { padding-top:1.6cqh; }
+  .story-file .lines p { font-size:2.95cqh; line-height:2.15; white-space:nowrap; display:flex; align-items:center; }
+  .story-file .lines span { white-space:pre; }
+  .story-file .bar { position:relative; display:inline-block; width:4.6em; height:1.45em; line-height:1.45; padding-left:.15em; font-weight:700; color:#a3201c; }
+  .story-file .bar::after { content:''; position:absolute; inset:0; background:#0d0f16; transform-origin:right; transition:transform .5s steps(8); }
+  .story-file .bar.open::after { transform:scaleX(0); }
+  .story-file .plot, .story-file .nodata { position:absolute; margin:0; font-size:2.3cqh; font-family:'JetBrains Mono',monospace; color:#5d5543; }
+  .story-file .plot { left:10.8%; top:58.4%; }
+  .story-file .nodata { left:43.8%; top:88.6%; transform:translateX(-50%); color:#a3201c; font-weight:700; opacity:0; }
+  .story-file .nodata.on { opacity:1; }
+  .story-file.first .plot { top:22%; font-size:2.8cqh; }
+  .story-file.first .nodata { top:81.4%; font-size:3cqh; }
+  /* the photo in the Prologue's cockpit, in flight: beside the right-hand display, as the panel is drawn */
+  #story-flight .story-photo { display:none; position:absolute; left:auto; top:auto; right:10px; bottom:64px; width:86px; height:auto; image-rendering:pixelated; border:4px solid #cfc6b2; transform:rotate(3deg); filter:brightness(.72); }
+  #story-flight .story-photo.on { display:block; }
   /* CH01's simulator (story/ch01_sim.js): the word in the corner, the result */
   #story-sim { position:absolute; inset:0; z-index:8; pointer-events:none; }
   #story-sim .sim { position:absolute; top:12px; left:50%; transform:translateX(-50%); margin:0; display:flex; align-items:center; gap:8px; font:700 13px 'Silkscreen',monospace; letter-spacing:.24em; color:#ffbf82; text-shadow:0 1px 0 #05070c; }
@@ -8235,6 +8255,17 @@ I18N.add('ko', {
   'CHAPTER 01': '1장',
   'NEXT · CHAPTER 02 · NO PLACE LIKE HOME': '다음 · 2장 · NO PLACE LIKE HOME',
   'SIM LOG · ALTITUDE (m)': '시뮬레이터 기록 · 고도 (m)',
+  // Hoyoung's file (story/casefile.js)
+  'TIGER SHOT DOWN · RECORDS GATHERED BY HOYOUNG': 'TIGER 피격 · 호영이 모은 기록',
+  'TIGER · FLIGHT RECORD · ALTITUDE (m)': 'TIGER · 비행 기록 · 고도 (m)',
+  'NO DATA · 3 s': '기록 없음 · 3초',
+  'TIGER, own radar: no contact.': 'TIGER 레이더: 아무것도 안 잡힘.',
+  'ORCA: unknown signal. Seen, lost, seen, lost.': 'ORCA: 정체불명 신호. 떴다 사라지고, 또 떴다 사라짐.',
+  'FALCON: broke off north. Eleven wounded aboard the helicopter.': 'FALCON: 북쪽으로 이탈. 헬기에 부상자 열한 명.',
+  'Voice on guard before the missile: ': '미사일 직전 비상 주파수의 목소리: ',
+  'Flight record: 3 s missing. Cause: ': '비행 기록: 3초가 빔. 원인: ',
+  'Fired by: ': '쏜 사람: ',
+  'Did the pilot who fired know who it was: ': '쏜 사람은 상대가 누군지 알았나: ',
   '3 s missing · −400 m': '3초 빔 · −400 m',
   'YOU · CAMERA OFF': '나 · 카메라 꺼짐',
   'A flight simulator · over Melbourne': '비행 시뮬레이터 · 멜버른 상공',
@@ -22867,6 +22898,8 @@ function registerStoryScreens(menu, app) {
 //   { room: name, say: [entry…] }                        a room, drawn (story/board.js); say's lines are said in it
 //                                                        face to face, or on a call; a 'chat' room shows them as
 //                                                        messages on a phone ({ photo }, { typing } among them)
+//   { file: page, dur }                                  a page of Hoyoung's file (story/casefile.js): 'record', or the
+//                                                        chapter's film
 //   { insert: 'mfd', dur, place }                        the other cockpit's display
 // An entry is
 //   [who, text, { en, ko, as, cut }]   a transmission: text the approved original, as written; en the English line the
@@ -22908,6 +22941,8 @@ const STORY_FILMS = {
       { card: true, scene: 0, cue: 'dread', dur: 10, text: ['2034', 'An economic dispute and a crisis over evacuating citizens', 'took the Republic of Korea and Australia to war.'], at: [0.6, 2.4, 5] },
       { card: true, scene: 0, cue: 'dread', dur: 9.5, text: ['Korean troops have crossed the sea', 'and landed on the coast south of Melbourne.', 'Their wounded go out by helicopter to the fleet offshore.'], at: [0.4, 2.8, 5.4] },
       { brief: 'prologue', scene: 0, cue: 'watch', dur: 17 },
+      // before the launch: the old photo in his cockpit, close, nobody named (it comes back on CH01's phone)
+      { room: 'cockpit', scene: 0, cue: 'dread', dur: 5.6 },
       // lined up, the pilot's eye down the runway: the score drops to the drone, the engine spools; then the burner lights
       // and the beat drops with it, from the top of a bar, on the cut
       { shot: 'nose', takeoff: 'hold', scene: 0, cue: 'dread', dur: 4.5, place: 'SEOHAN AIR BASE · FIRST LIGHT' },
@@ -23006,6 +23041,10 @@ const STORY_FILMS = {
         { who: 'hoyoung', line: '형 빼요! 빼!', en: 'Shawn, break! Break!' }] },
       { card: true, scene: 8, dur: 1.6, text: [] },   // a breath of nothing
       { card: true, scene: 8, cue: 'war', dur: 6.5, big: 'FRIENDLY VOICES', text: ['PROLOGUE'], at: [1.4] },   // the title on the score's one great hit
+      // after the title, the file's first page: TIGER's record, the player's own last seconds, running at the speed they
+      // happened; it stops for three of them, and so does the sound; then the warning, the hit, black
+      { file: 'record', scene: 8, dur: 16.4 },
+      { card: true, scene: 8, dur: 1, text: [] },
       { card: true, scene: 8, cue: 'theme', dur: 5, text: ['NEXT · CHAPTER 01 · BEFORE THE SKY FELL'], at: [0.6] },
     ],
   },
@@ -23019,6 +23058,8 @@ const STORY_FILMS = {
     at: [-41500, 900, 9000], heading: 40,          // over Melbourne (scene 5's street is under it; the aircraft is out of the shot)
     flight: { mission: 'story-ch01', aircraft: 'f16', at: [-42000, 3000, 13500], heading: 0 },
     beats: [
+      // the file as it stands: one bar comes off, a name, and on it the cut to the tone in the dark
+      { file: 'ch01', scene: 0, cue: 'dread', dur: 8.2 },
       // the cold open: in the dark, a missile warning's tone — cut off: it was a game (the simulator's, scene 1)
       { card: true, scene: 0, cold: true, dur: 3.4, text: [], say: [{ pause: 0.5 }, { fx: 'rwr' }, { pause: 2.3 }, { fx: 'quiet' }] },
       // scene 0
@@ -23086,7 +23127,7 @@ const STORY_FILMS = {
         ['jun', '지금도', { en: 'still is' }],
         ['shawn', 'ㅋㅋ 씨발', { en: 'lmao fuck' }],
         ['jay', '숀. 졸업하면 한국 가냐', { en: 'shawn. going back to korea after you graduate?', changed: '숀. 멜버른 어때' }],
-        ['shawn', '아니. 나 여기 계속 있을 거야', { en: "nah. i'm staying here", changed: '좋아. 나 여기 계속 있을 거야' }],
+        ['shawn', '계속 있고 싶어 근데 잘 모르겠다', { en: "i wanna stay. idk though", changed: '좋아. 나 여기 계속 있을 거야' }],   // (the creator's own line, 2026-12-30)
         { typing: 'jay', dur: 2.8 },
         { pause: 1.4 },
         ['jay', '…그래', { en: '...ok' }],
@@ -23131,6 +23172,7 @@ const STORY_FILMS = {
 class StoryFlightScreen {
   constructor(op) {
     this.root = h('div', { id: 'story-flight' },
+      this.photoEl = StoryPhoto.canvas('story-photo'),   // the old photo of the three, tucked beside the right-hand display
       this.warnEl = h('div', { class: 'story-warn' }),
       h('div', { class: 'story-eject' },
         h('button', { type: 'button', class: 'eject', onclick: () => op.pull() }, 'EJECT'),
@@ -23139,6 +23181,12 @@ class StoryFlightScreen {
   }
   warn(text) { this.warnEl.append(h('p', {}, text)); }   // the cockpit's own legends, in English
   eject(on) { this.root.classList.toggle('eject', on); }
+  // the photo, in the cockpit's view looking ahead: in the panel's corner right of the displays, at the panel's own scale
+  // (W: the view's width in the panel's pixels; the displays end 266 of them right of its middle); left out where there is no room
+  photo(on, W) {
+    on = on && W / 2 - 266 >= 50; if (on === this.shown && W === this.shownW) return;
+    this.shown = on; this.shownW = W; this.photoEl.classList.toggle('on', on); this.photoEl.style.width = `${Math.round(43 * innerWidth / W)}px`;
+  }
   close() { this.root.remove(); }
 }
 
@@ -23170,6 +23218,9 @@ class StoryFlightSystem extends GameSystem {
     const op = this.op, j = g.jet;
     if (g.state !== 'play' || g.session?.op !== op || g.ejection.active) return;
     j.health = Math.max(j.health, op.hit ? StoryFlightSystem.AFTER : StoryFlightSystem.FLOOR);
+    // TIGER's record: the altitude, kept to the hit (story/casefile.js), and the photo in its place while he looks ahead
+    if (!op.hit && (op.recT += dt) >= StoryRecord.DT) { op.recT -= StoryRecord.DT; op.alt.push(j.p[1]); }
+    op.screen.photo(g.rig.amount('cockpit') > 0.6 && g.cockpitCam.away < 0.08, g.W);
     const jun = op.jun;
     if (jun?.health > 0) {
       jun.health = Math.max(jun.health, StoryFlightSystem.FLOOR);
@@ -23208,7 +23259,7 @@ class StoryFlightOp extends GroundOperation {
     const F = norm([j.F[0], 0, j.F[2]]), R = [-F[2], 0, F[0]];
     this.jun = Object.assign(g.combat.spawn('friendly', add(madd(madd(j.p, R, 70), F, -110), [0, 10, 0]), 'kf21', 'wing'), { id: 'FALCON', engage: true });
     this.jun.jet.speed = j.speed;
-    Object.assign(this, { bandits: [], splashes: 0, bi: 0, qi: -1, wait: 0, until: null, hit: false, missile: null, pulled: false });
+    Object.assign(this, { bandits: [], splashes: 0, bi: 0, qi: -1, wait: 0, until: null, hit: false, missile: null, pulled: false, alt: [], recT: 0, launchAt: 0 });
     this.stage = new StoryStage(g);
     this.screen = new StoryFlightScreen(this); this.sys = new StoryFlightSystem(this); g.systems.push(this.sys);
     this.onKey = e => this.key(e); document.addEventListener('keydown', this.onKey, true);
@@ -23270,6 +23321,7 @@ class StoryFlightOp extends GroundOperation {
   _launch() {
     const g = this.g, j = g.jet, b = StoryFlightOp.BEARING.missile * DEG, u = [Math.sin(b), 0, -Math.cos(b)];
     this.missile = { p: add(madd(j.p, u, 3800), [0, 250, 0]), t: 0, T: 4.6, u: null };
+    this.launchAt = this.alt.length;
     g.audio.blip(1600, 0.14); g.combat.message('MISSILE WARNING');
   }
   // the proximity fuze beside the aircraft: the blast, the shake, the fire it trails (DamageSmoke)
@@ -23277,6 +23329,7 @@ class StoryFlightOp extends GroundOperation {
     const g = this.g, j = g.jet, F = norm([j.F[0], 0, j.F[2]]), R = [-F[2], 0, F[0]], p = add(madd(madd(j.p, R, 16), F, -4), [0, 3, 0]);
     g.bus.emit(EV.IMPACT, { p, air: true, charge: 10, crater: 0, dist: vlen(sub(p, g.rig.cam?.p || j.p)) });
     g.shake = 1.4; j.health = 18; this.hit = true; this.missile = null;
+    this.app.save.data.story.flags.record = StoryRecord.make(this.alt, this.launchAt); this.app.save.save();
   }
   // the handle: the game's own ejection; the film takes it from there (resortie)
   pull() {
@@ -31195,7 +31248,8 @@ class WarOpening {
 // are text over it, in the player's language (story/cutscene.js runs them in a beat: { brief } and { room }).
 //   StoryMap     the world as the briefing shows it: the two coasts, the median line, the places (STORY_PLACES)
 //   StoryBoard   the Prologue's briefing: the theatre, then a zoom onto the patrol, each mark in its turn
-//   StoryRoom    a room, drawn (the lab, the kitchen, the call, the phone)
+//   StoryRoom    a room, drawn (the lab, the kitchen, the call, the phone; the Prologue's cockpit before the launch)
+//   StoryPhoto   the old photo of the three: tucked in Shawn's cockpit in 2034, sent to the three's chat in 2029
 // =====================================================================
 const StoryMap = {
   // the land, in the world's metres, as it lies in the game (both squares sampled with World.isWater, 500 m apart)
@@ -31297,13 +31351,33 @@ class StoryBoard {
   }
 }
 
+// The old photo of the three: a sandstone building's arches, three standing in front (the tallest the eldest, Jun; Shawn at
+// the left, Jay at the right). The same print in the Prologue's cockpit and on CH01's phone: who they are is told only there.
+const StoryPhoto = {
+  W: 96, H: 64,
+  draw(c) {
+    const R = StoryRoom.R; R(c, 0, 0, 96, 64, '#b8a27a'); R(c, 0, 0, 96, 22, '#c9d6de');
+    for (let i = 0; i < 4; i++) { R(c, 8 + i * 22, 16, 14, 26, '#8a7656'); R(c, 10 + i * 22, 14, 10, 4, '#8a7656'); }
+    R(c, 0, 46, 96, 18, '#9a9078');
+    // three from the waist up, an arm round a shoulder; no faces, as nowhere in the story's rooms
+    for (const [x, y, hair, shirt, side] of [[29, 29, '#2b2420', '#5d6f86', 1], [67, 28, '#241f1e', '#4a4744', -1], [48, 23, '#28211d', '#8c4a3a', 0]]) {
+      R(c, x - 9, y + 14, 19, 64, shirt); R(c, x - 8, y + 13, 17, 1, shirt); R(c, x - 9, y + 16, 1, 48, '#00000055'); R(c, x + 9, y + 16, 1, 48, '#00000055');   // the shoulders, the shirt
+      R(c, x - 1, y + 10, 3, 4, '#a98260'); R(c, x - 3, y + 2, 7, 9, '#c79d78'); R(c, x + 2, y + 3, 2, 8, '#b08763');   // the neck, the face
+      R(c, x - 4, y - 1, 9, 4, hair); R(c, x - 3, y - 2, 7, 1, hair); R(c, x - 4, y + 3, 1, 3, hair); R(c, x + 4, y + 3, 1, 3, hair);   // the hair
+      if (side) { R(c, side > 0 ? x + 8 : x - 17, y + 15, 10, 4, shirt); R(c, side > 0 ? x + 18 : x - 19, y + 15, 3, 4, '#c79d78'); }   // the arm across, the hand
+    }
+    c.globalAlpha = 0.25; R(c, 0, 0, 96, 64, '#f0d8a0'); c.globalAlpha = 1;
+  },
+  canvas(cls = 'photo') { const cv = h('canvas', { width: StoryPhoto.W, height: StoryPhoto.H, class: cls }); StoryPhoto.draw(cv.getContext('2d')); return cv; },
+};
+
 // A room of CH01, drawn: the university's computer lab at two in the morning (two at the simulator, from behind), the share
 // house's kitchen at three (Enzo at the stove, the TV through the door with its ticker), the video call (Shawn's shared log,
 // Hoyoung's camera), the phone at five (the three's group chat). The player is Shawn: the rooms are seen through his eyes,
 // so he is never drawn in them, except from behind at the simulator. No faces: silhouettes, lit by the screens.
 class StoryRoom {
   static W = 320; static H = 180;
-  static DRAW = { lab: 'drawLab', kitchen: 'drawKitchen', call: 'drawCall', chat: 'drawChat' };
+  static DRAW = { lab: 'drawLab', kitchen: 'drawKitchen', call: 'drawCall', chat: 'drawChat', cockpit: 'drawCockpit' };
   static NEWS = 'INTERNATIONAL STUDENT VISA REVIEW ANNOUNCED';   // the TV's ticker, as the draft writes it (in English: the city's news)
   // the phone's names for the two (Story Bible 02 §7: Shawn calls him 준 형)
   static CONTACT = { jun: { ko: '준 형', en: 'Jun' }, jay: { ko: '제이', en: 'Jay' } };
@@ -31332,9 +31406,9 @@ class StoryRoom {
     this._scroll(); this.flow?.app.audio.blip?.(mine ? 1500 : 1900, 0.035);
   }
   photo(who) {
-    if (!this.feed) return; const C = StoryRoom.CONTACT[who], cv = h('canvas', { width: 96, height: 64, class: 'photo' });
-    this._photo(cv.getContext('2d'));
-    this.feed.append(h('div', { class: 'msg' }, h('small', {}, C ? C[StoryLine.ko() ? 'ko' : 'en'] : ''), cv));
+    if (!this.feed) return; const C = StoryRoom.CONTACT[who];
+    this.feed.append(h('div', { class: 'msg' }, h('small', {}, C ? C[StoryLine.ko() ? 'ko' : 'en'] : ''), StoryPhoto.canvas()));
+    this.full?.remove(); this.over.append(this.full = StoryPhoto.canvas('photo-full')); this.fullT = StoryRoom.LOOK;   // opened, looked at, put back: it has been seen before (the Prologue's cockpit)
     this._scroll(); this.flow?.app.audio.blip?.(1900, 0.035);
   }
   typing(who, dur = 2) {
@@ -31342,11 +31416,13 @@ class StoryRoom {
     const C = StoryRoom.CONTACT[who]; this.feed.append(h('div', { class: 'msg typing' }, h('small', {}, C ? C[StoryLine.ko() ? 'ko' : 'en'] : ''), h('p', {}, h('i'), h('i'), h('i'))));
     this._scroll(); this.typingT = dur;
   }
+  static LOOK = 3;   // s the photo stays open over the phone
   _scroll() { this.feed.scrollTop = this.feed.scrollHeight; }
   said(who) { this.talk = who; this.talkT = 0; }
   mark(name) { this.marks[name] = this.t; this.el.classList.add('m-' + name); if (name === 'gap') this.gapEl?.classList.add('on'); }
   tick(dt) {
     this.t += dt; this.talkT += dt;
+    if (this.fullT > 0 && (this.fullT -= dt) <= 0) { this.full?.remove(); this.full = null; }
     if (this.typingT > 0 && (this.typingT -= dt) <= 0) this.typing(null);
     const c = this.ctx; c.imageSmoothingEnabled = false; c.globalAlpha = 1;
     this[StoryRoom.DRAW[this.kind]]?.(c, this.t);
@@ -31434,13 +31510,126 @@ class StoryRoom {
     const R = StoryRoom.R; R(c, 0, 0, 320, 180, '#05070c'); StoryRoom.glow(c, 20, 50, 60, '#2a3b66', 0.5);   // the dark, a window's first grey
     StoryRoom.glow(c, 160, 92, 130, '#9fc4ff', 0.2 + 0.02 * Math.sin(t * 2));   // the phone's light
   }
-  // the old photo of the three: a sandstone building's arches, three standing in front (the tallest the eldest, Jun)
-  _photo(c) {
-    const R = StoryRoom.R; R(c, 0, 0, 96, 64, '#b8a27a'); R(c, 0, 0, 96, 22, '#c9d6de');
-    for (let i = 0; i < 4; i++) { R(c, 8 + i * 22, 16, 14, 26, '#8a7656'); R(c, 10 + i * 22, 14, 10, 4, '#8a7656'); }
-    R(c, 0, 46, 96, 18, '#9a9078');
-    for (const [x, hgt] of [[30, 30], [48, 34], [66, 31]]) StoryRoom.figure(c, x, 52 - hgt + 14, hgt / 40, '#3a3226');
-    c.globalAlpha = 0.25; R(c, 0, 0, 96, 64, '#f0d8a0'); c.globalAlpha = 1;
+  // the Prologue, lined up at first light: the photo tucked into the panel's edge, close. The sun comes round the canopy's
+  // frame and across the print: over the first, over the second; the third stays in the frame's shadow. A gloved hand sets
+  // it straight. Nobody says who they are.
+  drawCockpit(c, t) {
+    const R = StoryRoom.R, ease = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
+    R(c, 0, 0, 320, 180, '#171620'); [['#3b3358', 0, 8], ['#5b4568', 8, 7], ['#8d5c68', 15, 6], ['#c98663', 21, 5]].forEach(([col, y, d]) => R(c, 0, y, 320, d, col));   // the sky over the panel's edge
+    R(c, 0, 26, 320, 4, '#0b0b12'); for (let i = 0; i < 90; i++) R(c, StoryRoom.rnd(i) * 320, 32 + StoryRoom.rnd(i + 200) * 146, 1, 1, '#1f1e2b');
+    R(c, 270, 60, 50, 90, '#0a0a10'); R(c, 273, 63, 47, 84, '#06140c'); for (let k = 0; k < 6; k++) R(c, 277, 72 + k * 12, 14 + 18 * StoryRoom.rnd(k), 1, '#3f9c62');   // a display's edge, lit
+    StoryRoom.glow(c, 285, 105, 70, '#4fd28a', 0.16);
+    this.print ??= StoryPhoto.canvas();
+    const touch = ease((t - 2.5) / 0.6) * (1 - ease((t - 4) / 0.7)), tilt = -0.07 * (1 - ease((t - 3) / 0.5));
+    c.save(); c.translate(142, 104); c.rotate(tilt);
+    R(c, -102, -68, 208, 140, '#08080d'); R(c, -104, -70, 208, 140, '#e4dcc8'); c.drawImage(this.print, -96, -64, 192, 128);
+    c.beginPath(); c.rect(-104, -70, 208, 140); c.clip();   // the light: its edge moves from before the first figure to between the second and the third
+    const x = -110 + 132 * ease((t - 0.4) / 3.4);
+    c.fillStyle = '#0b0a16'; c.globalAlpha = 0.74; c.beginPath(); c.moveTo(x + 16, -72); c.lineTo(120, -72); c.lineTo(120, 74); c.lineTo(x - 10, 74); c.closePath(); c.fill();
+    c.fillStyle = '#ffb46a'; c.globalAlpha = 0.16; c.beginPath(); c.moveTo(-110, -72); c.lineTo(x + 16, -72); c.lineTo(x - 10, 74); c.lineTo(-110, 74); c.closePath(); c.fill();
+    c.restore(); c.globalAlpha = 1;
+    R(c, 128, 26, 26, 12, '#23232d'); R(c, 128, 26, 26, 2, '#3b3b48');   // the clip
+    if (touch > 0) {   // the glove, up from the lower right: the forefinger and the thumb on the print's corner
+      const gx = 330 - 108 * touch, gy = 205 - 52 * touch;
+      for (const [dx, dy, w, hh, col] of [[14, 6, 90, 60, '#2c3327'], [0, 0, 34, 11, '#38412f'], [4, 13, 30, 11, '#323a2b'], [8, 26, 30, 11, '#2c3327'], [-2, 1, 6, 9, '#424c38'], [26, -8, 12, 18, '#38412f'], [66, 0, 6, 70, '#20251c']]) R(c, gx + dx, gy + dy, w, hh, col);
+    }
+  }
+}
+// =====================================================================
+// THE FILE — Hoyoung's investigation of the day TIGER was shot down, a page of it to a chapter (the creator's choice of
+// 2026-12-30): the mystery's thread through the campaign. The Prologue ends on its first page, TIGER's flight record; each
+// chapter after it opens on the page as it stands by then, and a line that was blacked out can come clear there. The lines
+// say only what the player has already seen or heard. A bar's answer is not written here until the chapter that opens it is
+// built (open: that chapter's film), and every name's bar is the same width: a bar gives nothing away.
+//   STORY_FILE    the lines, in order
+//   StoryRecord   TIGER's altitude in the last seconds before the hit, from the player's own Prologue flight (kept in the
+//                 save: story.flags.record), with three seconds of it missing just before the launch warning
+//   StoryFile     a page on the screen (story/cutscene.js: { file })
+// =====================================================================
+const STORY_FILE = [
+  { text: 'TIGER, own radar: no contact.' },
+  { text: 'ORCA: unknown signal. Seen, lost, seen, lost.' },
+  { text: 'FALCON: broke off north. Eleven wounded aboard the helicopter.' },
+  { text: 'Voice on guard before the missile: ', bar: true, open: 'ch01', name: 'ray' },
+  { text: 'Flight record: 3 s missing. Cause: ', bar: true },
+  { text: 'Fired by: ', bar: true },
+  { text: 'Did the pilot who fired know who it was: ', bar: true },
+];
+
+const StoryRecord = {
+  DT: 0.1,       // s between samples
+  BEFORE: 8,     // s kept before the launch warning
+  GAP: [4, 1],   // s before the warning: the record stops, the record goes on
+  // the record of a flight: samples (m) every DT, and which one the warning came at
+  make(alt, launch) { const from = Math.max(0, launch - Math.round(StoryRecord.BEFORE / StoryRecord.DT)); return { alt: alt.slice(from).map(Math.round), launch: launch - from }; },
+  // the player's own, or (the flight skipped, an old save) a level one at the patrol's height
+  get(story) {
+    const r = story?.flags?.record;
+    if (Array.isArray(r?.alt) && r.alt.length > r.launch && r.launch > StoryRecord.GAP[0] / StoryRecord.DT) return r;
+    return { alt: Array.from({ length: 126 }, (_, i) => Math.round(450 + 14 * Math.sin(i * 0.07) + 6 * Math.sin(i * 0.23))), launch: 80 };
+  },
+  missing: (r, i) => { const [a, b] = StoryRecord.GAP.map(s => r.launch - Math.round(s / StoryRecord.DT)); return i >= a && i < b; },
+};
+
+class StoryFile {
+  static W = 320; static H = 180;
+  static PLOT = { x: 34, y: 112, w: 252, h: 46 };            // the record's strip at the foot of a page
+  static WIDE = { x: 34, y: 52, w: 252, h: 92 };             // and the first page, which is the record alone
+  static LEAD = 2.2;   // s before the first page's record starts to run
+  constructor(screens, page, flow) {
+    Object.assign(this, { screens, page, flow, t: 0, sec: -1, tone: 0, opened: false });
+    this.first = page === 'record'; this.rec = StoryRecord.get(flow.app.save.data.story);
+    this.el = h('div', { class: 'story-board story-file' + (this.first ? ' first' : '') }, this.cv = h('canvas', { width: StoryFile.W, height: StoryFile.H }),
+      this.paper = h('div', { class: 'paper' }, this.headEl = h('p', { class: 'head' }), this.linesEl = h('div', { class: 'lines' })),
+      h('p', { class: 'plot' }, tr("TIGER · FLIGHT RECORD · ALTITUDE (m)")), this.gapEl = h('p', { class: 'nodata' }, tr('NO DATA · 3 s')));
+    this.ctx = this.cv.getContext('2d');
+    screens.type(this.headEl, tr('TIGER SHOT DOWN · RECORDS GATHERED BY HOYOUNG'), 0.3);
+    if (this.first) return;
+    // the page as it stands: a line opened in an earlier chapter is already clear, this chapter's bar comes off while it is read
+    const order = id => CAMPAIGN_STORY.findIndex(c => c.film === id), now = order(page);
+    this.bars = [];
+    STORY_FILE.forEach((l, i) => {
+      const words = h('span', {}), row = h('p', {}, words); this.linesEl.append(row); screens.type(words, tr(l.text), 0.9 + i * 0.35);
+      if (!l.bar) return;
+      const at = l.open ? order(l.open) : Infinity, c = STORY_CAST[l.name], name = at <= now && c ? (StoryLine.ko() ? c.ko : c.name) : '';
+      const bar = h('b', { class: 'bar' + (at < now ? ' open' : '') }, name); row.append(bar);
+      if (at === now) this.bars.push(bar);
+    });
+  }
+  static OPEN = 6.2;   // s: when this chapter's bar comes off
+  tick(dt) {
+    this.t += dt; const c = this.ctx, R = StoryRoom.R, a = this.flow.app.audio;
+    R(c, 0, 0, 320, 180, '#0a0d14'); StoryRoom.glow(c, 160, 80, 190, '#c9a876', 0.22);   // a desk, a lamp
+    R(c, 25, 7, 276, 170, '#05070b'); R(c, 22, 4, 276, 170, '#d9d0bb'); R(c, 22, 4, 276, 1, '#efe7d3'); R(c, 22, 173, 276, 1, '#a89f89');   // the sheet
+    for (const y of [40, 88, 136]) { R(c, 26, y, 3, 3, '#0a0d14'); }   // its punched holes
+    if (this.first) {
+      const k = Math.max(0, this.t - StoryFile.LEAD), i = Math.min(Math.floor(k / StoryRecord.DT), this.rec.alt.length); this.head = i;
+      this._plot(c, StoryFile.WIDE, i, true); this._sound(a, i, k, dt);
+      if (i >= this.rec.launch) this.gapEl.classList.add('on');
+    } else {
+      this._plot(c, StoryFile.PLOT, this.rec.alt.length, false); this.gapEl.classList.add('on');
+      if (!this.opened && this.t >= StoryFile.OPEN) { this.opened = true; for (const b of this.bars) b.classList.add('open'); if (this.bars.length) a._burst?.(0.35, 1800, 500, 0.16, 'bandpass'); }
+    }
+  }
+  // the record is heard as it runs: a tick a second, nothing at all in the seconds that are missing, then the warning
+  _sound(a, i, k, dt) {
+    if (i >= this.rec.alt.length) { if (!this.ended && k > 0) { this.ended = true; a._thump?.(70, 26, 1.6, 0.5); } return; }
+    if (k <= 0 || StoryRecord.missing(this.rec, i)) return;
+    if (i >= this.rec.launch) { if ((this.tone -= dt) <= 0) { this.tone = 0.2; a.blip?.(1500, 0.07); } return; }
+    const s = Math.floor(k); if (s !== this.sec) { this.sec = s; a.blip?.(700, 0.03); }
+  }
+  // the altitude up to sample n, drawn as a pen would: nothing where the record is missing
+  _plot(c, P, n, live) {
+    const R = StoryRoom.R, A = this.rec.alt, lo0 = Math.min(...A), hi0 = Math.max(...A), pad = Math.max(0, 240 - (hi0 - lo0)) / 2 + 20, lo = lo0 - pad, hi = hi0 + pad;
+    const X = i => P.x + i / (A.length - 1) * P.w, Y = v => P.y + P.h - (v - lo) / (hi - lo) * P.h;
+    R(c, P.x, P.y, P.w, P.h, '#cdc3ab'); for (let s = 0; s * 10 < A.length; s++) R(c, X(s * 10), P.y, 1, P.h, '#bdb298'); for (let k = 0; k <= 4; k++) R(c, P.x, P.y + P.h * k / 4, P.w, 1, '#bdb298');
+    for (let i = 0; i < Math.min(n, A.length - 1); i++) {
+      if (StoryRecord.missing(this.rec, i)) continue;
+      const y0 = Y(A[i]), y1 = Y(A[i + 1]); R(c, X(i), Math.min(y0, y1), Math.max(1, P.w / A.length + 0.5), Math.max(1, Math.abs(y1 - y0)), '#1d2433');
+    }
+    if (n > this.rec.launch) R(c, X(this.rec.launch), P.y, 1, P.h, '#b02a2a');   // the warning
+    if (n >= A.length) { const x = X(A.length - 1), y = Y(A[A.length - 1]); for (let k = -3; k <= 3; k++) { R(c, x + k, y + k, 1, 1, '#b02a2a'); R(c, x + k, y - k, 1, 1, '#b02a2a'); } }   // the hit
+    else if (live && Math.floor(this.t * 4) % 2) R(c, X(n), P.y, 1, P.h, '#7d745f');   // the reader's cursor: it goes on through the gap
   }
 }
 // =====================================================================
@@ -31715,6 +31904,7 @@ class StoryCutscene {
     if (b.card) { this.score.play(b.cue || null); this.spoke = []; this.screens.beat({ ...b, lines: b.text.map(l => (l.who ? { text: `"${StoryLine.sub(l.line, l)}"` } : l)) }); if (b.wind) this._wind(b.dur); }
     else if (b.insert) { this.score.play(null); this.screens.shot(); this.screens.insert('watch'); this.screens.caption(b.place); }
     else if (b.brief) { this.score.play(b.cue || null); this.screens.shot(); this.screens.board(new StoryBoard(this.screens)); }
+    else if (b.file) { this.score.play(b.cue || null); this.screens.shot(); this.screens.board(new StoryFile(this.screens, b.file, this)); }
     else if (b.room) { this.score.play(b.cue || null); this.screens.shot(); this.screens.board(new StoryRoom(this.screens, b.room, this)); this.screens.caption(b.place); }
     else { this.score.play(b.cue || null); this.screens.shot(); if (b.sky) StorySky.set(this.app, b.sky); if (!this.damaged) this._place(b); if (b.liner) this._liner(b); this._shot(b.shot); this.screens.caption(b.place); }
   }
@@ -32108,7 +32298,7 @@ class App {
       ready: true,
       start: () => this.launch({mode:'free',start:'airborne'}),
       launch: options => this.launch(options),
-      defs: { EV, IntroFlow, FirstSortie, StoryCutscene, STORY_FILMS, STORY_CAST, STORY_PLACES, StorySimOp, StoryRoom, StoryBoard, PrologueFx, WarScore, AudioNoise, WarOpening, EcsWorld, Home, Post, Garrisons, DeploymentSystem, SkyClock, WeatherSchedule, Environment, SaveStore, SKY_STEP, AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, BrevityCalls, PopUpBattery, PopUpThreats, MapDefences, MissileBrigade, ShipDecks, SeaPickets, PicketBattery, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, CAMPAIGN_STORY, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
+      defs: { EV, IntroFlow, FirstSortie, StoryCutscene, STORY_FILMS, STORY_CAST, STORY_PLACES, StorySimOp, StoryRoom, StoryBoard, StoryFile, StoryRecord, STORY_FILE, PrologueFx, WarScore, AudioNoise, WarOpening, EcsWorld, Home, Post, Garrisons, DeploymentSystem, SkyClock, WeatherSchedule, Environment, SaveStore, SKY_STEP, AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, BrevityCalls, PopUpBattery, PopUpThreats, MapDefences, MissileBrigade, ShipDecks, SeaPickets, PicketBattery, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, CAMPAIGN_STORY, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
       i18n: I18N,   // the language: lang, set(), t(), missing (the English text that had no translation)
       app: app,
       sim: g,
