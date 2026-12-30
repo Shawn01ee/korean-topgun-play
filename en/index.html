@@ -554,7 +554,7 @@
   .story-board .mark { position:absolute; margin:0; transform:translate(7px,-50%); font-size:2.6cqh; line-height:1.2; white-space:nowrap; color:#e9dccd; text-shadow:0 1px 0 #05070c,0 0 6px #05070c; opacity:0; transition:opacity .25s; }
   .story-board .mark.on { opacity:1; }
   .story-board .mark.name { transform:translate(-50%,-50%); font-family:'Silkscreen',monospace; font-size:3.4cqh; letter-spacing:.12em; color:#8fa6c8; }
-  .story-board .mark.base, .story-board .mark.landing, .story-board .mark.fleet { color:#8fd0ff; }
+  .story-board .mark.base, .story-board .mark.cover, .story-board .mark.fleet { color:#8fd0ff; }
   .story-board .mark.route, .story-board .mark.orbit { color:#ffbf6e; }
   .story-board .mark.threat { color:#ff8a7a; }
   .story-board .mark.median { color:#9aa6bd; transform:translate(6px,0); }
@@ -610,7 +610,7 @@
   .story-file .paper p { margin:0; }
   .story-file .head { font-size:3.1cqh; font-weight:700; min-height:1.5em; padding-bottom:.5cqh; border-bottom:2px solid #1d2433; }
   .story-file .lines { padding-top:1.6cqh; }
-  .story-file .lines p { font-size:2.95cqh; line-height:2.15; white-space:nowrap; display:flex; align-items:center; }
+  .story-file .lines p { font-size:2.95cqh; line-height:1.88; white-space:nowrap; display:flex; align-items:center; }
   .story-file .lines span { white-space:pre; }
   .story-file .bar { position:relative; display:inline-block; width:4.6em; height:1.45em; line-height:1.45; padding-left:.15em; font-weight:700; color:#a3201c; }
   .story-file .bar::after { content:''; position:absolute; inset:0; background:#0d0f16; transform-origin:right; transition:transform .5s steps(8); }
@@ -8196,7 +8196,7 @@ I18N.add('ko', {
   'The next chapter is still being written.': '다음 챕터는 아직 쓰는 중입니다.',
   // a chapter's film (story/cutscene.js, story/films.js): the cards and the sound tags; the lines themselves are the
   // creator's script and are shown as written
-  '2034 · SOUTH OF MELBOURNE, AT SEA': '2034 · 멜버른 남쪽 해상',
+  '2034 · OFF SEOUL': '2034 · 서울 앞바다',
   'NEXT · CHAPTER 01 · BEFORE THE SKY FELL': '다음 · 1장 · BEFORE THE SKY FELL',
   '[rotor noise, alarms]': '[로터 소음, 경보음]',
   '[GUARD — the international emergency frequency]': '[GUARD — 국제 비상 주파수]',
@@ -8208,9 +8208,9 @@ I18N.add('ko', {
   'Best with sound: the radio, the engines, the missile warning.': '소리를 켜면 더 좋습니다: 무전, 엔진, 미사일 경보가 나옵니다.',
   // the Prologue's flight (story/prologue_flight.js): its entry, its goal, the warning the script gives
   'FRIENDLY VOICES': 'FRIENDLY VOICES',   // (chapter titles stay as the bible leaves them)
-  'South of Melbourne, at sea': '멜버른 남쪽 해상',
-  'TIGER flight covers the medical evacuation route between the coast and the fleet. FALCON is on your wing; ORCA watches the picture from the destroyer.':
-    'TIGER 편대가 해안과 함대 사이의 의무후송 항로를 엄호합니다. FALCON이 윙맨으로 붙고, ORCA가 구축함에서 상황을 지켜봅니다.',
+  'At sea, off Seoul': '서울 앞바다',
+  'TIGER flight covers the helicopters bringing the fleet\'s wounded in to Seoul. FALCON is on your wing; ORCA watches the picture from the destroyer.':
+    'TIGER 편대가 함대의 부상자를 서울로 옮기는 헬기를 엄호합니다. FALCON이 윙맨으로 붙고, ORCA가 구축함에서 상황을 지켜봅니다.',
   'Cover the medevac route': '의무후송 항로 엄호',
   'The story goes on from the chapter.': '이야기는 챕터에서 이어집니다.',
   'The aircraft lost before the story has it.': '이야기보다 먼저 기체를 잃는 경우.',
@@ -8245,24 +8245,25 @@ I18N.add('ko', {
   '2034': '2034년',
   'An economic dispute and a crisis over evacuating citizens': '경제 분쟁과 자국민 철수 사건 끝에',
   'took the Republic of Korea and Australia to war.': '대한민국과 호주는 전쟁에 들어갔다.',
-  'Korean troops have crossed the sea': '한국군은 바다를 건너',
-  'and landed on the coast south of Melbourne.': '멜버른 남쪽 해안에 상륙했다.',
-  'Their wounded go out by helicopter to the fleet offshore.': '부상병은 헬기로 앞바다의 함대까지 옮겨진다.',
+  'Last night our fleet was hit, right off Seoul.': '간밤에 서울 앞바다에서 우리 함대가 공격받았다.',
+  'The wounded are coming home by helicopter.': '부상자들이 헬기로 돌아오고 있다.',
+  'Somebody has to keep the sky over them clear.': '누군가는 그 하늘을 지켜야 한다.',
   'OPERATION BRIEFING · TIGER FLIGHT': '작전 브리핑 · TIGER 편대',
-  'MISSION: COVER THE MEDEVAC ROUTE': '임무: 의무후송 항로 엄호',
+  'MISSION: BRING THE WOUNDED HOME': '임무: 부상자를 집으로 데려온다',
+  'OUR MISSILES HOLD FIRE WHILE YOU ARE UP THERE': '아군 미사일은 편대가 떠 있는 동안 쏘지 않는다',
+  "SEOUL'S AIR DEFENCE": '서울 방공망',
   'TIGER — SHAWN (YOU), KF-21': 'TIGER — 숀 (당신), KF-21',
   'SEOHAN AIR BASE': '서한 공군기지',
   'MELBOURNE': '멜버른',
   'KOREA': '한국',
   'MEDIAN LINE': '중간선',
   'TIGER FLIGHT': 'TIGER 편대',
-  'FRIENDLY LANDING': '아군 상륙 지점',
   'FLEET · DOKDO, DESTROYER (ORCA)': '함대 · 독도함, 구축함(ORCA)',
   'MEDEVAC HELICOPTERS': '의무후송 헬기',
   'TIGER FLIGHT · PATROL': 'TIGER 편대 · 초계',
   'ENEMY FIGHTERS': '적 전투기',
   'SEOHAN AIR BASE · FIRST LIGHT': '서한 공군기지 · 새벽',
-  'TIGER FLIGHT · WEST OVER THE SEA': 'TIGER 편대 · 바다 건너 서쪽으로',
+  'TIGER FLIGHT · OFF SEOUL': 'TIGER 편대 · 서울 앞바다',
   'MEANWHILE · ANOTHER COCKPIT': '같은 시각 · 다른 조종석',
   "[GUARD — the emergency frequency every aircraft listens to, the enemy's too]": '[GUARD — 적군까지 모든 항공기가 듣는 비상 주파수]',
   // CH01 (story/films.js, story/board.js, story/ch01_sim.js)
@@ -8299,7 +8300,8 @@ I18N.add('ko', {
   'NO DATA · 3 s': '기록 없음 · 3초',
   'TIGER, own radar: no contact.': 'TIGER 레이더: 아무것도 안 잡힘.',
   'ORCA: unknown signal. Seen, lost, seen, lost.': 'ORCA: 정체불명 신호. 떴다 사라지고, 또 떴다 사라짐.',
-  'FALCON: broke off north. Eleven wounded aboard the helicopter.': 'FALCON: 북쪽으로 이탈. 헬기에 부상자 열한 명.',
+  'Seoul air defence: no contact.': '서울 방공망: 아무것도 안 잡힘.',
+  'FALCON: broke off north. Six wounded aboard the helicopter.': 'FALCON: 북쪽으로 이탈. 헬기에 부상자 여섯 명.',
   'Voice on guard before the missile: ': '미사일 직전 비상 주파수의 목소리: ',
   'Flight record: 3 s missing. Cause: ': '비행 기록: 3초가 빔. 원인: ',
   'Fired by: ': '쏜 사람: ',
@@ -22836,7 +22838,7 @@ const CAMPAIGN_WAR = [
 // (story/prologue_flight.js, story/ch01_sim.js, story/ch02_landing.js). A chapter with a missionRef instead flies it from the ordinary
 // briefing (a stand-in is marked standIn: the briefing says so).
 const CAMPAIGN_STORY = [
-  { id: 'ch00_prologue', order: 0,  act: 0, title: 'FRIENDLY VOICES',      status: 'draft', film: 'prologue', setting: '2034 · SOUTH OF MELBOURNE, AT SEA' },
+  { id: 'ch00_prologue', order: 0,  act: 0, title: 'FRIENDLY VOICES',      status: 'draft', film: 'prologue', setting: '2034 · OFF SEOUL' },
   { id: 'ch01',          order: 1,  act: 1, title: 'BEFORE THE SKY FELL',  status: 'draft', film: 'ch01', setting: '2029 · MELBOURNE' },
   { id: 'ch02',          order: 2,  act: 1, title: 'NO PLACE LIKE HOME',   status: 'draft', film: 'ch02', setting: '2030 · MELBOURNE' },
   { id: 'ch03',          order: 3,  act: 1, title: 'SCRAMBLE',             status: 'stub' },
@@ -22954,23 +22956,22 @@ function registerStoryScreens(menu, app) {
 //   a line with won: true / false is said only when the chapter's fight was won / lost (story/ch01_sim.js), or the landing
 //                              was a good one / a hard one (story/ch02_landing.js)
 // =====================================================================
-// Where the Prologue happens, in the game's world: Seohan's runway, the landing on the coast south of Melbourne (its
-// south shore runs along z = 15300 m from x = -42500 to -35000), the fleet offshore, TIGER flight's water between them
+// Where the Prologue happens, in the game's world: Seoul's own sea, inside its own air defence (the creator's change of
+// 2026-12-30: loitering off the enemy's coast made no sense, and a hit there would have surprised nobody). The coast runs
+// along x = 2000 to 2500 m; west of it is water to the median line and beyond.
 const STORY_PLACES = {
   base: [3020, 8300],          // Seohan Air Base, runway 09 (ops/operations.js: RWY09)
-  beach: [-39500, 15150],      // the landing
-  fleet: [-38000, 18600],      // the Dokdo, where the medevac helicopters land the wounded; the destroyer beside her (ORCA)
-  stage: [-40000, 17000],      // TIGER flight's patrol over the route
-  air: [-48500, 4000],         // the enemy's air base, inland (for the briefing's map)
+  pad: [4340, 8650],           // where the medevac helicopters bring the wounded in: Seohan's apron
+  fleet: [-5400, 9400],        // the Dokdo, the wounded aboard her; the destroyer beside her (ORCA)
+  stage: [-4200, 8600],        // TIGER flight's patrol over the way in
 };
 const STORY_BAR = 60 / 130 * 4;   // s: a bar of the score (audio/score.js: WarScore.BPM), for cuts on the beat
 const STORY_FILMS = {
   prologue: {
     sky: 'dawn',                                // the film and its flight at first light (StorySky)
-    at: [-38500, 450, 21500], heading: 230,     // over the sea south of Melbourne's square, low, at the autopilot's height
-    // in flight: inbound to the patrol from the east, over the sea inside Melbourne's airspace (the border calls stay quiet:
-    // op.scripted)
-    flight: { mission: 'story-prologue', at: [-29000, 450, 16400], heading: 266 },
+    at: [-4500, 450, 9000], heading: 250,       // over the sea off Seoul, low, at the autopilot's height
+    // in flight: out from the base to the patrol, the coast just behind (the border calls stay quiet: op.scripted)
+    flight: { mission: 'story-prologue', at: [600, 450, 8500], heading: 270 },
     beats: [
       // the cold open: the end first, in the dark — the warning tone, two of scene 7's own lines, the flash, the ring in
       // the ears, silence (a war film's opening: the blow, then the morning that led to it)
@@ -22980,10 +22981,10 @@ const STORY_FILMS = {
         ['hoyoung', '아 씨발, 형 빼요! 빼!', { cut: true, en: 'Oh fuck— Shawn, break! Break!' }],
         { fx: 'flash' }, { pause: 2.5 },
       ] },
-      // scene 0 — the war in a few words: its causes as the Story Bible confirms them (01 §2.1); the landing and the
-      // wounded flown out to the fleet, the creator's choice (2026-12-30). Then the briefing, the launch, the crossing.
+      // scene 0 — the war in a few words: its causes as the Story Bible confirms them (01 §2.1); the fleet hit in the night,
+      // its wounded coming in (the creator's choice, 2026-12-30). Then the briefing, the launch, out over the sea.
       { card: true, scene: 0, cue: 'dread', dur: 10, text: ['2034', 'An economic dispute and a crisis over evacuating citizens', 'took the Republic of Korea and Australia to war.'], at: [0.6, 2.4, 5] },
-      { card: true, scene: 0, cue: 'dread', dur: 9.5, text: ['Korean troops have crossed the sea', 'and landed on the coast south of Melbourne.', 'Their wounded go out by helicopter to the fleet offshore.'], at: [0.4, 2.8, 5.4] },
+      { card: true, scene: 0, cue: 'dread', dur: 9.5, text: ['Last night our fleet was hit, right off Seoul.', 'The wounded are coming home by helicopter.', 'Somebody has to keep the sky over them clear.'], at: [0.4, 3, 5.6] },
       { brief: 'prologue', scene: 0, cue: 'watch', dur: 17 },
       // before the launch: the old photo in his cockpit, close, nobody named (it comes back on CH01's phone)
       { room: 'cockpit', scene: 0, cue: 'dread', dur: 5.6 },
@@ -22991,7 +22992,7 @@ const STORY_FILMS = {
       // and the beat drops with it, from the top of a bar, on the cut
       { shot: 'nose', takeoff: 'hold', scene: 0, cue: 'dread', dur: 4.5, place: 'SEOHAN AIR BASE · FIRST LIGHT' },
       { shot: 'runway', takeoff: true, scene: 0, cue: 'launch', dur: 11 },
-      { shot: 'pair', wing: true, scene: 0, cue: 'launch', dur: 8, at: [-21000, 520, 14600], heading: 262, place: 'TIGER FLIGHT · WEST OVER THE SEA' },
+      { shot: 'pair', wing: true, scene: 0, cue: 'launch', dur: 8, at: [1500, 520, 8900], heading: 268, place: 'TIGER FLIGHT · OFF SEOUL' },
       // scene 1 — the patrol
       { shot: 'chase', scene: 1, play: true, lead: 3, say: [
         { pause: 0.8 },
@@ -23003,14 +23004,14 @@ const STORY_FILMS = {
         ['shawn', '아 준 형, 좀.', { en: 'Jun. Come on, man.' }],
       ] },
       { shot: 'abeam', scene: 1, play: true, lead: 1.5, say: [
-        ['hoyoung', 'TIGER, ORCA. Picture clean. 헬기 두 번째 왕복 시작합니다.', { en: 'Tiger, Orca. Picture clean. Helos are starting their second run.', ko: 'TIGER, ORCA. 하늘 깨끗합니다. 헬기 두 번째 왕복 들어가요.' }],
+        ['hoyoung', 'TIGER, ORCA. Picture clean. 헬기 두 번째 왕복 시작합니다.', { en: 'Tiger, Orca. Picture clean. Helos are starting their second run in.', ko: 'TIGER, ORCA. 하늘 깨끗합니다. 헬기 두 번째 왕복 들어가요.' }],
         ['shawn', 'TIGER, copy. …호영아, 오늘 조용하다.', { en: 'Tiger, copy. ...Quiet today, huh, Hoyoung?', ko: 'TIGER, 수신. …호영아, 오늘 조용하다.' }],
         ['hoyoung', '형, 그런 말 하지 마요.', { en: "Don't jinx it, Shawn." }],
       ] },
       // scene 2 — the first fight
       { shot: 'nose', scene: 2, play: true, lead: 4, say: [
         { fx: 'bandits' },
-        ['hoyoung', 'TIGER, ORCA. Two bandits, BRAA 1-9-0, 30, medium, hot. 헬기 항로 쪽으로 들어와요.', { en: "Tiger, Orca. Two bandits, BRAA one-niner-zero, thirty, medium, hot. They're going for the helo lane.", ko: 'TIGER, ORCA. 적기 둘, 190 방향 30마일, 중고도, 정면으로 옵니다. 헬기 항로 노려요.' }],
+        ['hoyoung', 'TIGER, ORCA. Two bandits, BRAA 2-7-0, 30, medium, hot. 헬기 항로 쪽으로 들어와요.', { en: "Tiger, Orca. Two bandits, BRAA two-seven-zero, thirty, medium, hot. They're going for the helo lane.", ko: 'TIGER, ORCA. 적기 둘, 270 방향 30마일, 중고도, 정면으로 옵니다. 헬기 항로 노려요.' }],
         ['shawn', 'TIGER, contact. 준 형, 왼쪽 거 가져가.', { en: "Tiger, contact. Jun, left one's yours.", ko: 'TIGER, 포착. 준 형, 왼쪽 거 가져가.' }],
         ['jun', 'FALCON, 왼쪽.', { en: 'Falcon. Left.' }],
         { fx: 'fox' }, { pause: 3.2 }, { fx: 'splash' },
@@ -23034,14 +23035,14 @@ const STORY_FILMS = {
       // scene 4 — the split
       { shot: 'far', scene: 4, play: true, lead: 5, say: [
         { sfx: '[rotor noise, alarms]' },
-        ['medevac', 'Any fighter, MEDEVAC 1-1! 적 헬기 두 대 따라붙었다, 저고도, 해안선 북쪽! 부상자 열한 명 탑승!', { en: 'Any fighter, Medevac one-one! Two enemy helos on my tail, low, north of the coastline! Eleven wounded aboard!', ko: '아무 전투기나 응답 바람, MEDEVAC 1-1! 적 헬기 둘이 꼬리 물었다, 저고도, 해안선 북쪽! 부상자 열한 명 태웠다!' }],
+        ['medevac', 'Any fighter, MEDEVAC 1-1! 적 헬기 두 대 따라붙었다, 저고도, 해안선 북쪽! 부상자 여섯 명 탑승!', { en: 'Any fighter, Medevac one-one! Two enemy helos on my tail, low, north of the coastline! Six wounded aboard!', ko: '아무 전투기나 응답 바람, MEDEVAC 1-1! 적 헬기 둘이 꼬리 물었다, 저고도, 해안선 북쪽! 부상자 여섯 명 태웠다!' }],
         ['jun', 'ORCA, FALCON. 그거 숀 쪽으로 가는 거 확실해?', { en: "Orca, Falcon. You sure that thing's going for Shawn?" }],
         ['hoyoung', '…확실하진 않아요. 근데 그렇게 보여요.', { en: "...Not sure. But that's how it looks." }],
         ['medevac', 'Taking fire! Taking fire!', { ko: '공격받는 중! 공격받는 중!' }],
         { pause: 1.4 },
         ['jun', '숀아. 형 간다.', { en: "Shawn. I'm going." }],
         ['shawn', '뭐?', { en: 'What?' }],
-        ['jun', '저기 열한 명이야.', { en: "That's eleven people out there." }],
+        ['jun', '저기 여섯 명이야.', { en: "That's six people out there." }],
         ['shawn', '준 형, 잠깐만—', { cut: true, en: 'Jun, wait—' }],
         ['jun', '정신 차리고 있어, 이 새끼야. 뭐 뜨면 바로 빼.', { en: 'Keep your head on, you little shit. Anything pops up, you bug out.' }],
         ['jun', 'FALCON, splitting north.', { ko: 'FALCON, 북쪽으로 빠진다.' }],
@@ -23052,7 +23053,7 @@ const STORY_FILMS = {
       // scene 5 — guard
       { shot: 'close', scene: 5, play: true, lead: 7, say: [
         { sfx: '[GUARD — the emergency frequency every aircraft listens to, the enemy\'s too]' },
-        ['ray', 'Korean fighter, south of the heads, heading two-three-zero. Turn south. Now.', { as: 'GUARD', ko: '포트필립 만 남쪽, 기수 230의 한국 전투기. 남쪽으로 꺾어. 지금 당장.' }],
+        ['ray', 'Korean fighter off Seoul, heading two-seven-zero. Turn back. Now.', { as: 'GUARD', ko: '서울 앞바다, 기수 270의 한국 전투기. 돌아가. 지금 당장.' }],
         ['shawn', '…뭐야.', { en: 'What the hell?' }],
         ['ray', '…Shawn.', { as: 'GUARD', ko: '…숀.' }],
         { pause: 1.6 },
@@ -23060,7 +23061,7 @@ const STORY_FILMS = {
         ['ray', "Turn around, mate. I'm not joking.", { ko: '돌아가, 인마. 장난 아니야.' }],
         ['shawn', 'Where the fuck are you, Ray?', { ko: '레이, 너 씨발 어디 있는 거야?' }],
         ['ray', 'Shawn. Just go home.', { ko: '숀. 그냥 집에 가.' }],
-        ['shawn', 'I fucking tried.', { ko: '나도 가려고 했어, 씨발.' }],
+        ['shawn', 'I am home.', { ko: '여기가 내 집이야.' }],
         { pause: 1.8 },
       ] },
       // scene 6 — another cockpit: no face, no voice
@@ -23240,9 +23241,9 @@ const STORY_FILMS = {
         { pause: 0.8 }, { mark: 'go' }, { pause: 5 }, { mark: 'back' }, { pause: 2.6 },
         { note: ['jun', '도착하면 연락해. 형이 데리러 감', { en: "text me when you land. i'll come get you" }] }, { pause: 0.8 },
       ] },
-      // scene 4 — over the south coast, from a window seat: the Prologue's water, four years early. Nothing says so; the
-      // riser under it runs into the drop
-      { shot: 'window', scene: 4, cue: 'watch', dur: 8, at: [-43600, 1500, 11200], heading: 165 },
+      // scene 4 — coming in over Korea's west coast, from a window seat: the Prologue's water, four years early. Nothing says
+      // so; the riser under it runs into the drop
+      { shot: 'window', scene: 4, cue: 'watch', dur: 8, at: [-1200, 1500, 13600], heading: 350, place: 'KOREA' },
       // scene 5 — three years, a bar to a cut
       { card: true, scene: 5, cue: 'launch', dur: STORY_BAR, big: '2031', text: [] },
       { shot: 'abeam', jet: 'kt1', scene: 5, cue: 'launch', dur: STORY_BAR, at: [6500, 700, 11500], heading: 250 },
@@ -23298,11 +23299,11 @@ const STORY_FILMS = {
 };
 // =====================================================================
 // THE PROLOGUE IN FLIGHT — the play scenes of "Friendly Voices" (Story Bible: drafts/00_PROLOGUE_SCENE_DRAFT.md, approved
-// 2026-12-30), flown. The film (story/cutscene.js) shows the first card, then hands the player a KF-21 over the sea south
-// of Melbourne with Jun on the wing; this operation runs the film's own play entries (story/films.js) on the radio as the
+// 2026-12-30), flown. The film (story/cutscene.js) shows the first card, then hands the player a KF-21 over the sea off
+// Seoul with Jun on the wing; this operation runs the film's own play entries (story/films.js) on the radio as the
 // sortie goes:
 //   scene 1  the patrol, the fuel check, ORCA's clean picture
-//   scene 2  two bandits come in from the south; the script waits for each to go down before the next call
+//   scene 2  two bandits come in from the west; the script waits for each to go down before the next call
 //   scene 3  ORCA's pop-up that fades; the player's own radar shows nothing, because nothing is put there
 //   scene 4  the medevac's call; Jun splits north (he flies off, his own fight out of sight)
 //   scene 5  Ray on guard
@@ -23310,10 +23311,10 @@ const STORY_FILMS = {
 //   scene 7  the missile: a launch warning from 230, a round that cannot be dodged (the script's, not the combat
 //            system's, so neither flares nor chaff nor a turn take it off), the burst beside the aircraft, the fire;
 //            the eject handle comes up and the player pulls it: the game's own ejection
-// The water is the briefing's (STORY_PLACES): the Dokdo and the destroyer off the landing beach, two medevac helicopters
-// going between them (StoryStage). Then the film again, from the dark. Until the hit nothing else brings the aircraft down (a crash into the sea still
+// The water is the briefing's (STORY_PLACES): the Dokdo and the destroyer off Seoul's coast, two medevac helicopters
+// going between them and Seohan (StoryStage). Then the film again, from the dark. Until the hit nothing else brings the aircraft down (a crash into the sea still
 // does: the sortie starts again), and Jun stays in the air until he has gone. The sortie is scripted: Melbourne's SAM
-// network is left out of it, and the border calls, Melbourne's alert scramble and the pilot's own brevity calls keep
+// network is left out of it, Seoul's holds its fire, and the border calls, Melbourne's alert scramble and the pilot's own brevity calls keep
 // quiet (op.scripted: ops/border.js, ops/scramble.js, ops/brevity.js). A hidden operation (theatre 'story'): no mission
 // list shows it.
 //   StoryFlightOp       the operation: the script's entries in turn, the bandits, Jun, the missile, the handle
@@ -23342,15 +23343,15 @@ class StoryFlightScreen {
   close() { this.root.remove(); }
 }
 
-// The fleet off the beach, the helicopters between them: the Dokdo (her flight deck takes the wounded; ground_equipment.js),
-// the destroyer ORCA is on (the Sejong the Great), bows to the beach; two KUH-1s low over the water, round and round
+// The fleet off Seoul, the helicopters between it and the base: the Dokdo (her flight deck takes the wounded; ground_equipment.js),
+// the destroyer ORCA is on (the Sejong the Great); two KUH-1s low over the water, round and round
 class StoryStage {
   static ALT = 140;      // m: the helicopters' height over the sea
   static SPEED = 62;     // m/s: theirs, about 120 knots
   constructor(g) {
-    this.g = g; const [fx, fz] = STORY_PLACES.fleet, [bx, bz] = STORY_PLACES.beach, yaw = Math.atan2(bx - fx, -(bz - fz));
+    this.g = g; const [fx, fz] = STORY_PLACES.fleet, [bx, bz] = STORY_PLACES.pad, yaw = Math.atan2(bx - fx, -(bz - fz)) + 0.5;
     this.ships = [g.ground.place('friendly', 'lst', [fx, fz], yaw, 'DEFEND', true, 'dokdo'), g.ground.place('friendly', 'destroyer', [fx + 1100, fz + 450], yaw, 'DEFEND', true, 'sejong')].filter(Boolean);
-    const route = [[bx, StoryStage.ALT, bz - 450], [fx, StoryStage.ALT, fz]];   // just inland of the beach, and over the Dokdo
+    const route = [[bx, StoryStage.ALT, bz], [fx, StoryStage.ALT, fz]];   // over the base, and over the Dokdo
     this.helos = [0.3, 0.75].map((k, i) => {
       const at = vlerp(route[0], route[1], k), to = route[i ? 0 : 1], a = g.combat.spawn('friendly', at, 'kuh1', 'medevac');
       Object.assign(a, { id: `MEDEVAC 1-${i + 2}`, route, loop: true, legR: 160, leg: i ? 0 : 1, cruise: StoryStage.SPEED });
@@ -23392,12 +23393,12 @@ class StoryFlightSystem extends GameSystem {
 }
 
 class StoryFlightOp extends GroundOperation {
-  static id = 'story-prologue'; static title = 'FRIENDLY VOICES'; static area = 'South of Melbourne, at sea';
-  static brief = 'TIGER flight covers the medical evacuation route between the coast and the fleet. FALCON is on your wing; ORCA watches the picture from the destroyer.';
+  static id = 'story-prologue'; static title = 'FRIENDLY VOICES'; static area = 'At sea, off Seoul';
+  static brief = 'TIGER flight covers the helicopters bringing the fleet\'s wounded in to Seoul. FALCON is on your wing; ORCA watches the picture from the destroyer.';
   static start = 'airborne'; static limit = 3600; static stores = 'air'; static land = false; static roles = ['fighter'];
   static orders = { objectives: ['Cover the medevac route'], success: 'The story goes on from the chapter.', failure: 'The aircraft lost before the story has it.', support: 'FALCON on your wing, ORCA on the destroyer.', threats: 'Enemy fighters.' };
   static FILM = 'prologue';
-  static BEARING = { bandits: 190, missile: 230 };   // degrees: where the script's calls put them
+  static BEARING = { bandits: 270, missile: 230 };   // degrees: where the script's calls put them
   static STAGE = { x: STORY_PLACES.stage[0], z: STORY_PLACES.stage[1], r: 5000 };   // the patrol's water: a hands-off aircraft is turned back inside it
   static get mission() { return { ...super.mission, theatre: 'story' }; }
   get alerts() { return true; }   // the operation's own warnings (no home air-raid alarm: war/home_alarm.js)
@@ -23408,6 +23409,7 @@ class StoryFlightOp extends GroundOperation {
     j.teleport(at.at, at.heading * DEG); Object.assign(j, { grounded: false, landed: false, engine: true, throttle: 0.8, speed: j.cfg.cruise });
     g.trails?.reset(); g.rig.modes[1].rel = null;
     if (g.iads) { g.iads.elements = []; g.iads.built = true; }   // the script's threats only
+    if (g.seoulDefence) g.seoulDefence.off = true;   // our own batteries hold their fire: friendly fighters are working under them (the briefing says so)
     const F = norm([j.F[0], 0, j.F[2]]), R = [-F[2], 0, F[0]];
     this.jun = Object.assign(g.combat.spawn('friendly', add(madd(madd(j.p, R, 70), F, -110), [0, 10, 0]), 'kf21', 'wing'), { id: 'FALCON', who: 'jun', engage: true });
     this.jun.jet.speed = j.speed;
@@ -31563,26 +31565,26 @@ const StoryMap = {
   },
 };
 
+const vmid2 = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];   // the middle of two map points
 class StoryBoard {
   static W = 320; static H = 180;
   static FULL = { x0: -52000, x1: 17000, z0: -9000, z1: 27000 };   // the whole theatre
-  static NEAR = { x0: -50000, x1: -26000, z0: 8200, z1: 21800 };   // the water south of Melbourne
+  static NEAR = { x0: -15500, x1: 8500, z0: 3400, z1: 16900 };   // Seoul's own water
   // what is marked, when (s), and where: world metres, or a line between places
   static MARKS = [
     { at: 1.6, kind: 'base', p: () => STORY_PLACES.base, text: 'SEOHAN AIR BASE' },
-    { at: 1.6, kind: 'name', p: () => [-42000, 6000], text: 'MELBOURNE' },
+    { at: 1.6, kind: 'name', p: () => [-42000, 6000], text: 'MELBOURNE', far: true },
     { at: 1.6, kind: 'name', p: () => [8500, 7000], text: 'KOREA' },
     { at: 2.6, kind: 'median', p: () => [StoryMap.MEDIAN, -6000], text: 'MEDIAN LINE' },
-    { at: 3.6, kind: 'route', from: () => STORY_PLACES.base, to: () => STORY_PLACES.stage, text: 'TIGER FLIGHT', dur: 2.6 },
-    { at: 7.4, kind: 'landing', p: () => STORY_PLACES.beach, text: 'FRIENDLY LANDING' },
-    { at: 8.6, kind: 'fleet', p: () => STORY_PLACES.fleet, text: 'FLEET · DOKDO, DESTROYER (ORCA)' },
-    { at: 9.8, kind: 'medevac', from: () => STORY_PLACES.beach, to: () => STORY_PLACES.fleet, text: 'MEDEVAC HELICOPTERS' },
-    { at: 11, kind: 'orbit', p: () => STORY_PLACES.stage, text: 'TIGER FLIGHT · PATROL' },
-    { at: 12.4, kind: 'threat', from: () => [-44500, 23800], to: () => [-41800, 19700], text: 'ENEMY FIGHTERS' },
+    { at: 3.6, kind: 'cover', p: () => [5200, 7600], r: 15500, text: "SEOUL'S AIR DEFENCE" },
+    { at: 7.2, kind: 'fleet', p: () => STORY_PLACES.fleet, text: 'FLEET · DOKDO, DESTROYER (ORCA)' },
+    { at: 8.6, kind: 'medevac', from: () => STORY_PLACES.fleet, to: () => STORY_PLACES.pad, text: 'MEDEVAC HELICOPTERS' },
+    { at: 10.2, kind: 'orbit', p: () => STORY_PLACES.stage, text: 'TIGER FLIGHT · PATROL' },
+    { at: 12.4, kind: 'threat', from: () => [-14800, 6200], to: () => [-9000, 7600], text: 'ENEMY FIGHTERS' },
   ];
   static ZOOM = [5.6, 7];
-  static ORBIT = 3000;   // m: the patrol's ring as drawn   // s: the theatre, then the zoom onto the patrol's water
-  static LINES = [[0.4, 'OPERATION BRIEFING · TIGER FLIGHT'], [3, 'MISSION: COVER THE MEDEVAC ROUTE'], [4.4, 'TIGER — SHAWN (YOU), KF-21'], [5.6, 'FALCON — JUN, YOUR WINGMAN'], [6.8, 'ORCA — HOYOUNG, ON THE DESTROYER']];
+  static ORBIT = 2600;   // m: the patrol's ring as drawn   // s: the theatre, then the zoom onto the patrol's water
+  static LINES = [[0.4, 'OPERATION BRIEFING · TIGER FLIGHT'], [3, 'MISSION: BRING THE WOUNDED HOME'], [4.4, 'TIGER — SHAWN (YOU), KF-21'], [5.6, 'FALCON — JUN, YOUR WINGMAN'], [6.8, 'ORCA — HOYOUNG, ON THE DESTROYER'], [12.6, 'OUR MISSILES HOLD FIRE WHILE YOU ARE UP THERE']];
   constructor(screens) {
     this.screens = screens;
     this.el = h('div', { class: 'story-board' }, this.cv = h('canvas', { width: StoryBoard.W, height: StoryBoard.H }), this.marksEl = h('div', { class: 'marks' }), this.textEl = h('div', { class: 'text' }));
@@ -31617,9 +31619,9 @@ class StoryBoard {
     for (const m of StoryBoard.MARKS) if (on(m)) this._mark(c, V, m, grow(m), t);
     // the words beside the marks, where the marks are now
     StoryBoard.MARKS.forEach((m, i) => {
-      const el = this.labels[i], show = on(m) && !(m.kind === 'median' && V.near > 0.5) && !((m.kind === 'base' || m.text === 'KOREA') && V.near > 0.3);
+      const el = this.labels[i], show = on(m) && !(m.far && V.near > 0.3) && !(m.kind === 'median' && V.near > 0.5) && !(m.text === 'KOREA' && V.near > 0.3);
       el.classList.toggle('on', show); if (!show) return;
-      const q = V.at(m.to ? m.to() : m.p());
+      const q = V.at(m.kind === 'medevac' ? vmid2(m.from(), m.to()).map((v, a) => v + (a ? 900 : -600)) : m.kind === 'fleet' ? m.p().map((v, a) => v + (a ? 1500 : -2600)) : m.kind === 'orbit' ? m.p().map((v, a) => v + (a ? -StoryBoard.ORBIT - 500 : -1800)) : m.kind === 'threat' ? m.from().map((v, a) => v + (a ? -700 : 200)) : m.kind === 'cover' ? [m.p()[0] - m.r * 0.62, m.p()[1] - m.r * (V.near > 0.5 ? 0.3 : 0.78)] : m.to ? m.to() : m.p());
       el.style.left = `${clamp(q[0] / W * 100, 2, 92)}%`; el.style.top = `${clamp(q[1] / H * 100, 3, 94)}%`;
     });
   }
@@ -31637,7 +31639,10 @@ class StoryBoard {
         for (const s of [-1, 1]) for (let i = 1; i <= 4; i++) c.fillRect(Math.round(b[0] - Math.cos(ang + s * 0.5) * i), Math.round(b[1] - Math.sin(ang + s * 0.5) * i), 1, 1);
       }
     }
-    else if (m.kind === 'landing') { const [x, y] = px(m.p()); c.fillStyle = '#7ec4ff'; for (let i = -2; i <= 2; i++) { c.fillRect(x + i * 4 - 1, y - 1, 3, 1); c.fillRect(x + i * 4, y - 2, 1, 1); } }
+    else if (m.kind === 'cover') {   // the ring of our own batteries' reach: they are inside it
+      const [x, y] = V.at(m.p()), r = m.r * V.s; c.globalAlpha = 0.07 * k; c.fillStyle = '#7ec4ff'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.globalAlpha = 1; c.fillStyle = '#4f86b8';
+      const n = Math.round(r * 1.6); for (let i = 0; i < n * k; i++) { if (i % 3 === 2) continue; const a = Math.PI + i / n * TAU; c.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1); }
+    }
     else if (m.kind === 'fleet') { const [x, y] = px(m.p()); c.fillStyle = '#7ec4ff'; c.fillRect(x - 4, y, 8, 2); c.fillRect(x - 1, y - 1, 3, 1); c.fillRect(x + 4, y + 4, 6, 2); c.fillRect(x + 6, y + 3, 2, 1); }
     else if (m.kind === 'orbit') {
       const [x, y] = V.at(m.p()), r = StoryBoard.ORBIT * V.s; c.fillStyle = blink ? '#ffb357' : '#c9822e';
@@ -31911,8 +31916,9 @@ class StoryRoom {
 // =====================================================================
 const STORY_FILE = [
   { text: 'TIGER, own radar: no contact.' },
+  { text: 'Seoul air defence: no contact.' },
   { text: 'ORCA: unknown signal. Seen, lost, seen, lost.' },
-  { text: 'FALCON: broke off north. Eleven wounded aboard the helicopter.' },
+  { text: 'FALCON: broke off north. Six wounded aboard the helicopter.' },
   { text: 'Voice on guard before the missile: ', bar: true, open: 'ch01', name: 'ray' },
   { text: 'Flight record: 3 s missing. Cause: ', bar: true },
   { text: 'Fired by: ', bar: true },
@@ -32042,6 +32048,7 @@ const STORY_VOICE = {
   shawn: { pitch: 0.8, rate: 1.04, accent: [/^en[-_]US/i, /^en[-_]GB/i] },   // direct, quick, the temper close under it
   jun: { pitch: 0.64, rate: 0.95, accent: [/^en[-_]US/i, /^en[-_]GB/i] },    // the older one: low, steady, short
   hoyoung: { pitch: 0.92, rate: 1.06, accent: [/^en[-_]US/i, /^en[-_]GB/i] }, // precise and a little quicker; the pressure gets into it
+  jay: { pitch: 0.72, rate: 0.92, accent: [/^en[-_]AU/i, /^en[-_]GB/i, /^en[-_]US/i] },   // dry, flat, in no hurry; nothing given away
   medevac: { pitch: 0.76, rate: 1.14, accent: [] },                          // under fire
   enzo: { pitch: 0.7, rate: 1.06, accent: [/^en[-_]GB/i, /^en[-_]US/i] },     // big, loud, laughing at the absurd of it (his background's accent left open: Story Bible 02 §6)
 };
@@ -32056,7 +32063,8 @@ const StoryLine = {
 };
 class StoryVoice {
   static FEMALE = /\b(Tara|Veena|Isha|Kyoko|Matilda|Nicky|Zoe|Joelle|Noelle|Sinji|Martha|Kate|Serena|Stephanie)\b/i;   // beyond RadioSpeech.FEMALE
-  constructor() { this.speech = new RadioSpeech(); this.u = null; this._n = -1; this._cast = {}; }
+  static SPARE = /\b(Reed|Rocko|Eddy|Fred|Ralph|Grandpa)\b/i;   // men's voices kept off the radio for sounding made up: still better than a woman's for a man
+  constructor() { this.speech = new RadioSpeech(); this.u = null; this._n = -1; this._cast = {}; this.pool(); }   // (asked for early: a browser loads its voices late)
   // the system's male English voices, the natural-sounding ones first (re-read when the browser has loaded more)
   pool() {
     const all = typeof speechSynthesis !== 'undefined' ? speechSynthesis.getVoices?.() || [] : [], R = RadioSpeech;
@@ -32064,27 +32072,30 @@ class StoryVoice {
     const rank = v => (R.MALE.test(v.name) ? 0 : 2) + (/Natural|Online|Enhanced|Premium|Neural/i.test(v.name) ? 0 : 1);
     this._n = all.length; this._cast = null;
     this._pool = all.filter(v => /^en[-_]/i.test(v.lang) && !R.AVOID.test(v.name) && !R.FEMALE.test(v.name) && !StoryVoice.FEMALE.test(v.name)).sort((a, b) => rank(a) - rank(b));
+    if (!this._pool.length) this._pool = all.filter(v => /^en[-_]/i.test(v.lang) && StoryVoice.SPARE.test(v.name));
     return this._pool;
   }
   // each speaker's voice: in STORY_VOICE's order, the first free one with an accent it prefers, else any free one, else
-  // one already given (the pitch and pace still tell them apart)
+  // the one fewest have, but never Shawn's (everybody talks to him; the pitch and pace tell the rest apart)
   cast() {
     const pool = this.pool(); if (this._cast) return this._cast;
-    const free = pool.slice(), out = {};
+    const free = pool.slice(), out = {}, used = v => Object.values(out).filter(x => x === v).length;
+    const shared = () => { const q = pool.filter(v => v !== out.shawn); return (q.length ? q : pool).slice().sort((a, b) => used(a) - used(b))[0]; };
     for (const [who, V] of Object.entries(STORY_VOICE)) {
-      const v = V.accent.map(a => free.find(x => a.test(x.lang))).find(Boolean) || free[0] || pool[Object.keys(out).length % (pool.length || 1)];
+      const v = V.accent.map(a => free.find(x => a.test(x.lang))).find(Boolean) || free[0] || shared();
       if (v) { out[who] = v; const k = free.indexOf(v); if (k >= 0) free.splice(k, 1); }
     }
     return (this._cast = out);
   }
-  voice(who) { return this.cast()[who] || null; }
+  voice(who) { return this.cast()[who] || this.pool()[0] || null; }
   // the words as they are said: pauses for the dashes and ellipses, callsigns as words, not letters
   static said(text) { return text.replace(/[—…]/g, ', ').replace(/\.\.\./g, ', ').replace(/\b[A-Z]{2,}\b/g, w => (RadioSpeech.SPELL.has(w) ? w.split('').join(' ') : w[0] + w.slice(1).toLowerCase())); }
   static time(who, text) { return 0.9 + text.split(/\s+/).length * 0.42 / ((STORY_VOICE[who] || {}).rate || 1); }   // about 2.4 words a second
   say(who, text, volume = 0.8) {
     if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return null;
     const V = STORY_VOICE[who] || { pitch: 0.8, rate: 1 }, u = new SpeechSynthesisUtterance(StoryVoice.said(text)), v = this.voice(who);
-    if (v) { u.voice = v; u.lang = v.lang; }
+    if (!v) return null;   // no man's voice here (or none loaded yet): the subtitle alone, never the browser's own default, a woman's
+    u.voice = v; u.lang = v.lang;
     Object.assign(u, { pitch: V.pitch, rate: V.rate, volume: clamp(volume, 0, 1) });
     this.u = u;   // held so the browser doesn't drop it mid-sentence
     try { speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { return null; }
@@ -32188,8 +32199,8 @@ class StoryCutscene {
     runway: { jet: true, fixed: true, view: (k, t, j) => { const [x, z] = StoryCutscene.RUNWAY_CAM; return { p: [x, StoryCutscene.ground + 1.6, z], look: add(j.p, [0, 1.2, 0]), fov: 30 }; } },
     // from the street, looking up: the airliner passing over at first light (the beat's liner; the aircraft left out)
     liner: { jet: false, fixed: true, view: () => { const L = StoryCutscene.liner; return L ? { p: L.cam, look: L.look, fov: 40 } : null; } },
-    // from a window seat, looking out and down at the water south of Melbourne (the Prologue's: STORY_PLACES)
-    window: { jet: false, view: (k, t, j, F) => { const [bx, bz] = STORY_PLACES.beach, [fx, fz] = STORY_PLACES.fleet; return { p: j.p, look: [lerp(bx, fx, k), 0, lerp(bz, fz, k)], fov: 44 }; } },
+    // from a window seat, looking out and down at the water off Seoul (the Prologue's: STORY_PLACES)
+    window: { jet: false, view: (k, t, j, F) => { const [bx, bz] = STORY_PLACES.base, [fx, fz] = STORY_PLACES.stage; return { p: j.p, look: [lerp(bx, fx, k), 0, lerp(bz, fz, k)], fov: 44 }; } },
     // beyond the runway's far end, low, looking back up it: the aircraft comes over the whole of it, and over the camera
     past: { jet: true, fixed: true, view: (k, t, j) => ({ p: [RWY09.x1 + 150, StoryCutscene.field + 2, RWY09.z + 26], look: add(j.p, [0, -3, 0]), fov: 16 + 34 * clamp(t / 6.6, 0, 1) ** 3 }) },
     // the pair over the sea from the lead's left, a little high: the lead, the wingman beyond it, the water
