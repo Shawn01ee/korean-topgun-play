@@ -8105,6 +8105,10 @@ I18N.add('ko', {
   '[rotor noise, alarms]': '[로터 소음, 경보음]',
   '[GUARD — the international emergency frequency]': '[GUARD — 국제 비상 주파수]',
   'Press E or click to eject': 'E 키를 누르거나 클릭해 탈출',
+  'TIGER FLIGHT · COVERING THE MEDEVAC ROUTE': 'TIGER 편대 · 의무후송 항로 엄호',
+  'TIGER — SHAWN, YOU': 'TIGER — 숀, 당신',
+  'FALCON — JUN, YOUR WINGMAN': 'FALCON — 준, 윙맨',
+  'ORCA — HOYOUNG, ON THE DESTROYER': 'ORCA — 호영, 구축함',
   'Best with sound: the radio, the engines, the missile warning.': '소리를 켜면 더 좋습니다: 무전, 엔진, 미사일 경보가 나옵니다.',
   // the Prologue's flight (story/prologue_flight.js): its entry, its goal, the warning the script gives
   'FRIENDLY VOICES': 'FRIENDLY VOICES',   // (chapter titles stay as the bible leaves them)
@@ -16607,8 +16611,9 @@ class RadioChannel {
     this.queue.push({ from, text, dur: clamp(1.6 + text.length * 0.055, 2.2, 7) });
     if (this.queue.length > 6) this.queue.shift();
   }
-  // a line of a story's script (story/prologue_flight.js): the creator's words as written, so neither translated nor read
-  // out by the browser's voice (the English voice script is still to be written); the radio's clicks as for any call
+  // a line of a story's script (story/prologue_flight.js): already in the player's language (not translated again), and
+  // said by its speaker's own voice (from.say: story/cutscene.js, StoryVoice) for as long as it lasts; the radio's
+  // clicks as for any call
   script(from, text, dur) { this.queue.push({ from: { ...from, script: true }, text, dur: dur ?? clamp(1.6 + text.length * 0.055, 2.2, 7) }); }
   update(dt) {
     if (this.current) { this.current.t += dt; if (this.current.t < this.current.dur) return; this.audio?.radio?.('out'); this.current = null; this.gap = 0.35; }
@@ -16616,11 +16621,14 @@ class RadioChannel {
     this.current = { ...this.queue.shift(), t: 0 };
     this.log.push(this.current); if (this.log.length > 12) this.log.shift();
     this.audio?.radio?.('in');
-    if (this.voice && this.audio?.on && !this.current.from?.script) this._speak(this.current);
+    if (this.voice && this.audio?.on && (this.current.from?.say || !this.current.from?.script)) this._speak(this.current);
   }
   // the line stays up until it has been read out
   _speak(line) {
-    try { const u = this.speech.speak(line, this.audio?.radioVol ?? 0.8); if (u) u.onend = () => { if (this.current === line) line.t = line.dur; }; }
+    try {
+      const vol = this.audio?.radioVol ?? 0.8, own = line.from.say, u = own ? own(line, vol) : this.speech.speak(line, vol);
+      if (u && !own) u.onend = () => { if (this.current === line) line.t = line.dur; };   // (a story's line keeps its subtitle up for reading)
+    }
     catch (e) { this.voice = false; }
   }
 }
@@ -22800,8 +22808,8 @@ class StoryFlightOp extends GroundOperation {
   _entry(e) {
     const g = this.g, radio = g.director.radio;
     if (Array.isArray(e)) {
-      const [who, text, o = {}] = e, c = STORY_CAST[who];
-      radio.script({ call: o.as || (c.name ? `${c.call} · ${c.name}` : c.call), color: c.color }, text, StoryCutscene.dur(text) * (o.cut ? 0.65 : 1));
+      const [who, text, o = {}] = e, c = STORY_CAST[who], voice = this.app.cutscene.voice, said = StoryLine.voice(text, o);
+      radio.script({ call: StoryLine.label(who, o), color: c.color, say: (line, vol) => voice.say(who, said, vol) }, StoryLine.sub(text, o), StoryLine.time(who, text, o) * (o.cut ? 0.65 : 1));
       this.until = () => !radio.current && !radio.queue.length; return true;
     }
     if (e.pause) { this.wait = e.pause; return true; }
@@ -30657,8 +30665,9 @@ class WarOpening {
 // =====================================================================
 // The Prologue is the creator-approved scene and radio draft (Story Bible: drafts/00_PROLOGUE_SCENE_DRAFT.md, approved
 // 2026-12-30). Its lines are the original script, word for word: Korean between the Koreans, English with Ray, brevity
-// words on the air. They are not passed through the translation table: the English voice script and the subtitle
-// table are separate work (Story Bible 01 §9).
+// words on the air. Each is voiced in English with Korean subtitles (Story Bible 01 §9; the creator's choice of
+// 2026-12-30): the en and ko beside a line are the voice script and the subtitle, drafts the creator can change; the
+// original stays as it is. They are not passed through the translation table.
 // Scenes 1–5 and 7 are play scenes in the draft (play: true): with a flight the film hands over to it there
 // (story/prologue_flight.js runs the same entries on the radio, in flight) and comes back for what follows; scene 6,
 // the other cockpit, cuts in over the flight; scenes 0 and 8 are film.
@@ -30672,7 +30681,9 @@ class WarOpening {
 //                                                        (lead: s of quiet before it, in flight)
 //   { insert: 'mfd', dur }                               the other cockpit's display
 // An entry is
-//   [who, text, { as, cut }]   a transmission (as: the label instead of the cast's; cut: broken off early)
+//   [who, text, { en, ko, as, cut }]   a transmission: text the approved original, as written; en the English line the
+//                              voice says (the original when it is English); ko the Korean subtitle (the original
+//                              when it is Korean); as: the label instead of the cast's; cut: broken off early
 //   { pause: s }  silence      { sfx: text } a sound tag in the subtitle line      { shot: name } a cut to another shot
 //   { fx: name, text }         something that happens (story/cutscene.js: StoryCutscene._fx; in flight
 //                              StoryFlightOp._entry: bandits, splash, split, rwr, hit, warn)
@@ -30686,94 +30697,98 @@ const STORY_FILMS = {
     beats: [
       // scene 0
       { card: true, scene: 0, cue: 'dread', dur: 6, text: ['2034 · SOUTH OF MELBOURNE, AT SEA'], at: [0.8] },
+      { card: true, scene: 0, cue: 'dread', dur: 7.5, text: ['TIGER FLIGHT · COVERING THE MEDEVAC ROUTE', 'TIGER — SHAWN, YOU', 'FALCON — JUN, YOUR WINGMAN', 'ORCA — HOYOUNG, ON THE DESTROYER'], at: [0.4, 1.9, 3.1, 4.3] },
       // scene 1 — the patrol
       { shot: 'chase', scene: 1, play: true, lead: 3, say: [
         { pause: 0.8 },
-        ['jun', '숀아, 연료.'],
-        ['shawn', '아까 불렀잖아.'],
-        ['jun', '또 불러.'],
-        ['shawn', '…TIGER, 6.2.'],
-        ['jun', 'FALCON, 6.4. 거봐, 니가 더 먹었어.'],
-        ['shawn', '아 준 형, 좀.'],
+        ['jun', '숀아, 연료.', { en: 'Shawn. Fuel check.' }],
+        ['shawn', '아까 불렀잖아.', { en: 'I just called it.' }],
+        ['jun', '또 불러.', { en: 'Call it again.' }],
+        ['shawn', '…TIGER, 6.2.', { en: 'TIGER, six point two.', ko: '…TIGER, 연료 6.2.' }],
+        ['jun', 'FALCON, 6.4. 거봐, 니가 더 먹었어.', { en: 'FALCON, six point four. See? You burned more.' }],
+        ['shawn', '아 준 형, 좀.', { en: 'Come on, Jun. Seriously.' }],
       ] },
       { shot: 'abeam', scene: 1, play: true, lead: 1.5, say: [
-        ['hoyoung', 'TIGER, ORCA. Picture clean. 헬기 두 번째 왕복 시작합니다.'],
-        ['shawn', 'TIGER, copy. …호영아, 오늘 조용하다.'],
-        ['hoyoung', '형, 그런 말 하지 마요.'],
+        ['hoyoung', 'TIGER, ORCA. Picture clean. 헬기 두 번째 왕복 시작합니다.', { en: 'TIGER, ORCA. Picture clean. The helos are starting their second run.', ko: 'TIGER, ORCA. 공중 상황 이상 없음. 헬기 두 번째 왕복 시작합니다.' }],
+        ['shawn', 'TIGER, copy. …호영아, 오늘 조용하다.', { en: 'TIGER, copy. Quiet today, Hoyoung.', ko: 'TIGER, 확인. …호영아, 오늘 조용하다.' }],
+        ['hoyoung', '형, 그런 말 하지 마요.', { en: 'Don\'t say that, Shawn.' }],
       ] },
       // scene 2 — the first fight
       { shot: 'nose', scene: 2, play: true, lead: 4, say: [
         { fx: 'bandits' },
-        ['hoyoung', 'TIGER, ORCA. Two bandits, BRAA 1-9-0, 30, medium, hot. 헬기 항로 쪽으로 들어와요.'],
-        ['shawn', 'TIGER, contact. 준 형, 왼쪽 거 가져가.'],
-        ['jun', 'FALCON, 왼쪽.'],
+        ['hoyoung', 'TIGER, ORCA. Two bandits, BRAA 1-9-0, 30, medium, hot. 헬기 항로 쪽으로 들어와요.', { en: 'TIGER, ORCA. Two bandits, BRAA one-niner-zero, thirty, medium, hot. Heading for the helo route.', ko: 'TIGER, ORCA. 적기 둘, 방위 190, 30마일, 중고도, 접근 중. 헬기 항로 쪽으로 들어와요.' }],
+        ['shawn', 'TIGER, contact. 준 형, 왼쪽 거 가져가.', { en: 'TIGER, contact. Jun, take the left one.', ko: 'TIGER, 포착. 준 형, 왼쪽 거 가져가.' }],
+        ['jun', 'FALCON, 왼쪽.', { en: 'FALCON, left one.' }],
         { fx: 'fox' }, { pause: 3.2 }, { fx: 'splash' },
-        ['shawn', 'Splash one!'],
+        ['shawn', 'Splash one!', { ko: '하나 격추!' }],
         { fx: 'splash' },
-        ['jun', 'FALCON, splash. 하나는 형 거다.'],
-        ['shawn', '웃기지 마. 그것도 내가 몰아준 거야.'],
-        ['jun', '병신아, 착륙이나 똑바로 해.'],
+        ['jun', 'FALCON, splash. 하나는 형 거다.', { en: 'FALCON, splash. That one\'s mine.', ko: 'FALCON, 격추. 하나는 형 거다.' }],
+        ['shawn', '웃기지 마. 그것도 내가 몰아준 거야.', { en: 'Don\'t kid yourself. I set that one up for you.' }],
+        ['jun', '병신아, 착륙이나 똑바로 해.', { en: 'Dumbass. Worry about your landings.' }],
       ] },
       // scene 3 — the signal
       { shot: 'chase', scene: 3, play: true, lead: 9, say: [
-        ['hoyoung', 'TIGER, ORCA. Pop-up, single, BRAA 2-3-0, 38…', { cut: true }],
+        ['hoyoung', 'TIGER, ORCA. Pop-up, single, BRAA 2-3-0, 38…', { cut: true, en: 'TIGER, ORCA. Pop-up, single group, BRAA two-three-zero, thirty-eight...', ko: 'TIGER, ORCA. 하나 갑자기 떴어요, 방위 230, 38마일…' }],
         { pause: 1.2 },
-        ['hoyoung', '…faded. 놓쳤어요.'],
-        ['shawn', 'TIGER, clean. 내 쪽엔 아무것도 없어.'],
-        ['jun', 'FALCON, clean, naked.'],
-        ['hoyoung', '형, 잠깐만. …또 떴다가 없어졌어요. 이거 노이즈 아니에요.'],
-        ['shawn', '그럼 뭔데.'],
-        ['hoyoung', '모르겠어요. 근데 계속 형 쪽으로 붙어요.'],
+        ['hoyoung', '…faded. 놓쳤어요.', { en: 'Faded. Lost it.', ko: '…사라졌어요. 놓쳤어요.' }],
+        ['shawn', 'TIGER, clean. 내 쪽엔 아무것도 없어.', { en: 'TIGER, clean. Nothing on my scope.', ko: 'TIGER, 레이더 접촉 없음. 내 쪽엔 아무것도 없어.' }],
+        ['jun', 'FALCON, clean, naked.', { ko: 'FALCON, 레이더 접촉 없음, 경보 없음.' }],
+        ['hoyoung', '형, 잠깐만. …또 떴다가 없어졌어요. 이거 노이즈 아니에요.', { en: 'Hold on, Shawn. It came up and faded again. That\'s not noise.' }],
+        ['shawn', '그럼 뭔데.', { en: 'Then what is it?' }],
+        ['hoyoung', '모르겠어요. 근데 계속 형 쪽으로 붙어요.', { en: 'I don\'t know. But it keeps closing on you.' }],
       ] },
       // scene 4 — the split
       { shot: 'far', scene: 4, play: true, lead: 5, say: [
         { sfx: '[rotor noise, alarms]' },
-        ['medevac', 'Any fighter, MEDEVAC 1-1! 적 헬기 두 대 따라붙었다, 저고도, 해안선 북쪽! 부상자 열한 명 탑승!'],
-        ['jun', 'ORCA, FALCON. 그거 숀 쪽으로 가는 거 확실해?'],
-        ['hoyoung', '…확실하진 않아요. 근데 그렇게 보여요.'],
-        ['medevac', 'Taking fire! Taking fire!'],
+        ['medevac', 'Any fighter, MEDEVAC 1-1! 적 헬기 두 대 따라붙었다, 저고도, 해안선 북쪽! 부상자 열한 명 탑승!', { en: 'Any fighter, MEDEVAC one-one! Two enemy helos on us, low, north of the coastline! Eleven wounded on board!', ko: '아무 전투기나, MEDEVAC 1-1! 적 헬기 두 대 따라붙었다, 저고도, 해안선 북쪽! 부상자 열한 명 탑승!' }],
+        ['jun', 'ORCA, FALCON. 그거 숀 쪽으로 가는 거 확실해?', { en: 'ORCA, FALCON. You sure that thing\'s going for Shawn?' }],
+        ['hoyoung', '…확실하진 않아요. 근데 그렇게 보여요.', { en: 'Not sure. But that\'s what it looks like.' }],
+        ['medevac', 'Taking fire! Taking fire!', { ko: '공격받고 있다! 공격받고 있다!' }],
         { pause: 1.4 },
-        ['jun', '숀아. 형 간다.'],
-        ['shawn', '뭐?'],
-        ['jun', '저기 열한 명이야.'],
-        ['shawn', '준 형, 잠깐만—', { cut: true }],
-        ['jun', '정신 차리고 있어, 이 새끼야. 뭐 뜨면 바로 빼.'],
-        ['jun', 'FALCON, splitting north.'],
+        ['jun', '숀아. 형 간다.', { en: 'Shawn. I\'m going.' }],
+        ['shawn', '뭐?', { en: 'What?' }],
+        ['jun', '저기 열한 명이야.', { en: 'There\'s eleven of them out there.' }],
+        ['shawn', '준 형, 잠깐만—', { cut: true, en: 'Jun, wait—' }],
+        ['jun', '정신 차리고 있어, 이 새끼야. 뭐 뜨면 바로 빼.', { en: 'Stay sharp, you little shit. Anything shows up, you get out.' }],
+        ['jun', 'FALCON, splitting north.', { ko: 'FALCON, 북쪽으로 이탈.' }],
         { fx: 'split' },
         { pause: 1.6 },
-        ['shawn', '…씨발.'],
+        ['shawn', '…씨발.', { en: 'Fuck.' }],
       ] },
       // scene 5 — guard
       { shot: 'close', scene: 5, play: true, lead: 7, say: [
         { sfx: '[GUARD — the international emergency frequency]' },
-        ['ray', 'Korean fighter, south of the heads, heading two-three-zero. Turn south. Now.', { as: 'GUARD' }],
-        ['shawn', '…뭐야.'],
-        ['ray', '…Shawn.', { as: 'GUARD' }],
+        ['ray', 'Korean fighter, south of the heads, heading two-three-zero. Turn south. Now.', { as: 'GUARD', ko: '포트필립 만 입구 남쪽, 기수 230의 한국 전투기. 남쪽으로 돌려. 지금.' }],
+        ['shawn', '…뭐야.', { en: 'What the hell?' }],
+        ['ray', '…Shawn.', { as: 'GUARD', ko: '…숀.' }],
         { pause: 1.6 },
-        ['shawn', 'Ray?'],
-        ['ray', "Turn around, mate. I'm not joking."],
-        ['shawn', 'Where the fuck are you, Ray?'],
-        ['ray', 'Shawn. Just go home.'],
-        ['shawn', 'I fucking tried.'],
+        ['shawn', 'Ray?', { ko: '레이?' }],
+        ['ray', "Turn around, mate. I'm not joking.", { ko: '돌아가, 야. 농담 아니야.' }],
+        ['shawn', 'Where the fuck are you, Ray?', { ko: '레이, 씨발 너 지금 어디야?' }],
+        ['ray', 'Shawn. Just go home.', { ko: '숀. 그냥 집에 가.' }],
+        ['shawn', 'I fucking tried.', { ko: '나도 씨발 그러려고 했어.' }],
         { pause: 1.8 },
       ] },
       // scene 6 — another cockpit: no face, no voice
       { insert: 'mfd', scene: 6, dur: 5, lead: 1.5 },
       // scene 7 — the hit
       { shot: 'nose', scene: 7, play: true, lead: 1, say: [
-        ['hoyoung', '형, 또 떴어요, 아까 그거—', { cut: true }],
+        ['hoyoung', '형, 또 떴어요, 아까 그거—', { cut: true, en: 'Shawn, it\'s back, the same one—' }],
         { fx: 'rwr' },
-        ['shawn', 'TIGER, spike— missile, missile! Defending!'],
-        ['hoyoung', '아 씨발, 형 빼요! 빼!'],
+        ['shawn', 'TIGER, spike— missile, missile! Defending!', { ko: 'TIGER, 경보— 미사일, 미사일! 회피 기동!' }],
+        ['hoyoung', '아 씨발, 형 빼요! 빼!', { en: 'Oh shit— Shawn, break! Break!' }],
         { fx: 'hit' }, { shot: 'trail' }, { pause: 1.4 },
         { fx: 'warn', text: 'ENGINE FIRE' }, { fx: 'warn', text: 'HYD' },
-        ['shawn', 'TIGER, hit… hit. 엔진 화재.'],
-        ['hoyoung', 'TIGER, ORCA! 상태 말해요. 형!'],
-        ['shawn', '…ORCA, TIGER. 못 버텨. 탈출한다.'],
+        ['shawn', 'TIGER, hit… hit. 엔진 화재.', { en: 'TIGER, I\'m hit... hit. Engine fire.', ko: 'TIGER, 피격… 피격. 엔진 화재.' }],
+        ['hoyoung', 'TIGER, ORCA! 상태 말해요. 형!', { en: 'TIGER, ORCA! Talk to me. Shawn!' }],
+        ['shawn', '…ORCA, TIGER. 못 버텨. 탈출한다.', { en: 'ORCA, TIGER. Can\'t hold it. Ejecting.' }],
         { eject: true },
       ] },
       // scene 8 — the dark, the voices again, the title
-      { card: true, scene: 8, dur: 10, wind: true, text: [{ text: '"숀아. 형 간다."' }, { text: '"Shawn. Just go home."' }, { text: '"형 빼요! 빼!"' }], at: [1.8, 4.4, 7] },
+      { card: true, scene: 8, dur: 10, wind: true, at: [1.8, 4.4, 7], text: [
+        { who: 'jun', line: '숀아. 형 간다.', en: "Shawn. I'm going." },
+        { who: 'ray', line: 'Shawn. Just go home.', ko: '숀. 그냥 집에 가.' },
+        { who: 'hoyoung', line: '형 빼요! 빼!', en: 'Shawn, break! Break!' }] },
       { card: true, scene: 8, cue: 'dread', dur: 6, big: 'FRIENDLY VOICES', text: ['PROLOGUE'], at: [0.9] },
       { card: true, scene: 8, cue: 'dread', dur: 4.5, text: ['NEXT · CHAPTER 01 · BEFORE THE SKY FELL'], at: [0.4] },
     ],
@@ -30785,22 +30800,81 @@ const STORY_FILMS = {
 // IntroScreens, ShotCamera, WarScore) with a story's voices: each line under its callsign and name, a sound tag when
 // something is heard and not said, the warnings when the aircraft is hit, the eject handle for the player to pull,
 // the other cockpit's display.
-// The lines are the creator's script as written; no browser voice reads them (the English voice script is still to
-// be written), only the radio's clicks and static. A film with a flight (film.flight) hands the player the aircraft at
+// Every line is said in English by its speaker's own voice (StoryVoice: male browser voices, a pitch and a pace to
+// the character) and shown in the player's language: the Korean subtitle on the Korean screen, the English line on
+// the English one (StoryLine; the lines: story/films.js). A film with a flight (film.flight) hands the player the aircraft at
 // its first play scene (story/prologue_flight.js) and is played again after it, from the scene that follows; the
 // flight cuts the other cockpit's insert in over itself (insertOver). Esc skips to the flight, or to the end; the
 // chapter counts as seen either way.
-//   STORY_CAST      who speaks: callsign, name, subtitle colour
+//   STORY_CAST      who speaks: callsign, name (and in Korean), subtitle colour
+//   STORY_VOICE     how each one sounds; StoryVoice says a line in it
+//   StoryLine       what a line says aloud and what it shows
 //   StoryScreens    the words on the screen (IntroScreens, with the story's subtitles, warnings, eject and insert)
 //   StoryCutscene   the order of it all, the shots, what happens in them, and the way back to the chapters
 // =====================================================================
 const STORY_CAST = {
-  shawn: { call: 'TIGER', name: 'SHAWN', color: 'hud' },
-  jun: { call: 'FALCON', name: 'JUN', color: 'green' },
-  hoyoung: { call: 'ORCA', name: 'HOYOUNG', color: '' },
-  ray: { call: 'GUARD', name: 'RAY', color: 'red' },   // heard on guard, not on his own frequency
+  shawn: { call: 'TIGER', name: 'SHAWN', ko: '숀', color: 'hud' },
+  jun: { call: 'FALCON', name: 'JUN', ko: '준', color: 'green' },
+  hoyoung: { call: 'ORCA', name: 'HOYOUNG', ko: '호영', color: '' },
+  ray: { call: 'GUARD', name: 'RAY', ko: '레이', color: 'red' },   // heard on guard, not on his own frequency
   medevac: { call: 'MEDEVAC 1-1', color: 'white' },     // an army medical evacuation helicopter
 };
+// How each one sounds (Story Bible 02, 09): male English voices only, lower than the system's own and at a radio pace,
+// a different voice for each where the system has several (taken in this order), by accent where it can be: an
+// Australian one for Ray, else British; the Koreans' American, else British
+const STORY_VOICE = {
+  ray: { pitch: 0.86, rate: 0.92, accent: [/^en[-_]AU/i, /^en[-_]GB/i] },    // easy, unhurried, never raised
+  shawn: { pitch: 0.8, rate: 1.04, accent: [/^en[-_]US/i, /^en[-_]GB/i] },   // direct, quick, the temper close under it
+  jun: { pitch: 0.64, rate: 0.95, accent: [/^en[-_]US/i, /^en[-_]GB/i] },    // the older one: low, steady, short
+  hoyoung: { pitch: 0.92, rate: 1.06, accent: [/^en[-_]US/i, /^en[-_]GB/i] }, // precise and a little quicker; the pressure gets into it
+  medevac: { pitch: 0.76, rate: 1.14, accent: [] },                          // under fire
+};
+const StoryLine = {
+  ko: () => I18N.lang === 'ko',
+  voice: (text, o = {}) => o.en ?? text,                                   // what is said: English
+  sub: (text, o = {}) => (StoryLine.ko() ? o.ko ?? text : o.en ?? text),   // what is shown
+  label: (who, o = {}) => { const c = STORY_CAST[who], n = StoryLine.ko() ? c.ko || c.name : c.name; return o.as || (n ? `${c.call} · ${n}` : c.call); },
+  // s it stays up: long enough to read the subtitle and to hear the line
+  time: (who, text, o = {}) => Math.max(StoryCutscene.dur(StoryLine.sub(text, o)), StoryVoice.time(who, StoryLine.voice(text, o))),
+};
+class StoryVoice {
+  static FEMALE = /\b(Tara|Veena|Isha|Kyoko|Matilda|Nicky|Zoe|Joelle|Noelle|Sinji|Martha|Kate|Serena|Stephanie)\b/i;   // beyond RadioSpeech.FEMALE
+  constructor() { this.speech = new RadioSpeech(); this.u = null; this._n = -1; this._cast = {}; }
+  // the system's male English voices, the natural-sounding ones first (re-read when the browser has loaded more)
+  pool() {
+    const all = typeof speechSynthesis !== 'undefined' ? speechSynthesis.getVoices?.() || [] : [], R = RadioSpeech;
+    if (all.length === this._n) return this._pool;
+    const rank = v => (R.MALE.test(v.name) ? 0 : 2) + (/Natural|Online|Enhanced|Premium|Neural/i.test(v.name) ? 0 : 1);
+    this._n = all.length; this._cast = null;
+    this._pool = all.filter(v => /^en[-_]/i.test(v.lang) && !R.AVOID.test(v.name) && !R.FEMALE.test(v.name) && !StoryVoice.FEMALE.test(v.name)).sort((a, b) => rank(a) - rank(b));
+    return this._pool;
+  }
+  // each speaker's voice: in STORY_VOICE's order, the first free one with an accent it prefers, else any free one, else
+  // one already given (the pitch and pace still tell them apart)
+  cast() {
+    const pool = this.pool(); if (this._cast) return this._cast;
+    const free = pool.slice(), out = {};
+    for (const [who, V] of Object.entries(STORY_VOICE)) {
+      const v = V.accent.map(a => free.find(x => a.test(x.lang))).find(Boolean) || free[0] || pool[Object.keys(out).length % (pool.length || 1)];
+      if (v) { out[who] = v; const k = free.indexOf(v); if (k >= 0) free.splice(k, 1); }
+    }
+    return (this._cast = out);
+  }
+  voice(who) { return this.cast()[who] || null; }
+  // the words as they are said: pauses for the dashes and ellipses, callsigns as words, not letters
+  static said(text) { return text.replace(/[—…]/g, ', ').replace(/\.\.\./g, ', ').replace(/\b[A-Z]{2,}\b/g, w => (RadioSpeech.SPELL.has(w) ? w.split('').join(' ') : w[0] + w.slice(1).toLowerCase())); }
+  static time(who, text) { return 0.9 + text.split(/\s+/).length * 0.42 / ((STORY_VOICE[who] || {}).rate || 1); }   // about 2.4 words a second
+  say(who, text, volume = 0.8) {
+    if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') return null;
+    const V = STORY_VOICE[who] || { pitch: 0.8, rate: 1 }, u = new SpeechSynthesisUtterance(StoryVoice.said(text)), v = this.voice(who);
+    if (v) { u.voice = v; u.lang = v.lang; }
+    Object.assign(u, { pitch: V.pitch, rate: V.rate, volume: clamp(volume, 0, 1) });
+    this.u = u;   // held so the browser doesn't drop it mid-sentence
+    try { speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { return null; }
+    return u;
+  }
+  hush() { try { if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); } catch (e) { /* no speech */ } }
+}
 
 class StoryScreens extends IntroScreens {
   film() {
@@ -30826,12 +30900,12 @@ class StoryScreens extends IntroScreens {
   }
   // a camera shot: no caption, no card
   shot() { this.typing = []; this.root.classList.remove('carded', 'slam'); this.kick.textContent = ''; this.place.textContent = ''; }
-  // a transmission: callsign and name, the line as written, the radio's click (IntroScreens.tick closes it with the squelch)
+  // a transmission: callsign and name, the subtitle, the radio's click (IntroScreens.tick closes it with the squelch)
   speak(who, text, o = {}, dur = 3) {
-    const from = STORY_CAST[who], label = o.as || (from.name ? `${from.call} · ${from.name}` : from.call);
+    const from = STORY_CAST[who], shown = StoryLine.sub(text, o);
     this.tagT = 0; this.subEl.classList.remove('sfx');
-    this.sub = { from, text, t: 0, dur };
-    this.subEl.replaceChildren(h('b', { class: 'call ' + (from.color || '') }, label + ': '), text);
+    this.sub = { from, text: shown, t: 0, dur };
+    this.subEl.replaceChildren(h('b', { class: 'call ' + (from.color || '') }, StoryLine.label(who, o) + ': '), shown);
     this.flow.app.audio.radio?.('in');
   }
   // something heard, not said: in the subtitle line, without the radio's clicks
@@ -30864,7 +30938,7 @@ class StoryCutscene {
   };
   constructor(app) {
     Object.assign(this, { app, active: false, mode: null, film: null, chapter: null, flown: false, i: -1, bt: 0, qi: 0, next: 0, shotName: null, waiting: false, rwr: 0, rwrOn: false, damaged: false, health: 100, reached: false });
-    this.screens = new StoryScreens(this); this.camera = new ShotCamera(); this.score = new WarScore(app.audio);
+    this.screens = new StoryScreens(this); this.camera = new ShotCamera(); this.score = new WarScore(app.audio); this.voice = new StoryVoice();
     document.addEventListener('keydown', e => this.key(e), true);
   }
   get beat() { return this.film?.beats[this.i] || null; }
@@ -30903,7 +30977,7 @@ class StoryCutscene {
     if (!b) { this.finish(); return; }
     if ((b.play || b.insert) && this.film.flight && !this.flown) { this._fly(); return; }   // the player has the aircraft from here
     this.screens.clear(); this.rwrOn = false;
-    if (b.card) { this.score.play(b.cue || null); this.screens.beat({ ...b, lines: b.text }); if (b.wind) this._wind(b.dur); }
+    if (b.card) { this.score.play(b.cue || null); this.spoke = []; this.screens.beat({ ...b, lines: b.text.map(l => (l.who ? { text: `"${StoryLine.sub(l.line, l)}"` } : l)) }); if (b.wind) this._wind(b.dur); }
     else if (b.insert) { this.score.play(null); this.screens.shot(); this.screens.insert('watch'); }
     else { this.score.play(null); this.screens.shot(); if (!this.damaged) this._place(); this._shot(b.shot); }
   }
@@ -30947,10 +31021,11 @@ class StoryCutscene {
   _run() {
     const b = this.beat;
     if (b.insert) { this._insert(); if (this.bt >= b.dur) this._beat(this.i + 1); return; }
+    if (b.card) (b.text || []).forEach((l, k) => { if (l.who && !this.spoke[k] && this.bt >= (b.at?.[k] ?? 0)) { this.spoke[k] = true; this._say(l.who, StoryLine.voice(l.line, l)); } });   // the voices again, in the dark
     const say = b.say || [];
-    while (this.qi < say.length && this.bt >= this.next) {
+    while (this.qi < say.length && this.bt >= this.next && !(this.talking && this.bt < this.next + 4)) {   // (a line still being said holds the next a little)
       const e = say[this.qi++];
-      if (Array.isArray(e)) { const [who, text, o = {}] = e, d = StoryCutscene.dur(text) * (o.cut ? 0.65 : 1); this.screens.speak(who, text, o, d); this.next = this.bt + d + StoryCutscene.GAP; }
+      if (Array.isArray(e)) { const [who, text, o = {}] = e, d = StoryLine.time(who, text, o) * (o.cut ? 0.65 : 1); this.screens.speak(who, text, o, d); this._say(who, StoryLine.voice(text, o)); this.next = this.bt + d + StoryCutscene.GAP; }
       else if (e.pause) this.next = this.bt + e.pause;
       else if (e.sfx) { this.screens.tag(tr(e.sfx), StoryCutscene.TAG); this.next = this.bt + StoryCutscene.TAG; }
       else if (e.shot) this._shot(e.shot);
@@ -30958,6 +31033,12 @@ class StoryCutscene {
       else if (e.eject) { this.waiting = true; this.rwrOn = false; this.screens.eject(true); return; }
     }
     if (this.qi >= say.length && this.bt >= Math.max(this.next, b.dur || 0)) this._beat(this.i + 1);
+  }
+  // a line said aloud, when the sound and the radio voice are on (Settings: the same switch as the radio's)
+  _say(who, text) {
+    const app = this.app; if (!app.audio.on || !app.save.settings.voice) return;
+    const u = this.voice.say(who, text, app.audio.radioVol ?? 0.8); this.talking = !!u;
+    if (u) u.onend = u.onerror = () => { if (this.voice.u === u) this.talking = false; };
   }
   // what happens in a shot
   _fx(e) {
@@ -31014,7 +31095,7 @@ class StoryCutscene {
     if (!this.active) return;
     if (this.mode === 'insert') { this._endInsert(); return; }
     const app = this.app, g = app.game;
-    this.active = false; this.mode = null; this.waiting = false; this.rwrOn = false;
+    this.active = false; this.mode = null; this.waiting = false; this.rwrOn = false; this.talking = false; this.voice.hush();
     g.rig.shot = null; g.rig.i = 1; g.rig.blend = 1; g.jet.health = this.health; this.damaged = false;
     this.screens.clear(); this.screens.close(); this.score.play(null);
     app.input.clear(); app.bus.emit(EV.INTRO, { phase: 'lobby' });
