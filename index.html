@@ -605,13 +605,19 @@
   .story-window i { position:absolute; left:50%; top:50%; width:min(50vh,40vw); height:min(66vh,52vw); transform:translate(-50%,-50%); border-radius:44%/36%; border:2.4vh solid #2a3040; box-shadow:0 0 0 1.2vh #171c28,0 0 0 1.6vh #3a4256,inset 0 0 5vh rgba(5,7,12,.85),0 0 0 200vmax #0b0e16; }
   .story-blink { position:absolute; inset:0; z-index:20; background:#05070c; pointer-events:none; animation:story-flash .7s ease-out both; }
   .story-file .note { position:absolute; left:56%; top:87%; margin:0; font:700 5.6cqh/1 'Nanum Pen Script','Bradley Hand','Segoe Print',cursive; color:#1f3f8f; transform:rotate(-2deg); white-space:nowrap; }
+  /* CH04 (story/ch04_brothers.js): what the helicopter has left */
+  #story-escort { position:absolute; left:50%; top:96px; transform:translateX(-50%); z-index:8; display:none; pointer-events:none; padding:7px 16px 10px; background:#0d182cc9; border-bottom:2px solid #9effa8; text-align:center; color:#d5ecd9; font:700 13px/1.4 'JetBrains Mono',monospace; }
+  #story-escort.on { display:block; } body.menu #story-escort, body:not(.play) #story-escort { display:none; }
+  #story-escort p { margin:0 0 6px; } #story-escort .hull { width:200px; height:7px; margin:0 auto; background:#1c2740; } #story-escort .hull i { display:block; height:100%; width:100%; background:#9effa8; }
+  #story-escort.hot { border-color:#ffb56b; } #story-escort.low { color:#ff8a7a; border-color:#ff5a4e; } #story-escort.low .hull i { background:#ff5a4e; }
   /* CH03 (story/ch03_scramble.js): how often Ray has had the player in his sights */
   #story-duel { position:absolute; left:50%; top:96px; transform:translateX(-50%); z-index:8; display:none; pointer-events:none; padding:8px 16px 10px; background:#0d182cc9; border-bottom:2px solid #8a98b4; text-align:center; color:#d5deec; font:700 13px/1.4 'JetBrains Mono',monospace; }
   #story-duel.on { display:block; } body.menu #story-duel, body:not(.play) #story-duel { display:none; }
   #story-duel p { margin:0 0 6px; } #story-duel.hot { color:#ff8a7a; border-color:#ff5a4e; }
   #story-duel .aim { width:190px; height:6px; margin:0 auto 7px; background:#1c2740; } #story-duel .aim i { display:block; width:0; height:100%; background:#ff5a4e; }
   #story-duel .pips { display:flex; gap:7px; justify-content:center; } #story-duel .pips i { width:14px; height:8px; background:#9effa8; } #story-duel .pips i.lost { background:#ff5a4e; }
-  .story-file .lines .note.beside { position:static; margin-left:1em; font-size:5.2cqh; line-height:1; transform:rotate(-1.5deg); }
+  html:not([lang="ko"]) .story-file .note { font-size:4.5cqh; }
+  .story-file .lines .note.beside { position:static; margin-left:.8em; line-height:1; transform:rotate(-1.5deg); }
   /* Hoyoung's file (story/casefile.js): a typed sheet, the blacked-out words, the flight record */
   .story-file .paper { position:absolute; left:10.6%; top:5.4%; right:9%; color:#1d2433; font-family:'JetBrains Mono',monospace; }
   .story-file .paper p { margin:0; }
@@ -8323,9 +8329,29 @@ I18N.add('ko', {
   'FLARES: HE SHOOK IT OFF': '플레어에 따돌림',
   'RAY HAS YOU IN HIS SIGHTS': '레이의 조준',
   'HE HAD YOU: {n} OF {of}': '쐈다면 끝: {n}/{of}',
+  // CH04 (story/films.js, story/board.js, story/ch04_brothers.js)
+  '2034 · OFF SEOUL, THE SECOND DAY': '2034 · 서울 앞바다, 전쟁 둘째 날',
+  '2034 · THE FIRST DAY · 11 PM': '2034 · 전쟁 첫날 · 밤 11시',
+  'THE NEXT MORNING · FALCON': '다음 날 새벽 · FALCON',
+  'THAT EVENING': '그날 저녁',
+  'CHAPTER 04': '4장',
+  'NEXT · CHAPTER 05 · THE SILENT FLEET': '다음 · 5장 · THE SILENT FLEET',
+  'At sea, off Seoul · FALCON': '서울 앞바다 · FALCON',
+  "The next morning, from the other cockpit. You are FALCON, on TIGER's wing, over the helicopters bringing the wounded in.": '다음 날 새벽, 다른 조종석. 당신은 TIGER의 윙맨 FALCON입니다. 부상자를 옮기는 헬기를 지킵니다.',
+  'Bring MEDEVAC 1-1 home': 'MEDEVAC 1-1 데려오기',
+  "Hold TIGER's wing": 'TIGER 옆 지키기',
+  'Find Shawn': '숀 찾기',
+  'Six people home.': '여섯 명의 귀환.',
+  'The helicopter lost: from the split again.': '헬기를 잃으면 이탈한 순간부터 다시.',
+  'TIGER, until you leave him.': 'TIGER. 두고 떠나기 전까지.',
+  'Two attack helicopters.': '공격헬기 두 대.',
+  '[somebody is holding the button down. Breathing.]': '[누군가 송신 버튼을 누르고 있다. 숨소리.]',
+  'PARACHUTE IN THE WATER': '물 위에 낙하산',
+  'MEDEVAC 1-1 LOST · FROM THE SPLIT AGAIN': 'MEDEVAC 1-1 상실 · 이탈한 순간부터 다시',
   // Hoyoung's file (story/casefile.js)
+  "Jun's has no gap.": '준 형 기록은 안 비었다.',
   'Not the first time, this one.': '이 사람, 처음이 아니다.',
-  'Three seconds. I have seen this before.': '3초. 전에도 본 적 있다.',
+  'Three seconds. Seen it before.': '3초. 전에도 본 적 있다.',
   'TIGER SHOT DOWN · RECORDS GATHERED BY HOYOUNG': 'TIGER 피격 · 호영이 모은 기록',
   'TIGER · FLIGHT RECORD · ALTITUDE (m)': 'TIGER · 비행 기록 · 고도 (m)',
   'NO DATA · 3 s': '기록 없음 · 3초',
@@ -22865,15 +22891,15 @@ const CAMPAIGN_WAR = [
 //     charsPresent, missionRef, prerequisites, flags,
 //     cutsceneHooks, endingBranchContributions, portraitSlot }
 // setting: where and when it opens, for the main menu's card. A chapter with a film (film: story/films.js) plays it:
-// the Prologue's and CH01's to CH03's are the creator-approved drafts (Story Bible drafts/), their play scenes flown
-// (story/prologue_flight.js, story/ch01_sim.js, story/ch02_landing.js, story/ch03_scramble.js). A chapter with a missionRef instead flies it from the ordinary
+// the Prologue's and CH01's to CH04's are the creator-approved drafts (Story Bible drafts/), their play scenes flown
+// (story/prologue_flight.js, story/ch01_sim.js, story/ch02_landing.js, story/ch03_scramble.js, story/ch04_brothers.js). A chapter with a missionRef instead flies it from the ordinary
 // briefing (a stand-in is marked standIn: the briefing says so).
 const CAMPAIGN_STORY = [
   { id: 'ch00_prologue', order: 0,  act: 0, title: 'FRIENDLY VOICES',      status: 'draft', film: 'prologue', setting: '2034 · OFF SEOUL' },
   { id: 'ch01',          order: 1,  act: 1, title: 'BEFORE THE SKY FELL',  status: 'draft', film: 'ch01', setting: '2029 · MELBOURNE' },
   { id: 'ch02',          order: 2,  act: 1, title: 'NO PLACE LIKE HOME',   status: 'draft', film: 'ch02', setting: '2030 · MELBOURNE' },
   { id: 'ch03',          order: 3,  act: 1, title: 'SCRAMBLE',             status: 'draft', film: 'ch03', setting: '2034 · SEOUL, THE FIRST DAY' },
-  { id: 'ch04',          order: 4,  act: 1, title: 'BROTHERS IN ARMS',     status: 'stub' },
+  { id: 'ch04',          order: 4,  act: 1, title: 'BROTHERS IN ARMS',     status: 'draft', film: 'ch04', setting: '2034 · OFF SEOUL, THE SECOND DAY' },
   { id: 'ch05',          order: 5,  act: 2, title: 'THE SILENT FLEET',     status: 'stub' },
   { id: 'ch06',          order: 6,  act: 2, title: "SOMEBODY'S HOME",      status: 'stub' },
   { id: 'ch07',          order: 7,  act: 2, title: 'WHAT WE BECAME',       status: 'stub' },
@@ -22983,7 +23009,8 @@ function registerStoryScreens(menu, app) {
 //   { fx: name, text }         something that happens (story/cutscene.js: StoryCutscene._fx; in flight
 //                              StoryFlightOp._entry: bandits, splash, split, rwr, hit, warn)
 //   { note: [who, text, {…}] }  a message on his phone, over a room
-//   { wait: name } { cue: name }   in CH03's flight: waits for something in it; the score's cue (story/ch03_scramble.js)
+//   { wait: name } { cue: name }   in the flights from CH03 on: waits for something in it; the score's cue
+//                              (story/script_op.js); faint: said from far off
 //   { eject: true }            waits for the player to eject
 //   a line with won: true / false is said only when the chapter's fight was won / lost (story/ch01_sim.js), or the landing
 //                              was a good one / a hard one (story/ch02_landing.js); on: 'won', 'lost', 'draw', 'held',
@@ -23411,6 +23438,102 @@ const STORY_FILMS = {
     ],
   },
 };
+// CHAPTER 04 — BROTHERS IN ARMS: the creator-approved scene draft (drafts/04_CH04_SCENE_DRAFT.md, approved 2027-01-02). The
+// night between CH03 and the Prologue, then the Prologue's morning from Jun's cockpit (flown: story/ch04_brothers.js), the
+// hospital, the corridor. SAME takes a line of the Prologue as it stands there, its voice and its subtitle with it: heard
+// again, never rewritten.
+STORY_FILMS.ch04 = (SAME => ({
+  sky: 'dawn', at: [-900, 480, 8750], heading: 270,
+  flight: { mission: 'story-ch04', aircraft: 'kf21', at: [-900, 480, 8750], heading: 270 },
+  beats: [
+    { file: 'ch04', scene: 0, cue: 'dread', dur: 9 },
+    { card: true, scene: 0, dur: 1.2, text: [] },
+    // scene 1 — the hangar, that first night: the two of them against the wheel, noodles; the question, and no time for it
+    { room: 'hangar', scene: 1, place: '2034 · THE FIRST DAY · 11 PM', names: true, say: [
+      { pause: 3.4 },
+      ['jun', '레이가 누구야.', { en: 'Who is Ray?' }],
+      { mark: 'stop' }, { pause: 2.4 },
+      ['jun', '너 아침에 그 이름 불렀어. 다 들리는 주파수에다가.', { en: 'You said his name this morning. On a frequency everybody hears.' }],
+      { pause: 2.2 },
+      ['jun', '혼내려는 거 아니야. 묻는 거야.', { en: "You're not in trouble. I'm asking." }],
+      { pause: 1.8 },
+      ['shawn', '…형, 나 걔랑—', { cut: true, en: '...Jun, him and me, we—' }],
+      { fx: 'phone' }, { mark: 'ring' }, { pause: 1.6 }, { mark: 'up' }, { pause: 4 },
+      ['jun', '함대 맞았다.', { en: 'The fleet got hit.' }],
+      { mark: 'both' }, { pause: 0.5 },
+      ['shawn', '호영이는.', { en: 'Hoyoung?' }],
+      ['jun', '몰라. …갔다 와서 얘기해.', { en: "I don't know. ...We'll talk when we're back." }],
+      { pause: 1.8 },
+    ] },
+    { card: true, scene: 1, dur: 1.4, text: [] },
+    // scene 2 — the other cockpit: the same panel, the same first light, the clip, and nothing in it
+    { room: 'cockpit', look: 'bare', scene: 2, place: 'THE NEXT MORNING · FALCON', dur: 4.6 },
+    { play: true, scene: 2, say: [
+      { pause: 2 }, { fx: 'call' }, { sfx: '[rotor noise, alarms]' },
+      SAME('Any fighter, MEDEVAC 1-1!'), SAME('ORCA, FALCON. 그거 숀 쪽으로'), SAME('…확실하진 않아요.'), SAME('Taking fire! Taking fire!'),
+      { pause: 0.8 }, { fx: 'hush' }, { pause: 3.6 },
+      SAME('숀아. 형 간다.'), SAME('뭐?'), SAME('저기 여섯 명이야.'), SAME('준 형, 잠깐만—'), SAME('정신 차리고 있어,'), SAME('FALCON, splitting north.'),
+      { fx: 'split' }, { cue: 'scramble' }, { pause: 1.6 }, SAME('…씨발.'),
+      // scene 3 — six people; the guard frequency behind it, from far off
+      { pause: 12 },
+      SAME('Korean fighter off Seoul,', { faint: true }), SAME('…뭐야.', { faint: true }), SAME('…Shawn.', { faint: true }), { pause: 1.6 }, SAME('Ray?', { faint: true }),
+      SAME('Turn around, mate.', { faint: true }), SAME('Where the fuck are you,', { faint: true }),
+      { wait: 'first' }, { pause: 1 }, { fx: 'close' }, { wait: 'alongside' }, { fx: 'cease' }, { cue: null }, { pause: 1.6 },
+      ['apache', "Jesus— that's a medevac. That's a fucking medevac!", { ko: '맙소사— 저거 의무후송기야. 씨발, 의무후송기라고!' }],
+      ['apache', "Breaking off. I'm breaking off!", { ko: '빠진다. 나 빠진다!' }],
+      { fx: 'breakoff' }, { pause: 9 },
+      // scene 4 — three seconds
+      { wait: 'coast' },
+      SAME('Shawn. Just go home.', { faint: true }), SAME('I am home.', { faint: true }), { pause: 1.8 },
+      SAME('형, 또 떴어요, 아까 그거—'), { fx: 'open' }, { pause: 0.1 },
+      SAME('TIGER, spike— missile, missile!'), SAME('아 씨발, 형 빼요! 빼!'), { fx: 'hit' }, { pause: 3 },
+      SAME('…ORCA, TIGER. 못 버텨.'), { fx: 'gone' }, { pause: 3.6 },
+      ['medevac', 'FALCON, 1-1. …들었다. 가 봐라. 우린 다 왔다.', { en: 'Falcon, one-one. ...We heard. Go. We can make it from here.' }],
+      // scene 5 — fuel
+      { fx: 'search' }, { pause: 5 },
+      ['jun', 'TIGER, FALCON.', { ko: 'TIGER, FALCON.' }], { fx: 'static' }, { pause: 3.4 },
+      ['jun', 'TIGER, FALCON.', { ko: 'TIGER, FALCON.' }], { fx: 'static' }, { pause: 4 },
+      ['jun', '…숀아. 연료.', { en: '...Shawn. Fuel.' }], { fx: 'static' }, { pause: 4.4 },
+      ['jun', '또 불러, 새끼야.', { en: 'Tell me again, you little shit.' }], { fx: 'static' },
+      { wait: 'found' }, { pause: 1.6 },
+      ['medevac', 'FALCON, 1-1. 여섯 명 다 내렸다. 이제 자리 있다. 어디로 가면 되나.', { en: "Falcon, one-one. All six are off. We've got room now. Where do you need us?" }],
+      { pause: 2 },
+    ] },
+    // the helicopter he saved, over the water
+    { room: 'hoist', scene: 5, dur: 7.5 },
+    { card: true, scene: 5, dur: 1.4, text: [] },
+    // scene 6 — the ward, that evening. He does not turn round
+    { room: 'ward', scene: 6, place: 'THAT EVENING', names: true, say: [
+      { pause: 5 },
+      ['shawn', '몇 명이었어.', { en: 'How many were there?' }],
+      ['jun', '여섯.', { en: 'Six.' }],
+      { pause: 1 },
+      ['shawn', '다 살았고?', { en: 'All of them make it?' }],
+      ['jun', '어.', { en: 'Yeah.' }],
+      { pause: 3 },
+      ['shawn', '…그럼 됐네.', { en: "...Then that's that." }],
+      { pause: 4 },
+    ] },
+    // scene 7 — the corridor: the door shut, the telephone, his own lie
+    { room: 'corridor', scene: 7, names: true, say: [
+      { pause: 2.4 },
+      ['hoyoung', '형. 숀 형 기록 받았어요. 맞기 직전에 3초가 비어요.', { en: "Jun. I've got Shawn's flight record. There's three seconds gone, right before he was hit." }],
+      { pause: 1.6 },
+      ['hoyoung', '제 것도 똑같이 3초가 비어요. 근데 형 것만 안 비었어요.', { en: "Mine's missing the same three. Yours isn't." }],
+      { mark: 'lean' }, { pause: 1.8 },
+      ['hoyoung', '형. 그때 뭐 들은 거 없어요?', { en: 'Jun. Did you hear anything?' }],
+      { mark: 'look' }, { pause: 4.4 },
+      ['jun', '…없어.', { en: '...No.' }],
+      { pause: 1.2 },
+    ] },
+    { card: true, scene: 7, dur: 1.6, text: [] },
+    { card: true, scene: 7, cue: 'war', dur: 6.5, big: 'BROTHERS IN ARMS', text: ['CHAPTER 04'], at: [1.4] },
+    { card: true, scene: 7, cue: 'theme', dur: 5, text: ['NEXT · CHAPTER 05 · THE SILENT FLEET'], at: [0.6] },
+  ],
+}))((start, more) => {
+  const e = STORY_FILMS.prologue.beats.flatMap(b => (b.cold ? [] : b.say || [])).find(q => Array.isArray(q) && q[1].startsWith(start)); if (!e) throw new Error('no such line in the Prologue: ' + start);
+  return more ? [e[0], e[1], { ...e[2], ...more }] : e;
+});
 // =====================================================================
 // THE PROLOGUE IN FLIGHT — the play scenes of "Friendly Voices" (Story Bible: drafts/00_PROLOGUE_SCENE_DRAFT.md, approved
 // 2026-12-30), flown. The film (story/cutscene.js) shows the first card, then hands the player a KF-21 over the sea off
@@ -23807,6 +23930,68 @@ class StoryLandOp extends GroundOperation {
 GROUND_OPS[StoryLandOp.id] = StoryLandOp;
 MISSIONS.push(StoryLandOp.mission);
 // =====================================================================
+// A CHAPTER'S SORTIE, SCRIPTED — what the story's flights from CH03 on have in common: the film's own play entries
+// (story/films.js) run on the radio as the sortie goes, each in its turn, waiting for what it waits on; at the end the
+// film again, from the scene after the flight. A chapter's own operation says what the waits are (WAITS), what the entries
+// named fx do (_name), and which result's lines are heard (picks).
+//   [who, text, o]      a transmission; o.on: only when picks(o.on); o.faint: from far off, its voice low
+//   { pause } { wait }  time; or until WAITS[wait] says so
+//   { cue }             the score's cue (the film's own WarScore goes on through the flight), null: silence
+//   { fx }              this['_' + fx]()          { sfx }  a sound, in the HUD's notice line
+// =====================================================================
+class StoryScriptOp extends GroundOperation {
+  static FILM = ''; static WAITS = {};
+  static start = 'airborne'; static limit = 3600; static stores = 'air'; static land = false; static roles = ['fighter'];
+  static get mission() { return { ...super.mission, theatre: 'story' }; }
+  get alerts() { return true; }     // the operation's own warnings (no home air-raid alarm: war/home_alarm.js)
+  get scripted() { return true; }   // its radio and its threats are the script's: no border call, no alert scramble, no brevity
+  get score() { return this.app.cutscene.score; }
+  // what every one of them starts with: the film, its lines, the story's flags in the save; no threat but the script's own
+  begin() {
+    const g = this.g; if (g.iads) { g.iads.elements = []; g.iads.built = true; }
+    this.film = STORY_FILMS[this.constructor.FILM]; this.lines = this.film.beats.find(b => b.play).say; this.save = this.app.save.data.story.flags;
+    Object.assign(this, { qi: 0, wait: 0, until: null, left: false });
+  }
+  picks(on) { return false; }
+  at(name) { return this.lines.findIndex(e => e.fx === name || e.wait === name); }   // where in the script something is
+  check(dt) {
+    if (this.left) return null;
+    this.before?.();
+    if (this.wait > 0) { this.wait -= dt; return null; }
+    if (this.until) { if (!this.until()) return null; this.until = null; }
+    for (let n = 0; n < 16; n++) { const e = this.lines[this.qi++]; if (!e) { this.leave(); return null; } if (this._entry(e)) return null; }
+    return null;
+  }
+  // true: the script waits before the next entry
+  _entry(e) {
+    const g = this.g, radio = g.director.radio;
+    if (Array.isArray(e)) {
+      const [who, text, o = {}] = e, c = STORY_CAST[who], voice = this.app.cutscene.voice;
+      if (o.on && !this.picks(o.on)) return false;
+      radio.script({ call: StoryLine.label(who, o), color: c.color, say: (line, vol) => voice.say(who, StoryLine.voice(text, o), vol * (o.faint ? 0.5 : 1)) }, StoryLine.sub(text, o), StoryLine.time(who, text, o) * (o.cut ? 0.65 : 1));
+      this.until = () => !radio.current && !radio.queue.length; return true;
+    }
+    if (e.pause) { this.wait = e.pause; return true; }
+    if (e.sfx) { g.combat.message(e.sfx); return false; }
+    if ('cue' in e) { this.score.play(e.cue); return false; }
+    if (e.wait) { this.until = this.constructor.WAITS[e.wait].bind(this); return true; }
+    this['_' + e.fx]?.(); return false;
+  }
+  // in the air again somewhere, whole, the sortie going on (an aircraft lost: nobody ejects in these)
+  again(p, yaw) {
+    const g = this.g, j = g.jet; this.app.cutscene.screens.blink?.(); g.ops.reset('airborne'); j.teleport(p, yaw);
+    Object.assign(j, { grounded: false, landed: false, engine: true, throttle: 0.8, speed: j.cfg.cruise, gear: 0, gearTarget: 0, health: 100, crash: null }); j.vel = mul(j.F, j.speed); g.trails?.reset(); g.rig.modes[1].rel = null; return true;
+  }
+  // back to the film, with the flight's result
+  leave() {
+    if (this.left) return; this.left = true; this.app.save.save();
+    const app = this.app, id = this.s.chapter, c = CAMPAIGN_STORY.find(x => x.id === (typeof id === 'string' ? id : id?.id)), result = this.result;
+    queueMicrotask(() => { this.s.dispose(); if (c) app.cutscene.play(c, { after: 'flight', result }); else app.quitToMenu(); });
+  }
+  resortie() { queueMicrotask(() => this.s.restart()); return true; }
+  drop(sys) { const L = this.g.systems, i = L.indexOf(sys); if (i >= 0) L.splice(i, 1); }
+}
+// =====================================================================
 // CH03 IN FLIGHT — "Scramble", scenes 2 and 3 (Story Bible: drafts/03_CH03_SCENE_DRAFT.md, approved 2026-12-30), flown: the
 // war's first morning. The film's own play entries (story/films.js) run on the radio as the sortie goes, each waiting for
 // what it waits on:
@@ -23842,10 +24027,10 @@ class StoryScrambleSystem extends GameSystem {
   reset() {}
 }
 
-class StoryScrambleOp extends GroundOperation {
+class StoryScrambleOp extends StoryScriptOp {
   static id = 'story-ch03'; static title = 'SCRAMBLE'; static area = 'Seoul · the war\'s first morning';
   static brief = 'Cruise missiles are coming in for the Han power station, fighters behind them. Take off with Jun and stop what you can.';
-  static start = 'runway'; static limit = 3600; static stores = 'air'; static land = false; static roles = ['fighter'];
+  static start = 'runway';
   static orders = { objectives: ['Stop the cruise missiles'], success: 'The story goes on either way.', failure: 'The story goes on either way.', support: 'Jun, and the batteries round the city.', threats: 'Four cruise missiles, four fighters.' };
   static FILM = 'ch03';
   static PLANT = [6300, 7900];      // the Han power station (war/war_state.js)
@@ -23865,19 +24050,15 @@ class StoryScrambleOp extends GroundOperation {
   static SPOT = 1000;
   static LIVES = 28;                // the health he keeps, whatever hits him
   static R = 6500;                  // m: a hands-off aircraft circles off the coast within this
-  static get mission() { return { ...super.mission, theatre: 'story' }; }
-  get alerts() { return true; }
-  get scripted() { return true; }
   setup() {
-    const g = this.g, j = g.jet; if (g.iads) { g.iads.elements = []; g.iads.built = true; }
-    this.film = STORY_FILMS[StoryScrambleOp.FILM]; this.lines = this.film.beats.find(b => b.play).say; this.save = this.app.save.data.story.flags;
-    Object.assign(this, { qi: 0, wait: 0, until: null, cruise: [], escorts: [], ray: null, mode: null, through: false, result: null, marks: 0, aim: 0, sat: 0, t0: 0, idle: 0, track: { me: [], ray: [] }, trackT: 0, left: false, beep: 0 });
+    const g = this.g, j = g.jet; this.begin();
+    Object.assign(this, { cruise: [], escorts: [], ray: null, mode: null, through: false, result: null, marks: 0, aim: 0, sat: 0, t0: 0, idle: 0, track: { me: [], ray: [] }, trackT: 0, beep: 0 });
     Object.assign(j, { engine: true, throttle: 0, brakes: false });
     // Jun has rolled first: just off the ground ahead, climbing away; he comes back onto the wing once the player is up
     const x = j.p[0] + 1500; this.jun = Object.assign(g.combat.spawn('friendly', [x, g.world.surface(x, RWY09.z) + 60, RWY09.z], 'kf21', 'wing'), { id: 'FALCON', who: 'jun' });
     this.jun.jet.teleport(this.jun.jet.p, Math.PI / 2); this.jun.jet.speed = 105;
     this.screen = new StoryDuelScreen(); this.sys = new StoryScrambleSystem(this); g.systems.push(this.sys);
-    this.app.cutscene.score.play('scramble');
+    this.score.play('scramble');
   }
   goals() { return [{ text: this.mode === 'fight' ? 'Hit Ray twice' : this.ray && this.mode ? 'Shake him off your tail' : 'Stop the cruise missiles', done: false }]; }
   nav() { const c = this.cruise.find(q => q.who === 'player' && !q.done); if (c) return c.p; if (this.ray && !this.result) return this.ray.jet.p; return [-3500, 900, 8300]; }
@@ -23886,28 +24067,9 @@ class StoryScrambleOp extends GroundOperation {
     return { ...cmd, turn: clamp(wrapA(Math.atan2(dx, -dz) - j.yaw) * 1.2, -0.7, 0.7) };
   }
 
-  // ---- the script: the film's entries in turn (as StoryFlightOp's), with waits, cues and the lines a result picks
-  check(dt) {
-    if (this.left) return null;
-    if (!this.told) { this.told = true; this.g.combat.message(tr('{up} for full throttle, then pull up. {key}: the takeoff guide', { up: this.g.key('throttleUp'), key: this.g.key('approach') })); }   // (after the session's own word about the engine)
-    if (this.wait > 0) { this.wait -= dt; return null; }
-    if (this.until) { if (!this.until()) return null; this.until = null; }
-    for (let n = 0; n < 16; n++) { const e = this.lines[this.qi++]; if (!e) { this.leave(); return null; } if (this._entry(e)) return null; }
-    return null;
-  }
-  _entry(e) {
-    const g = this.g, radio = g.director.radio, score = this.app.cutscene.score;
-    if (Array.isArray(e)) {
-      const [who, text, o = {}] = e, c = STORY_CAST[who], voice = this.app.cutscene.voice;
-      if (o.on && o.on !== this.result && o.on !== (this.through ? 'through' : 'held')) return false;
-      radio.script({ call: StoryLine.label(who, o), color: c.color, say: (line, vol) => voice.say(who, StoryLine.voice(text, o), vol) }, StoryLine.sub(text, o), StoryLine.time(who, text, o) * (o.cut ? 0.65 : 1));
-      this.until = () => !radio.current && !radio.queue.length; return true;
-    }
-    if (e.pause) { this.wait = e.pause; return true; }
-    if ('cue' in e) { score.play(e.cue); return false; }
-    if (e.wait) { this.until = StoryScrambleOp.WAITS[e.wait].bind(this); return true; }
-    this['_' + e.fx]?.(); return false;
-  }
+  // ---- the script (StoryScriptOp): its word at the start, the lines a result picks, what it waits on
+  before() { if (!this.told) { this.told = true; this.g.combat.message(tr('{up} for full throttle, then pull up. {key}: the takeoff guide', { up: this.g.key('throttleUp'), key: this.g.key('approach') })); } }   // (after the session's own word about the engine)
+  picks(on) { return on === this.result || on === (this.through ? 'through' : 'held'); }
   static WAITS = {
     airborne() { const j = this.g.jet; return !j.grounded && j.p[1] - this.g.world.surface(j.p[0], j.p[2]) > 45; },
     missiles() { return this.cruise.every(c => c.done); },
@@ -24016,24 +24178,208 @@ class StoryScrambleOp extends GroundOperation {
     if (this.sat >= O.SIT && this.track.to === undefined) { this.track.to = this.track.me.length; this.save.duel = { me: this.track.me.slice(), ray: this.track.ray.slice(), from: this.track.from, to: this.track.to }; }
   }
   end(result) { if (this.result) return; this.result = result; Object.assign(this.save, { seoul: result, power: this.through ? 'through' : 'held' }); }
-  // the aircraft lost (Game.lost: into the ground): a blink, and it is in the air again off the coast, the sortie going on
-  spare() {
-    const g = this.g, j = g.jet, p = [-1500, 900, 8300]; this.app.cutscene.screens.blink?.(); g.ops.reset('airborne'); j.teleport(p, -Math.PI / 2);
-    Object.assign(j, { grounded: false, landed: false, engine: true, throttle: 0.8, speed: j.cfg.cruise, gear: 0, gearTarget: 0, health: 100, crash: null }); j.vel = mul(j.F, j.speed); g.trails?.reset(); g.rig.modes[1].rel = null; return true;
-  }
-  leave() {
-    if (this.left) return; this.left = true; this.app.save.save();
-    const app = this.app, id = this.s.chapter, c = CAMPAIGN_STORY.find(x => x.id === (typeof id === 'string' ? id : id?.id)), result = this.result;
-    queueMicrotask(() => { this.s.dispose(); if (c) app.cutscene.play(c, { after: 'flight', result }); else app.quitToMenu(); });
-  }
-  resortie() { queueMicrotask(() => this.s.restart()); return true; }
+  // the aircraft lost (Game.lost: into the ground): in the air again off the coast
+  spare() { return this.again([-1500, 900, 8300], -Math.PI / 2); }
   cleanup() {
-    this.screen?.close(); for (const c of this.cruise) if (!c.done) c.close(); this.app.cutscene.score.play(null);
-    const L = this.g.systems, i = L.indexOf(this.sys); if (i >= 0) L.splice(i, 1);
+    this.screen?.close(); for (const c of this.cruise) if (!c.done) c.close(); this.score.play(null); this.drop(this.sys);
   }
 }
 GROUND_OPS[StoryScrambleOp.id] = StoryScrambleOp;
 MISSIONS.push(StoryScrambleOp.mission);
+// =====================================================================
+// CH04 IN FLIGHT — "Brothers in Arms", scenes 2 to 5 (Story Bible: drafts/04_CH04_SCENE_DRAFT.md, approved 2027-01-02),
+// flown: the Prologue's morning again, from the other cockpit. The player is Jun (FALCON), for this chapter alone; Shawn is
+// the aircraft ahead on the left, TIGER, his name and his distance over him all the way. The Prologue's own lines are said
+// again word for word (films.js takes them from it), and what it could not show happens round them:
+//   the split       MEDEVAC 1-1 calls; Jun goes. It is not the player's choice (Story Bible 05 §3), only his to fly
+//   six people      two Apaches after the helicopter. Every second they have it costs it; lose it, and it is the split again.
+//                   The guard frequency goes on behind it: Ray, and Shawn saying his name
+//   the second one  comes alongside, sees what it is, and turns for home. Nothing on the screen asks; shot down or let go,
+//                   it is kept (story.flags.apache: 'shot' or 'spared')
+//   three seconds   Hoyoung is cut off, and where the Prologue had only the missile, somebody holds the button down and
+//                   breathes. Only this radio has it. Then the light in the south, and the name tag is gone
+//   fuel            the sea where he went in: smoke, and somewhere by it a parachute. Found, 1-1 comes for him
+//   StoryBreath        somebody breathing into an open microphone (made from noise)
+//   StoryEscortScreen  how much the helicopter has left
+//   StoryBrothersOp    the operation
+// =====================================================================
+const StoryBreath = {
+  // one breath, in and out: soft at both ends, narrower going out. late: s from now
+  play(a, { gain = 0.1, late = 0, slow = 1 } = {}) {
+    const c = a?.ctx; if (!c || !a.on) return;
+    for (const [at, dur, f0, f1, k] of [[0, 1.15 * slow, 900, 1900, 1], [1.45 * slow, 1.35 * slow, 1500, 520, 0.8]]) {
+      const t = c.currentTime + late + at, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = a.noise.white; s.loop = true;
+      f.type = 'bandpass'; f.Q.value = 1.1; f.frequency.setValueAtTime(f0, t); f.frequency.linearRampToValueAtTime(f1, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain * k, t + dur * 0.45); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+      s.connect(f); f.connect(g); g.connect(a.master); s.start(t); s.stop(t + dur + 0.05);
+    }
+  },
+};
+
+class StoryEscortScreen {
+  constructor() { this.root = h('div', { id: 'story-escort' }, h('p', {}, 'MEDEVAC 1-1'), this.bar = h('div', { class: 'hull' }, h('i'))); document.body.append(this.root); }
+  show(on) { this.root.classList.toggle('on', on); }
+  hull(k, hot) { const e = this.bar.firstChild; e.style.width = `${Math.round(clamp(k, 0, 1) * 100)}%`; this.root.classList.toggle('low', k < 0.4); this.root.classList.toggle('hot', hot); }
+  close() { this.root.remove(); }
+}
+
+class StoryBrothersSystem extends GameSystem {
+  constructor(op) { super(); this.op = op; }
+  update(dt, g) { if (g.session?.op === this.op && g.state === 'play') this.op.fly(dt, g); this.op.score.update(); }
+  collect(f, g) { this.op.draw(f, g); }
+  reset() {}
+}
+
+class StoryBrothersOp extends StoryScriptOp {
+  static id = 'story-ch04'; static title = 'BROTHERS IN ARMS'; static area = 'At sea, off Seoul · FALCON';
+  static brief = 'The next morning, from the other cockpit. You are FALCON, on TIGER\'s wing, over the helicopters bringing the wounded in.';
+  static orders = { objectives: ['Bring MEDEVAC 1-1 home'], success: 'Six people home.', failure: 'The helicopter lost: from the split again.', support: 'TIGER, until you leave him.', threats: 'Two attack helicopters.' };
+  static FILM = 'ch04';
+  static START = [-900, 480, 8750];   // out from the coast, toward the patrol's water (STORY_PLACES.stage)
+  static LEAD = [160, 68];           // m ahead and to the left: where Shawn is, until the split
+  static FROM = [-9400, -4400];      // where the helicopter is when it calls: run north, off its way in
+  static LZ = [3300, 3700];          // and where it is going: the first land it can reach
+  static ALT = 55; static CRUISE = 66; static LIMP = 50;   // m, m/s: a loaded Surion, as low and as fast as it goes; and hit
+  static APACHES = [[-360, 70], [-560, -110]];   // m behind it, and to the side
+  static TYPE = 'ah64e';             // what the Australian Army flies (army.gov.au: Boeing AH-64E Apache)
+  static REACH = 1500;               // m an Apache shoots from
+  static DRAIN = { easy: 0.24, normal: 0.36, hard: 0.5 };   // of 100, a second, for each of them on it
+  static KINDER = 0.65;              // each time it is lost, that much slower the next
+  static COAST = -700;               // m east: the land in sight, near enough in for the rest to happen
+  static AWAY = { at: [-10500, 9500], r: 2600, v: 165 };   // where Shawn's patrol takes him, further and further off
+  static NEAR = 900;                 // m from the parachute: seen
+  static get LIVERY() { return { id: 'aus', paint: ['#6d7059', '#4e5342', '#a8a78d'], pattern: 2 }; }
+  setup() {
+    const g = this.g, j = g.jet, O = StoryBrothersOp; this.begin(); if (g.seoulDefence) g.seoulDefence.off = true;   // our batteries hold fire, as in the Prologue
+    j.teleport(O.START, -Math.PI / 2); Object.assign(j, { grounded: false, landed: false, engine: true, throttle: 0.8, speed: j.cfg.cruise }); j.vel = mul(j.F, j.speed); g.trails?.reset(); g.rig.modes[1].rel = null;
+    Object.assign(this, { phase: 'lead', hull: 100, tries: 0, apaches: [], tracers: [], fate: null, result: null, crash: null, chute: null, sea: null, found: false, t: 0, heard: new Set() });
+    this.shawn = Object.assign(g.combat.spawn('friendly', j.p.slice(), 'kf21', 'wing'), { id: 'TIGER', who: 'shawn', scripted: true, tagFar: 60000 }); this._lead(0, true);
+    this._helos(O.FROM);
+    this.screen = new StoryEscortScreen(); this.sys = new StoryBrothersSystem(this); g.systems.push(this.sys);
+  }
+  // the helicopter on its way in, weaving, and the two behind it
+  _helos(from) {
+    const g = this.g, O = StoryBrothersOp, [x0, z0] = from, [x1, z1] = O.LZ, L = Math.hypot(x1 - x0, z1 - z0), u = [(x1 - x0) / L, (z1 - z0) / L], n = Math.max(2, Math.round(L / 2100)), yaw = Math.atan2(u[0], -u[1]);
+    for (const a of [this.medevac, ...this.apaches]) if (a) g.combat.entities = g.combat.entities.filter(e => e !== a);
+    const route = []; for (let k = 1; k <= n; k++) { const w = k === n ? 0 : (k % 2 ? 1 : -1) * 150; route.push([x0 + u[0] * L * k / n - u[1] * w, O.ALT, z0 + u[1] * L * k / n + u[0] * w]); }
+    const m = this.medevac = Object.assign(g.combat.spawn('friendly', [x0, O.ALT, z0], 'kuh1', 'medevac'), { id: 'MEDEVAC 1-1', route, legR: 520, leg: 0, tagFar: 30000 });
+    const off = n => { n.teleport(n.p, yaw); n.speed = O.CRUISE; n.vel = [Math.sin(yaw) * O.CRUISE, 0, -Math.cos(yaw) * O.CRUISE]; n.track = yaw; };   // (under way: a helicopter's velocity is its own, whatever its nose does)
+    off(m.jet); this.way = u;
+    this.apaches = O.APACHES.map(([back, side], k) => {
+      const p = [x0 + u[0] * back - u[1] * side, O.ALT + 25 + k * 15, z0 + u[1] * back + u[0] * side], a = Object.assign(g.combat.spawn('enemy', p, O.TYPE, '', true), { id: `APACHE ${k + 1}`, designated: true, route: [p.slice()], legR: 1, slot: [back, side], burst: 0, next: 1 + k * 1.7, cooldown: 1e9, gunCool: 1e9, rwr: false });
+      a.jet.livery = O.LIVERY; off(a.jet); return a;
+    });
+    this.hull = 100; this.fate = null; this.last = null;
+  }
+  get left2() { return this.apaches.filter(a => a.health > 0); }
+  goals() { return [{ text: { lead: 'Hold TIGER\'s wing', search: 'Find Shawn', found: 'Find Shawn' }[this.phase] || 'Bring MEDEVAC 1-1 home', done: false }]; }
+  nav() { const q = this.phase === 'lead' ? this.shawn?.jet.p : this.phase === 'search' ? this.crash : this.phase === 'found' ? this.chute : this.medevac?.jet.p; return q ? q.slice() : null; }
+  // hands off: after whoever the moment is about
+  hold(cmd, g) {
+    const j = g.jet, q = this.phase === 'lead' ? [STORY_PLACES.stage[0], 0, STORY_PLACES.stage[1]] : this.phase === 'search' || this.phase === 'found' ? this.chute : this.medevac.jet.p; if (!q) return null;
+    const dx = q[0] - j.p[0], dz = q[2] - j.p[2]; if (Math.hypot(dx, dz) < (this.phase === 'lead' ? 3000 : 700)) return null;
+    return { ...cmd, turn: clamp(wrapA(Math.atan2(dx, -dz) - j.yaw) * 1.2, -0.7, 0.7) };
+  }
+
+  // ---- what the script waits on, and what it does
+  static WAITS = {
+    first() { return this.left2.length < 2; },
+    alongside() { return !this.last || vlen(sub(this.last.jet.p, this.medevac.jet.p)) < 190 || (this.t - this.since) > 42; },
+    coast() { const m = this.medevac.jet.p; return m[0] > StoryBrothersOp.COAST || flatDist(m, this.g.jet.p) > 6500; },
+    found() { return this.found; },
+  };
+  _call() { this.heard.add('call'); }   // the helicopter has called: they are on it
+  _hush() { StoryBreath.play(this.g.audio, { gain: 0.07, slow: 1.15 }); }   // his own, in the mask
+  _split() { this.phase = 'chase'; this.since = this.t; this.screen.show(true); this.at0 = this.medevac.jet.p.slice(); this.g.combat.target = this.apaches[0]; }
+  // one down: the other closes right up beside the helicopter. Nothing takes it down until it has said what it has to
+  _close() {
+    const a = this.last = this.left2[0]; this.since = this.t; if (!a) return; a.slot = [-30, 75]; let v = a.health;
+    Object.defineProperty(a, 'health', { get: () => v, set: q => { v = this.fate ? q : Math.max(30, q); }, configurable: true });
+  }
+  _cease() { this.quiet = true; this.screen.show(false); }
+  _breakoff() { const a = this.last; this.phase = 'coast'; if (!a) { this.fate = 'shot'; return; } this.fate = 'spared'; a.slot = null; a.route = null; a.exit = [-45000, 160, -7000]; Object.assign(a, { designated: false, standby: true }); if (this.g.combat.target === a)   // (nobody's target any more unless the player picks it himself)
+      { this.g.combat.target = null; this.g.combat.lock = 0; } }
+  // the button held down: three seconds of somebody, and the click
+  _open() {
+    const g = this.g; g.director.radio.script({ call: 'GUARD', color: 'red' }, tr('[somebody is holding the button down. Breathing.]'), 3); StoryBreath.play(g.audio, { gain: 0.16, late: 0.15 });
+    this.until = () => !g.director.radio.current && !g.director.radio.queue.length;
+  }
+  // he is hit: far off in the south, a light, and the sound of it a while after (the script's while: at 12 km it would be half a minute)
+  _hit() {
+    const g = this.g, s = this.shawn; if (!s) return; const p = s.jet.p; this.phase = 'hit'; this.burning = true;
+    for (let k = 0; k < 26; k++) g.particles.spawn(p[0] + rnd(-40, 40), p[1] + rnd(-30, 30), p[2] + rnd(-40, 40), rnd(-8, 8), rnd(-4, 10), rnd(-8, 8), rnd(0.7, 2.2), rnd(60, 120), rnd(150, 260), k < 8 ? RAMP.FLASH : RAMP.FIRE, SHAPE.DISC, 0.2, 0, 1);
+    g.flash = Math.max(g.flash || 0, 0.25); g.audio._thump?.(58, 24, 2.2, 0.5, 5); g.audio._burst?.(2, 260, 60, 0.16, 'lowpass', 5);
+  }
+  // out: the name goes. Where the aircraft went in, and the parachute a way off from it
+  _gone() {
+    const g = this.g, s = this.shawn; if (!s) return; const p = s.jet.p; g.impacts.addWreck(p.slice(), s.jet.vel || [0, -20, 0]); g.combat.entities = g.combat.entities.filter(e => e !== s); this.shawn = null; this.burning = false;
+    this.crash = [p[0] - 700, g.world.surface(p[0] - 700, p[2]), p[2]]; this.chute = [p[0] + 260, g.world.surface(p[0] + 260, p[2] + 620), p[2] + 620]; this.sea = true;
+  }
+  _search() { this.phase = 'search'; this.since = this.t; this.save.apache = this.result = this.fate === 'spared' && this.last?.health > 0 ? 'spared' : 'shot'; }
+  _static() { this.g.audio._burst?.(2.4, 2300, 1500, 0.07, 'bandpass'); }
+
+  // ---- each frame
+  fly(dt, g) {
+    const O = StoryBrothersOp, j = g.jet; this.t += dt; j.health = Math.max(j.health, 40); const m = this.medevac; m.health = 100; m.jet.throttle = (this.last || this.hull < 40 ? O.LIMP : O.CRUISE) / m.jet.rotor.vmax;   // (a helicopter's lever is its airspeed: flight/rotor.js)
+    const w = m.route[m.leg]; if (m.leg < m.route.length - 1 && (w[0] - m.jet.p[0]) * this.way[0] + (w[2] - m.jet.p[2]) * this.way[1] < 150) m.leg++;   // (gone by: on to the next)
+    if (this.last?.exit) this.last.jet.throttle = 1;
+    if (this.shawn) (this.phase === 'lead' ? this._lead(dt) : this._away(dt));
+    for (const a of this.left2) if (!a.exit) this._chase(a, dt);
+    for (const b of this.tracers) { b.p = madd(b.p, b.v, dt); b.t -= dt; } this.tracers = this.tracers.filter(b => b.t > 0);
+    if (this.phase === 'chase') {
+      const on = this.quiet ? [] : this.left2.filter(a => vlen(sub(a.jet.p, m.jet.p)) < O.REACH);
+      this.hull -= on.length * (O.DRAIN[this.s.difficulty] ?? O.DRAIN.normal) * O.KINDER ** this.tries * dt; this.screen.hull(this.hull / 100, on.length > 0);
+      if (this.hull < 55) g.particles.spawn(...m.jet.p, 0, 1, 0, 2.2, 2, rnd(6, 11), RAMP.DARK, SHAPE.DISC, 0.3, -0.2, 0.7);
+      if (this.hull <= 0) { this._lost(); return; }
+    }
+    if (this.last?.exit && this.last.health > 0 && flatDist(this.last.jet.p, j.p) > 14000) g.combat.entities = g.combat.entities.filter(e => e !== this.last);
+    // the sea where he went in: the oil burning, and, near enough to see it, the orange smoke he lights
+    if (this.crash) for (const [q, ramp, w, far] of [[this.crash, RAMP.DARK, 30, 1e9], [this.chute, RAMP.EMBER, 16, 5200]]) if (flatDist(q, j.p) < far && Math.random() < dt * 14) g.particles.spawn(q[0] + rnd(-6, 6), q[1] + 4, q[2] + rnd(-6, 6), rnd(0, 2), rnd(5, 9), rnd(-1, 1), rnd(9, 14), w * 0.4, w * rnd(1.6, 2.4), ramp, SHAPE.DISC, 0.1, -0.25, 0.6);
+    if (this.phase === 'search' && flatDist(this.chute, j.p) < O.NEAR && j.p[1] < 1300) { this.found = true; this.phase = 'found'; g.combat.message(tr('PARACHUTE IN THE WATER')); g.audio.blip(980, 0.12); }
+  }
+  // Shawn ahead on the left of the player, straight and level with him, until the split
+  _lead(dt, now = false) {
+    const j = this.g.jet, F = norm([j.F[0], 0, j.F[2]]), R = [-F[2], 0, F[0]], [fwd, side] = StoryBrothersOp.LEAD, q = add(madd(madd(j.p, F, fwd), R, -side), [0, 6, 0]), n = this.shawn.jet;
+    n.p = now ? q : vlerp(madd(n.p, n.vel || [0, 0, 0], dt), q, expk(2.5, dt)); this.yawS = now ? j.yaw : this.yawS + wrapA(j.yaw - this.yawS) * expk(2, dt); this._pose(n, this.yawS, (j.bank || 0) * 0.8, 0, Math.max(j.speed, 120));
+  }
+  // and after it, off on his own: turning as an aircraft turns, round a patrol that drifts west
+  _away(dt) {
+    const A = StoryBrothersOp.AWAY, n = this.shawn.jet, d = [A.at[0] - n.p[0], A.at[1] - n.p[2]], L = Math.hypot(...d), to = Math.atan2(d[0], -d[1]) + (L < A.r * 1.3 ? Math.PI / 2 * clamp(1.3 - L / A.r + 0.7, 0, 1.25) : 0), w = clamp(wrapA(to - this.yawS), -0.11, 0.11);
+    this.yawS += w * dt; const down = this.burning ? 16 : 0; n.p = add(n.p, [Math.sin(this.yawS) * A.v * dt, (this.burning ? -down : clamp(760 - n.p[1], -8, 8)) * dt, -Math.cos(this.yawS) * A.v * dt]); n.p[1] = Math.max(n.p[1], 130);
+    this._pose(n, this.yawS, w * 5, this.burning ? -0.09 : 0, A.v);
+    if (this.burning) this.g.particles.spawn(...n.p, 0, 1, 0, 7, 8, rnd(24, 40), RAMP.DARK, SHAPE.DISC, 0.2, -0.2, 0.9);
+  }
+  _pose(n, yaw, bank, pitch, speed) { const b = basisYPR(yaw, pitch, bank); Object.assign(n, { rp: n.p.slice(), F: b.F, R: b.R, U: b.U, bF: b.F, bR: b.R, bU: b.U, yaw, bank, pitch, speed, vel: mul(b.F, speed), engine: true, throttle: 0.8 }); }
+  // an Apache behind the helicopter: its place there, a few seconds on, for the combat's own flying to go to; and its gun
+  _chase(a, dt) {
+    const O = StoryBrothersOp, m = this.medevac.jet, n = a.jet, v = norm([m.F[0], 0, m.F[2]]), R = [-v[2], 0, v[0]], [back, side] = a.slot, q = add(madd(madd(m.p, v, back), R, side), [0, back < -100 ? 26 : 4, 0]), gap = dot(sub(q, n.p), v);
+    a.route[0] = madd(q, v, 260); n.throttle = clamp((this.last ? O.LIMP : O.CRUISE) + gap * 0.12, 34, 82) / n.rotor.vmax;
+    if (this.quiet || this.phase === 'lead' && !this.heard.has('call')) return;
+    if ((a.next -= dt) <= 0) { a.next = rnd(2.2, 3.6); a.burst = 0.9; }
+    if (a.burst > 0 && vlen(sub(m.p, n.p)) < O.REACH) {
+      a.burst -= dt; a.shot = (a.shot || 0) - dt; if (a.shot > 0) return; a.shot = 0.1;
+      const from = add(n.p, [0, -1.6, 0]), d = sub(add(m.p, [rnd(-16, 16), rnd(-9, 9), rnd(-16, 16)]), from), L = vlen(d), t = L / 780; this.tracers.push({ p: from, v: mul(d, 780 / L), t: t * 1.15 });
+      const away = vlen(sub(n.p, this.g.jet.p)); if (away < 3000) this.g.audio._thump?.(150, 62, 0.07, 0.2 / (1 + away / 500), away / 900);
+    }
+  }
+  draw(f, g) {
+    for (const b of this.tracers) f.lines.seg(b.p, madd(b.p, b.v, -0.03), [1, 0.55, 0.3], 1);
+    if (this.sea && g.ejection.mesh?.chute) { const [x, y, z] = this.chute, t = g.time, b = basisYPR(0.6 + 0.05 * Math.sin(t * 0.4), 0.05 * Math.sin(t * 0.9), 0.06 * Math.cos(t * 0.7)); f.meshes.push({ mesh: g.ejection.mesh.chute, model: M4.chain(M4.model([x, y + 0.5, z], b.R, b.U, b.F), M4.S(1.25, 0.22, 1.25)), livery: { paint: ['#f1ece2', '#ec6d2e', '#ec6d2e'], pattern: 0 } }); }
+  }
+  // the helicopter lost: from the split again, where it was then
+  _lost() {
+    const g = this.g, m = this.medevac; this.tries++; g.bus.emit(EV.IMPACT, { p: m.jet.p.slice(), air: true, charge: 40, crater: 0, dist: vlen(sub(m.jet.p, g.rig.cam?.p || g.jet.p)) });
+    g.combat.message(tr('MEDEVAC 1-1 LOST · FROM THE SPLIT AGAIN')); this._helos([this.at0[0], this.at0[2]]); this.quiet = false; this.screen.hull(1, false);
+    g.director.radio.reset?.(); this.until = null; this.wait = 1.5; this.qi = this.at('split') + 1; this.again(StoryBrothersOp.START, 0); this.since = this.t;
+  }
+  spare() {
+    if (this.phase === 'lead') return this.again(StoryBrothersOp.START, -Math.PI / 2);
+    const q = this.phase === 'search' || this.phase === 'found' ? this.chute : this.medevac.jet.p; return this.again([q[0] - 2200, 620, q[2] + 400], Math.PI / 2);
+  }
+  cleanup() { this.screen?.close(); this.score.play(null); this.drop(this.sys); }
+}
+GROUND_OPS[StoryBrothersOp.id] = StoryBrothersOp;
+MISSIONS.push(StoryBrothersOp.mission);
 // =====================================================================
 // THE PILOT'S RECORD — what the player has done in the total war: in the aircraft they are in, in this sortie, and in
 // the whole war (saved with it). Shot down, a card shows what that aircraft achieved while the next one is made ready:
@@ -28561,6 +28907,7 @@ class CombatHud {
 // how far off it is (page text, so a name can be in Korean). A story's friend goes by name and callsign (who: STORY_CAST),
 // a formation's or an operation's aircraft by its callsign, any other wingman by its number in the player's flight. The player's own wingmen keep
 // their tag when they are out of the picture: at the screen's edge on their side, with an arrow.
+// An aircraft an operation wants named from farther off says so (tagFar: m).
 // FlightText updates it (ui/flight_text.js); the pixel HUD and the cockpit's displays know nothing of it.
 // =====================================================================
 class WingmanTags {
@@ -28571,7 +28918,7 @@ class WingmanTags {
   static EDGE = 0.04;   // of the screen: how far in from its side an arrow stands
   constructor(parent) { this.el = h('div', { class: 'ft-wing' }); parent.append(this.el); this.tags = new Map(); }
   // the player's own wingman: spawned as one, or holding a place on the player's aircraft
-  static mine(a, g) { return !!(a.role === 'wing' || a.who || a.follow?.jet === g.jet || a.role !== 'medevac' && WingmanTags.PLAIN.test(a.id)); }
+  static mine(a, g) { return !!(a.role === 'wing' || a.who || a.follow?.jet === g.jet || a.tagFar || a.role !== 'medevac' && WingmanTags.PLAIN.test(a.id)); }
   static name(a, g) {
     if (a.who) { const c = STORY_CAST[a.who], n = StoryLine.ko() ? c.ko : c.name; return a.byName ? n : `${n} · ${c.call}`; }
     if (!WingmanTags.PLAIN.test(a.id)) return a.id;
@@ -28579,7 +28926,7 @@ class WingmanTags {
   }
   static list(g) {
     const p = g.jet.p, d = a => vlen(sub(a.jet.p, p));
-    return g.combat.entities.filter(a => a.team === 'friendly' && a.jet?.def && !a.ground && !a.groundUnit && !a.missile && a.health > 0 && !a.jet.grounded && d(a) < (WingmanTags.mine(a, g) ? WingmanTags.MINE : WingmanTags.NEAR))
+    return g.combat.entities.filter(a => a.team === 'friendly' && a.jet?.def && !a.ground && !a.groundUnit && !a.missile && a.health > 0 && !a.jet.grounded && d(a) < (a.tagFar || (WingmanTags.mine(a, g) ? WingmanTags.MINE : WingmanTags.NEAR)))
       .sort((a, b) => WingmanTags.mine(b, g) - WingmanTags.mine(a, g) || d(a) - d(b)).slice(0, WingmanTags.MAX);
   }
   // where a tag stands, as parts of the screen: over the aircraft, or (side) at the edge toward it; null: not shown
@@ -31888,7 +32235,8 @@ class WarOpening {
 //   StoryMap     the world as the briefing shows it: the two coasts, the median line, the places (STORY_PLACES)
 //   StoryBoard   the Prologue's briefing: the theatre, then a zoom onto the patrol, each mark in its turn
 //   StoryRoom    a room, drawn (the lab, the kitchen, the call, the phone; the Prologue's cockpit before the launch; CH02's
-//                departures hall, desk and ready room; CH03's corridor and mess)
+//                departures hall, desk and ready room; CH03's corridor and mess;
+//                CH04's hangar, hoist, ward and corridor)
 //   StoryPhoto   the old photo of the three: tucked in Shawn's cockpit in 2034, sent to the three's chat in 2029
 // =====================================================================
 const StoryMap = {
@@ -32020,7 +32368,7 @@ const StoryPhoto = {
 // so he is never drawn in them, except from behind at the simulator. No faces: silhouettes, lit by the screens.
 class StoryRoom {
   static W = 320; static H = 180;
-  static DRAW = { lab: 'drawLab', kitchen: 'drawKitchen', call: 'drawCall', chat: 'drawChat', cockpit: 'drawCockpit', departures: 'drawDepartures', desk: 'drawDesk', ready: 'drawReady', run: 'drawRun', mess: 'drawMess' };
+  static DRAW = { lab: 'drawLab', kitchen: 'drawKitchen', call: 'drawCall', chat: 'drawChat', cockpit: 'drawCockpit', departures: 'drawDepartures', desk: 'drawDesk', ready: 'drawReady', run: 'drawRun', mess: 'drawMess', hangar: 'drawHangar', hoist: 'drawHoist', ward: 'drawWard', corridor: 'drawCorridor' };
   static NEWS = 'INTERNATIONAL STUDENT VISA REVIEW ANNOUNCED';   // the TV's ticker, as the draft writes it (in English: the city's news)
   // the phone's names for the two (Story Bible 02 §7: Shawn calls him 준 형)
   static CONTACT = { jun: { ko: '준 형', en: 'Jun' }, jay: { ko: '제이', en: 'Jay' }, hoyoung: { ko: '호영', en: 'Hoyoung' } };
@@ -32226,6 +32574,62 @@ class StoryRoom {
     const py = 30 + 9 * Math.floor(t * 2.2 % 13); R(c, 64, py + 3, 70 * (t * 2.2 % 1), 1, '#a3302a');   // underlined, line by line
     R(c, 20, 122, 40, 18, '#38412f'); for (let k = 0; k < 4; k++) R(c, 22 + k * 9, 106 + (k % 2) * 3, 7, 20, '#38412f'); R(c, 20, 138, 40, 5, '#20251c'); R(c, 23, 128, 34, 1, '#4a5540');   // the gloves
   }
+  // CH04: the hangar at night, an aircraft over them; the two sitting against its wheel, a cup of noodles each. The telephone
+  // on the pillar lights; one gets up to it, then the other is on his feet
+  drawHangar(c, t) {
+    const R = StoryRoom.R, M = this.marks, ease = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, up = M.up === undefined ? 0 : ease((t - M.up) / 1), walk = M.up === undefined ? 0 : ease((t - M.up - 0.8) / 1.5), both = M.both === undefined ? 0 : ease((t - M.both) / 0.5);
+    R(c, 0, 0, 320, 180, '#0a0c14'); for (let k = 0; k < 9; k++) R(c, k * 40, 0, 2, 150, '#10141f'); R(c, 0, 30, 320, 2, '#10141f');
+    StoryRoom.glow(c, 120, 60, 150, '#ffc98a', 0.34); R(c, 108, 0, 2, 20, '#1d2230'); R(c, 98, 20, 22, 4, '#2c3446'); R(c, 101, 24, 16, 1, '#ffe2b0');   // one lamp
+    c.fillStyle = '#05070c'; c.beginPath(); c.moveTo(0, 44); c.lineTo(190, 52); c.lineTo(262, 66); c.lineTo(296, 82); c.lineTo(250, 88); c.lineTo(0, 86); c.closePath(); c.fill(); R(c, 0, 84, 250, 1, '#2a2430');   // the belly, the nose
+    R(c, 131, 84, 7, 42, '#171b26'); R(c, 126, 96, 4, 26, '#171b26'); R(c, 0, 148, 320, 32, '#0d1019'); R(c, 0, 148, 320, 1, '#1d2230');
+    c.fillStyle = '#04050a'; c.beginPath(); c.arc(134, 130, 20, 0, TAU); c.fill(); c.fillStyle = '#1d2230'; c.beginPath(); c.arc(134, 130, 8, 0, TAU); c.fill();   // the strut, the wheel
+    const sit = (x, face, col) => { StoryRoom.figure(c, x, 98, 1.05, col, { rim: '#ffc98a' }); R(c, face > 0 ? x - 4 : x - 32, 141, 36, 8, col); R(c, face > 0 ? x + 24 : x - 32, 128, 8, 20, col); };   // (legs out in front, the knees up)
+    const stand = (x, k, col) => { StoryRoom.figure(c, x, 98 - 34 * k, 1.05, col, { rim: '#ffc98a' }); R(c, x - 12, 146 - 34 * k, 10, 34, col); R(c, x + 2, 146 - 34 * k, 10, 34, col); };
+    both > 0 ? stand(96, both, '#04060b') : sit(96, -1, '#04060b');
+    up > 0 ? stand(172 + 78 * walk, up, '#04060b') : sit(172, 1, '#04060b');
+    for (const [x, on] of [[70, M.stop === undefined], [198, true]]) { R(c, x, 138, 11, 11, '#b8432f'); R(c, x, 138, 11, 2, '#efe6d2'); for (let k = 0; k < 4; k++) { const u = (t * 0.5 + k / 4) % 1; c.globalAlpha = (1 - u) * 0.3; R(c, x + 4 + 3 * Math.sin(k * 2 + t), 134 - u * 24, 3, 3, '#cdd5e1'); } c.globalAlpha = 1; if (on) R(c, x + 3, 133 + Math.sin(t * 2 + x) * 1.5, 1, 7, '#d8b98a'); }   // the cups; the chopsticks, until they stop
+    R(c, 268, 50, 14, 130, '#141926'); R(c, 270, 92, 10, 16, '#39435c'); if (M.ring !== undefined && (M.up === undefined || t - M.up < 1.9)) { const on = Math.floor(t * 5) % 2; R(c, 273, 88, 4, 3, on ? '#ff6a5a' : '#5a2020'); if (on) StoryRoom.glow(c, 275, 90, 30, '#ff6a5a', 0.4); }   // the pillar, the telephone
+  }
+  // CH04: first light on the water, the helicopter holding over it, the cable, and somebody on the end of it
+  drawHoist(c, t) {
+    const R = StoryRoom.R, rnd = StoryRoom.rnd, bob = Math.sin(t * 1.3) * 1.5, k = clamp((t - 1.2) / 5.4, 0, 1), hx = 150, hy = 42 + bob;
+    [['#3a3358', 0, 40], ['#6a4c6c', 40, 30], ['#a8646a', 70, 24], ['#dd9462', 94, 18]].forEach(([col, y, d]) => R(c, 0, y, 320, d, col)); StoryRoom.glow(c, 250, 110, 120, '#ffcf8c', 0.7); R(c, 232, 98, 36, 12, '#ffe2b0');
+    R(c, 0, 110, 320, 70, '#3a3a58'); for (let q = 0; q < 90; q++) { const y = 112 + 66 * rnd(q), x = (rnd(q + 50) * 340 + t * (3 + y * 0.03)) % 340 - 10; R(c, x, y, 5 + (y - 110) * 0.2, 1, Math.abs(x - 250) < 40 - (y - 110) * 0.3 ? '#ffcf8c' : rnd(q + 7) > 0.5 ? '#4b4a6c' : '#2e2e4a'); }
+    for (let q = 0; q < 22; q++) { const a = q / 22 * TAU + t * 2, d = 26 + 26 * ((t * 0.9 + rnd(q)) % 1); c.globalAlpha = 0.5; R(c, hx + Math.cos(a) * d * 1.5, 148 + Math.sin(a) * d * 0.3, 5, 1, '#c9c4d6'); } c.globalAlpha = 1;   // the downwash on the sea
+    c.fillStyle = '#ec6d2e'; c.beginPath(); c.ellipse(74, 152 + bob * 0.5, 26, 5, 0, 0, TAU); c.fill(); c.fillStyle = '#f1ece2'; for (let q = -2; q < 3; q++) c.fillRect(Math.round(74 + q * 10) - 2, Math.round(149 + bob * 0.5), 4, 6);   // the parachute
+    c.fillStyle = '#0b0c14'; c.beginPath(); c.moveTo(hx - 34, hy - 2); c.lineTo(hx - 22, hy - 11); c.lineTo(hx + 14, hy - 11); c.lineTo(hx + 30, hy - 2); c.lineTo(hx + 96, hy - 8); c.lineTo(hx + 96, hy - 3); c.lineTo(hx + 28, hy + 11); c.lineTo(hx - 28, hy + 11); c.closePath(); c.fill(); R(c, hx + 90, hy - 24, 6, 20, '#0b0c14'); R(c, hx - 4, hy - 18, 6, 8, '#0b0c14');
+    R(c, hx - 24, hy - 8, 10, 7, '#7a5a5c'); R(c, hx - 2, hy - 7, 15, 15, '#e8c79a'); R(c, hx - 20, hy + 11, 2, 6, '#0b0c14'); R(c, hx + 16, hy + 11, 2, 6, '#0b0c14'); R(c, hx - 24, hy + 16, 9, 3, '#0b0c14'); R(c, hx + 12, hy + 16, 9, 3, '#0b0c14');   // the cabin's open door, lit
+    const w = 62 + 16 * Math.abs(Math.sin(t * 31)); c.globalAlpha = 0.75; R(c, hx - 1 - w, hy - 20, 2 * w, 2, '#15161f'); c.globalAlpha = 1;
+    const y = lerp(136, hy + 22, k * k * (3 - 2 * k)), x = hx + 14 + Math.sin(t * 1.1) * 3 * (1 - k); c.strokeStyle = '#15161f'; c.lineWidth = 1; c.beginPath(); c.moveTo(hx + 12, hy - 6); c.lineTo(x, y); c.stroke();
+    R(c, x - 2, y, 5, 5, '#0b0c14'); R(c, x - 4, y + 5, 9, 11, '#0b0c14'); R(c, x - 3, y + 16, 3, 9, '#0b0c14'); R(c, x + 1, y + 16, 3, 8, '#0b0c14'); for (let q = 0; q < 3; q++) { const u = (t * 1.6 + q / 3) % 1; R(c, x + q - 1, y + 26 + u * 20, 1, 2, '#c9c4d6'); }
+  }
+  // CH04: the ward. The bed, him on his side with his back to it all, the window; the other on a chair, in his flight suit
+  drawWard(c, t) {
+    const R = StoryRoom.R, rnd = StoryRoom.rnd, dark = this.flow.app.save.data.story.flags.power === 'through'; if (Math.floor(t / 1.15) !== this.beat0) { this.beat0 = Math.floor(t / 1.15); this.flow.app.audio._thump?.(980, 970, 0.05, 0.02); }   // the monitor
+    R(c, 0, 0, 320, 180, '#12161f'); R(c, 0, 146, 320, 34, '#0c0f17'); R(c, 0, 146, 320, 1, '#1c2230');
+    R(c, 170, 18, 126, 72, '#0b1020'); [['#1a2040', 0], ['#2a2a4c', 22], ['#3f3350', 44]].forEach(([col, y]) => R(c, 172, 20 + y, 122, 24, col));
+    for (let k = 0; k < 20; k++) { const H = 10 + 24 * rnd(k + 3); R(c, 172 + k * 6.1, 88 - H, 6, H, '#0d1224'); if (!dark || k > 14) for (let q = 0; q < H / 5 - 1; q++) if (rnd(k * 7 + q) > 0.45) R(c, 173 + k * 6.1 + 2 * (q % 2), 90 - H + q * 5, 1, 2, '#ffd38a'); }   // the city, or what has light left
+    for (const x of [212, 254]) R(c, x, 18, 2, 72, '#1b2130'); R(c, 166, 90, 134, 4, '#1b2130'); StoryRoom.glow(c, 230, 70, 110, '#8fa6e0', 0.16);
+    R(c, 148, 128, 150, 7, '#2a3142'); R(c, 148, 92, 5, 62, '#2a3142'); R(c, 294, 104, 5, 50, '#2a3142'); R(c, 153, 118, 142, 11, '#c9cfdb');   // the bed
+    c.fillStyle = '#aab3c4'; c.beginPath(); c.moveTo(184, 119); c.quadraticCurveTo(196, 96, 224, 101); c.quadraticCurveTo(262, 98, 292, 116); c.lineTo(292, 121); c.lineTo(184, 121); c.closePath(); c.fill(); c.fillStyle = '#8f99ad'; c.fillRect(184, 119, 108, 3);   // the blanket, over somebody on his side
+    R(c, 158, 110, 26, 9, '#dfe4ec'); R(c, 167, 101, 13, 12, '#14161f'); R(c, 167, 108, 13, 3, '#c9cfdb');   // the pillow, the back of his head, the bandage
+    const rise = Math.sin(t * 1.1) * 0.6; R(c, 206, 99 - rise, 26, 2, '#b8c0cf');
+    R(c, 140, 40, 2, 108, '#39435c'); R(c, 134, 40, 14, 2, '#39435c'); R(c, 135, 44, 7, 13, '#9fb4cc'); c.strokeStyle = '#4a5670'; c.beginPath(); c.moveTo(139, 57); c.quadraticCurveTo(146, 92, 172, 112); c.stroke();   // the drip
+    R(c, 112, 62, 20, 15, '#0a0d15'); for (let k = 0; k < 16; k++) { const q = (k + t * 9) % 16; R(c, 114 + k, 70 - (Math.floor(q) === 7 ? 5 : Math.floor(q) === 8 ? -2 : 0), 1, 1, '#6fe0a0'); }
+    R(c, 40, 118, 34, 5, '#232a3a'); R(c, 42, 123, 3, 28, '#232a3a'); R(c, 69, 123, 3, 28, '#232a3a'); R(c, 38, 86, 4, 36, '#232a3a');   // the chair
+    StoryRoom.figure(c, 62, 72, 1.15, '#04060b', { rim: '#8fa6e0' }); R(c, 56, 112, 34, 9, '#04060b'); R(c, 81, 112, 9, 40, '#04060b'); R(c, 79, 150, 15, 4, '#04060b'); R(c, 66, 104, 20, 6, '#04060b');
+  }
+  // CH04: the corridor outside. The shut door and the line of light under it; him against the wall, the telephone; the tube
+  // over them that will not stay lit
+  drawCorridor(c, t) {
+    const R = StoryRoom.R, M = this.marks, lean = M.lean === undefined ? 0 : clamp((t - M.lean) / 0.7, 0, 1), look = M.look !== undefined, out = (Math.sin(t * 2.3) * Math.sin(t * 5.1 + 1) > 0.72) || (t % 4.7 > 4.5); if (Math.floor(t * 2) !== this.hum) { this.hum = Math.floor(t * 2); this.flow.app.audio._thump?.(120, 119, 0.55, out ? 0.004 : 0.012); }
+    const k = out ? 0.45 : 1; R(c, 0, 0, 320, 180, out ? '#0c0f16' : '#1a2029'); R(c, 0, 0, 320, 18, '#0a0d13'); R(c, 92, 12, 70, 4, out ? '#4b5560' : '#eaf4ff'); StoryRoom.glow(c, 127, 16, 190, '#cfe3f5', 0.42 * k);
+    R(c, 0, 112, 320, 2, '#0f141c'); R(c, 0, 150, 320, 30, out ? '#090c12' : '#12171f'); c.globalAlpha = 0.25 * k; R(c, 96, 152, 62, 24, '#cfe3f5'); c.globalAlpha = 1;
+    R(c, 214, 40, 56, 110, '#0d121b'); R(c, 217, 43, 50, 107, out ? '#1a212d' : '#2b3543'); R(c, 232, 54, 20, 26, '#0a0e16'); R(c, 258, 98, 4, 9, '#8a93a3'); R(c, 217, 149, 50, 1, '#ffd9a0'); StoryRoom.glow(c, 242, 150, 34, '#ffd9a0', 0.3);   // the door, the light under it
+    const x = 118 - lean * 6, y = 62 + lean * 5; StoryRoom.figure(c, x + (look ? 1 : 0), y, 1.35, '#04060b', { rim: '#cfe3f5' }); R(c, x - 14, y + 74, 12, 30 - lean * 5, '#04060b'); R(c, x + 3, y + 74, 12, 30 - lean * 5, '#04060b');
+    if (look) { R(c, x + 5, y + 2, 2, 5, '#8c8a92'); }   // his face to the door, the side of it the light has
+    R(c, x - 20, y + 10, 8, 26, '#04060b'); R(c, x - 14, y + 2, 7, 12, '#04060b'); R(c, x - 9, y, 4, 9, '#39435c'); R(c, x - 9, y + 1, 1, 6, '#9fc4ff');   // the telephone at his ear
+  }
   // CH03: the corridor, boots; the ladder against the aircraft. A bar of the score each
   drawRun(c, t) {
     const R = StoryRoom.R, k = Math.max(0, Math.sin(t * 7));
@@ -32285,6 +32689,9 @@ class StoryRoom {
     R(c, 0, 26, 320, 4, '#0b0b12'); for (let i = 0; i < 90; i++) R(c, StoryRoom.rnd(i) * 320, 32 + StoryRoom.rnd(i + 200) * 146, 1, 1, '#1f1e2b');
     R(c, 270, 60, 50, 90, '#0a0a10'); R(c, 273, 63, 47, 84, '#06140c'); for (let k = 0; k < 6; k++) R(c, 277, 72 + k * 12, 14 + 18 * StoryRoom.rnd(k), 1, '#3f9c62');   // a display's edge, lit
     StoryRoom.glow(c, 285, 105, 70, '#4fd28a', 0.16);
+    if (this.look === 'bare') { const x = 20 + 190 * ease((t - 0.3) / 3.6);   // the same light comes across, and there is nothing for it to find
+      c.fillStyle = '#ffb46a'; c.globalAlpha = 0.17; c.beginPath(); c.moveTo(0, 30); c.lineTo(x + 20, 30); c.lineTo(x - 18, 180); c.lineTo(0, 180); c.closePath(); c.fill(); c.globalAlpha = 1;
+      const lit = clamp((x - 120) / 40, 0, 1); R(c, 124, 26, 34, 15, '#2b2b37'); R(c, 124, 26, 34, 2, '#5a5968'); R(c, 127, 41, 28, 2, '#0a0a10'); c.globalAlpha = lit; R(c, 124, 26, 34, 15, '#8a6a52'); R(c, 124, 26, 34, 2, '#ffd9a8'); R(c, 127, 41, 28, 2, '#1a1218'); c.globalAlpha = 1; return; }   // CH04, Jun's: the clip, and nothing in it
     this.print ??= StoryPhoto.canvas();
     const first = this.look === 'first', put = first ? ease((t - 0.6) / 1.3) : 1;   // CH02: put there for the first time, in the hangar's light, all three of them in it
     const alarm = this.look === 'alarm';   // CH03: strapped in, the red light going round
@@ -32322,17 +32729,18 @@ const STORY_FILE = [
   { text: 'TIGER, own radar: no contact.' },
   { text: 'Seoul air defence: no contact.' },
   { text: 'ORCA: unknown signal. Seen, lost, seen, lost.' },
-  { text: 'FALCON: broke off north. Six wounded aboard the helicopter.' },
+  { text: 'FALCON: broke off north. Six wounded aboard the helicopter.', key: 'falcon' },
   { text: 'Voice on guard before the missile: ', bar: true, open: 'ch01', name: 'ray' },
   { text: 'Flight record: 3 s missing. Cause: ', bar: true },
   { text: 'Fired by: ', bar: true },
   { text: 'Did the pilot who fired know who it was: ', bar: true },
 ];
 
-// What Hoyoung writes on the sheet by hand: from which chapter on, and what (beside the record's gap, or a name: by)
+// What Hoyoung writes on the sheet by hand: from which chapter on, and what (beside the record's gap, or a line: by, its name or key)
 const STORY_NOTES = [
-  { open: 'ch02', text: 'Three seconds. I have seen this before.' },
+  { open: 'ch02', text: 'Three seconds. Seen it before.' },
   { open: 'ch03', text: 'Not the first time, this one.', by: 'ray' },   // beside his name
+  { open: 'ch04', text: "Jun's has no gap.", by: 'falcon' },
 ];
 
 const StoryRecord = {
@@ -32368,7 +32776,7 @@ class StoryFile {
     const order = id => CAMPAIGN_STORY.findIndex(c => c.film === id), now = order(page);
     this.bars = []; const rows = {};
     STORY_FILE.forEach((l, i) => {
-      const words = h('span', {}), row = h('p', {}, words); this.linesEl.append(row); screens.type(words, tr(l.text), 0.9 + i * 0.35);
+      const words = h('span', {}), row = h('p', {}, words); this.linesEl.append(row); if (l.key) rows[l.key] = row; screens.type(words, tr(l.text), 0.9 + i * 0.35);
       if (!l.bar) return;
       const at = l.open ? order(l.open) : Infinity, c = STORY_CAST[l.name], name = at <= now && c ? (StoryLine.ko() ? c.ko : c.name) : '';
       const bar = h('b', { class: 'bar' + (at < now ? ' open' : '') }, name); row.append(bar); if (l.name) rows[l.name] = row;
@@ -32444,6 +32852,7 @@ const STORY_CAST = {
   hoyoung: { call: 'ORCA', name: 'HOYOUNG', ko: '호영', color: '' },
   ray: { call: 'GUARD', name: 'RAY', ko: '레이', color: 'red' },   // heard on guard, not on his own frequency
   medevac: { call: 'MEDEVAC 1-1', color: 'white' },     // an army medical evacuation helicopter
+  apache: { call: 'GUARD', name: 'ENEMY HELICOPTER', ko: '적 헬기', color: 'red' },   // CH04: an Australian Army crew
   enzo: { call: 'BULLDOG', name: 'ENZO', ko: '엔조', color: 'gold' },
   jay: { call: 'RAVEN', name: 'JAY', ko: '제이', color: 'blue' },
 };
@@ -32457,6 +32866,7 @@ const STORY_VOICE = {
   hoyoung: { pitch: 0.92, rate: 1.06, accent: [/^en[-_]US/i, /^en[-_]GB/i] }, // precise and a little quicker; the pressure gets into it
   jay: { pitch: 0.72, rate: 0.92, accent: [/^en[-_]AU/i, /^en[-_]GB/i, /^en[-_]US/i] },   // dry, flat, in no hurry; nothing given away
   medevac: { pitch: 0.76, rate: 1.14, accent: [] },                          // under fire
+  apache: { pitch: 0.94, rate: 1.16, accent: [/^en[-_]AU/i, /^en[-_]GB/i] },   // young, out of breath
   enzo: { pitch: 0.7, rate: 1.06, accent: [/^en[-_]GB/i, /^en[-_]US/i] },     // big, loud, laughing at the absurd of it (his background's accent left open: Story Bible 02 §6)
 };
 const StoryLine = {
@@ -32800,6 +33210,7 @@ class StoryCutscene {
       this.rwrOn = false; this.screens.flash(); this.screens.sub = null; this.screens.subEl?.replaceChildren();
       a._thump?.(70, 26, 1.6, 0.6); a._burst?.(1.4, 2400, 180, 0.45, 'lowpass'); a._thump?.(3950, 3800, 3.6, 0.045, 0.25);
     }
+    else if (e.fx === 'phone') for (const q of [0, 1.1]) for (let k = 0; k < 9; k++) a._thump?.(k % 2 ? 1420 : 1180, 1180, 0.05, 0.05, q + k * 0.05);   // a telephone, twice, in a big room
     else if (e.fx === 'quiet') this.rwrOn = false;   // the tone cut off
     else if (e.fx === 'ring') { for (const k of [0, 0.045, 0.09, 0.135, 0.18, 0.225, 0.27, 0.315, 0.36, 0.405, 0.45]) a._thump?.(k * 20 % 2 < 1 ? 1180 : 1420, 1180, 0.05, 0.09, k); }   // a telephone's bell, once
     else if (e.fx === 'siren') (this.sirens ||= new Sirens(g)).play('RED', [[2.2, 0], [1.3, 1.1]]);   // the base's own
@@ -33112,7 +33523,7 @@ class App {
       ready: true,
       start: () => this.launch({mode:'free',start:'airborne'}),
       launch: options => this.launch(options),
-      defs: { EV, IntroFlow, FirstSortie, StoryCutscene, STORY_FILMS, STORY_CAST, STORY_PLACES, StorySimOp, StoryLandOp, StoryScrambleOp, WingmanTags, StoryRoom, StoryBoard, StoryFile, StoryRecord, STORY_FILE, PrologueFx, WarScore, AudioNoise, WarOpening, EcsWorld, Home, Post, Garrisons, DeploymentSystem, SkyClock, WeatherSchedule, Environment, SaveStore, SKY_STEP, AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, BrevityCalls, PopUpBattery, PopUpThreats, MapDefences, MissileBrigade, ShipDecks, SeaPickets, PicketBattery, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, CAMPAIGN_STORY, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
+      defs: { EV, IntroFlow, FirstSortie, StoryCutscene, STORY_FILMS, STORY_CAST, STORY_PLACES, StorySimOp, StoryLandOp, StoryScrambleOp, StoryBrothersOp, StoryBreath, WingmanTags, StoryRoom, StoryBoard, StoryFile, StoryRecord, STORY_FILE, PrologueFx, WarScore, AudioNoise, WarOpening, EcsWorld, Home, Post, Garrisons, DeploymentSystem, SkyClock, WeatherSchedule, Environment, SaveStore, SKY_STEP, AIRCRAFT, AIRCRAFT_ORDER, WEAPONS, FICTIONAL_BANDIT, NATIONS, PAL, BorderWatch, Loadout, GUN, GunRound, GUN_ROUNDS, Pursuit, CombatSystem, FormationSortie, FORMATION_CAST, FORMATION_SHAPES, CFG, Runways, BATTLE_AREA, GROUND_TYPES, GroundUnit, GROUND_EQUIPMENT, GroundEquipment, VehicleFx, VehicleLook, MotionFx, MuzzleFx, NAVAL_RIGS, NavalShapes, NavalParts, ShipMotion, ShipWake, NavalDraw, WellDeck, LandingCraft, LandingBay, AirDoctrine, AIR_DOCTRINE, WEST_COAST, EAST_COAST, BrevityCalls, PopUpBattery, PopUpThreats, MapDefences, MissileBrigade, ShipDecks, SeaPickets, PicketBattery, TANK_RIGS, TankMotion, TankDraw, TankParts, FreeTank, RAMP, BattlefieldState, Sectors, SECTORS, WesternFront, GROUND_OPS, CAMPAIGN_WAR, CAMPAIGN_STORY, MISSIONS, SiteLedger, SiteDamage, StrikeRaid, RadarSignature, RADAR_SIGNATURES, EarlyWarningRadar, SKILLS, ReadyForce, Sensors, ActiveRadarGuidance, TotalWarOp, WarState, StaffExecutor, AirOperation, NationState, WAR_SITES, WAR_ROLES, SeoulField },   // read-only data for tests
       i18n: I18N,   // the language: lang, set(), t(), missing (the English text that had no translation)
       app: app,
       sim: g,
